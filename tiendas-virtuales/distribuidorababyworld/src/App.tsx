@@ -657,23 +657,25 @@ export function App() {
   }, [availableCategories, activeCategory])
 
   return (
-    <div className={`min-h-screen bg-[#F8FAFC] flex flex-col font-sans selection:bg-sky-200 ${!selectedProduct && !showFamiliaForm ? 'pb-20 md:pb-0' : ''}`}>
+    <div className={`min-h-screen bg-[#F8FAFC] flex flex-col font-sans selection:bg-sky-200 ${!selectedProduct && !showFamiliaForm && !showAliadosPortal ? 'pb-20 md:pb-0' : ''}`}>
       {/* Toast notifications */}
       <Toaster position="bottom-right" toastOptions={{ className: 'text-xs font-bold' }} />
 
-      {/* Navigation Bar */}
-      <Navbar
-        cartCount={totalCartCount}
-        onCartClick={() => setIsCartOpen(true)}
-        activeCategory={activeCategory}
-        setActiveCategory={handleCategorySelect}
-        searchQuery={searchQuery}
-        setSearchQuery={handleSearchChange}
-        categories={availableCategories}
-        onOpenLocation={() => setIsLocationModalOpen(true)}
-        onPromoClick={handlePromoAction}
-        onOpenCategories={() => setIsCategoriesModalOpen(true)}
-      />
+      {/* Navigation Bar (Oculta en el portal dedicado de Aliados para mantener vista limpia) */}
+      {!showAliadosPortal && (
+        <Navbar
+          cartCount={totalCartCount}
+          onCartClick={() => setIsCartOpen(true)}
+          activeCategory={activeCategory}
+          setActiveCategory={handleCategorySelect}
+          searchQuery={searchQuery}
+          setSearchQuery={handleSearchChange}
+          categories={availableCategories}
+          onOpenLocation={() => setIsLocationModalOpen(true)}
+          onPromoClick={handlePromoAction}
+          onOpenCategories={() => setIsCategoriesModalOpen(true)}
+        />
+      )}
 
       {/* Dedicated screens: Aliados Portal / Familia Baby World Form / Product Detail / Catalog */}
       <React.Suspense fallback={<div className="min-h-[50vh] flex items-center justify-center py-20"><div className="w-8 h-8 border-3 border-sky-400 border-t-transparent rounded-full animate-spin" /></div>}>
@@ -1096,8 +1098,8 @@ export function App() {
         </div>
       </footer>
 
-      {/* Floating Social Media Dock (Visible todo el tiempo en Desktop/Tablet) */}
-      <FloatingSocialDock />
+      {/* Floating Social Media Dock (Oculto en el portal de Aliados para no pisar tarjetas) */}
+      {!showAliadosPortal && <FloatingSocialDock />}
 
       {/* Floating WhatsApp Button (Oculto en la vista de formulario o portal aliados para no estorbar en móvil) */}
       {!showFamiliaForm && !showAliadosPortal && <FloatingWhatsAppButton phone="573136546975" />}

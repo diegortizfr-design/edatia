@@ -10,6 +10,7 @@ import { getOptimizedImageUrl, FALLBACK_IMAGE } from '../lib/imageOptimizer'
 import { WhatsAppIcon } from './WhatsAppIcon'
 import { parseVideoUrl } from '../lib/videoEmbed'
 import { VideoPlayer } from './VideoPlayer'
+import { BabyWorldLogo } from './BabyWorldLogo'
 
 interface AliadosPortalPageProps {
   onBack: () => void
@@ -82,6 +83,7 @@ interface OrderLineDraft {
 }
 
 const TOKEN_STORAGE_KEY = 'bw_aliado_token_v1'
+const EVER_LOGGED_KEY = 'bw_aliado_ever_logged_v1'
 const BABY_WORLD_WHATSAPP = '573136546975'
 
 const CIUDADES_LOCALES = ['Candelaria', 'Cali', 'Poblado Campestre', 'Ciudad del Campo', 'Palmira', 'Jamundí', 'Yumbo']
@@ -103,8 +105,10 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
   )
   const [loadingInit, setLoadingInit] = useState(true)
 
-  // Auth tabs
-  const [authTab, setAuthTab] = useState<'login' | 'registro'>('login')
+  // Auth tabs (registro por defecto para nuevos visitantes)
+  const [authTab, setAuthTab] = useState<'login' | 'registro'>(() =>
+    localStorage.getItem(EVER_LOGGED_KEY) ? 'login' : 'registro',
+  )
   const [authLoading, setAuthLoading] = useState(false)
   const [loginData, setLoginData] = useState({ identificador: '', pin: '' })
   const [regData, setRegData] = useState({
@@ -257,6 +261,7 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
         return
       }
       localStorage.setItem(TOKEN_STORAGE_KEY, data.token)
+      localStorage.setItem(EVER_LOGGED_KEY, '1')
       setToken(data.token)
       toast.success(`¡Bienvenido/a ${data.aliado?.nombre?.split(' ')[0] || 'Aliado'}!`)
     } catch {
@@ -284,6 +289,7 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
         return
       }
       localStorage.setItem(TOKEN_STORAGE_KEY, data.token)
+      localStorage.setItem(EVER_LOGGED_KEY, '1')
       setToken(data.token)
       toast.success('¡Registro exitoso! Ya puedes empezar a vender y ganar.')
     } catch {
@@ -903,20 +909,32 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] pb-16">
-      {/* Top Bar */}
-      <div className="bg-white border-b border-slate-100 sticky top-14 sm:top-20 z-30 shadow-2xs">
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-600 hover:text-sky-600 transition-colors cursor-pointer"
-          >
-            <ArrowLeft size={16} />
-            <span>Volver a la Tienda</span>
-          </button>
+      {/* Top Bar unificado y limpio (sin barras de tienda encima) */}
+      <div className="bg-white border-b border-slate-200/80 sticky top-0 z-30 shadow-2xs">
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3.5">
+            <button
+              type="button"
+              onClick={onBack}
+              className="cursor-pointer shrink-0"
+              title="Ir a la tienda Baby World"
+            >
+              <BabyWorldLogo variant="compact" />
+            </button>
+            <span className="h-5 w-px bg-slate-200 hidden sm:block" />
+            <button
+              type="button"
+              onClick={onBack}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-sky-50 text-xs font-bold text-slate-700 hover:text-sky-700 transition-colors cursor-pointer"
+            >
+              <ArrowLeft size={14} />
+              <span className="hidden sm:inline">Volver a la Tienda</span>
+              <span className="sm:hidden">Tienda</span>
+            </button>
+          </div>
 
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] sm:text-xs font-extrabold">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] sm:text-xs font-extrabold whitespace-nowrap">
               <Sparkles size={13} />
               <span>Programa de Aliados</span>
             </span>
@@ -936,21 +954,57 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
 
       {/* SIN SESIÓN: Login / Registro */}
       {!token || !aliado ? (
-        <div className="max-w-4xl mx-auto px-4 pt-8 sm:pt-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Propuesta de valor */}
-            <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950 text-white rounded-3xl p-6 sm:p-7 shadow-xl space-y-5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[11px] font-extrabold uppercase tracking-wider">
-                💰 Ganancia fija en pesos por cada juguete
+        <div className="max-w-5xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-7 space-y-4">
+          {/* Resumen compacto arriba SOLO en celular para mostrar el formulario inmediatamente */}
+          <div className="lg:hidden bg-gradient-to-r from-slate-900 via-slate-900 to-sky-950 text-white rounded-2xl p-4 shadow-md space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider">
+                💰 Ganancia fija en pesos
               </span>
-              <h1 className="text-2xl sm:text-3xl font-black leading-tight">
-                Vende nuestros juguetes en tus redes sin invertir un peso
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Publica en tus Estados de WhatsApp, Facebook Marketplace o Instagram con fotos limpias y textos listos para vender. Nosotros nos encargamos del inventario y los domicilios.
-              </p>
+              {configPublica?.videoGuiaUrl && (
+                <button
+                  type="button"
+                  onClick={() => setShowVideoGuia(true)}
+                  className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-300 hover:text-amber-200 cursor-pointer"
+                >
+                  <PlayCircle size={13} />
+                  <span>Ver video</span>
+                </button>
+              )}
+            </div>
+            <h1 className="text-lg font-black leading-snug">
+              Vende nuestros juguetes en tus redes sin invertir
+            </h1>
+            <div className="flex flex-wrap gap-1.5 text-[10px] font-bold text-slate-200">
+              <span className="px-2 py-0.5 rounded-lg bg-white/10">Sin inventario</span>
+              <span className="px-2 py-0.5 rounded-lg bg-white/10">Domicilio incluido</span>
+              <span className="px-2 py-0.5 rounded-lg bg-white/10">Pagos Nequi / Bre-B</span>
+            </div>
+          </div>
 
-              <div className="space-y-3 pt-2 text-xs">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+            {/* Propuesta de valor (1ª col en PC, debajo del formulario en celular) */}
+            <div className="order-2 lg:order-1 lg:col-span-5 bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950 text-white rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+              <div className="lg:hidden">
+                <h2 className="text-base font-black text-white">¿Cómo funciona el Programa de Aliados?</h2>
+                <p className="text-xs text-slate-300 mt-1">
+                  Nosotros nos encargamos del inventario y los domicilios; tú compartes y ganas.
+                </p>
+              </div>
+
+              <div className="hidden lg:block space-y-2.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap">
+                  💰 Ganancia fija en pesos por juguete
+                </span>
+                <h1 className="text-2xl xl:text-[26px] font-black leading-tight">
+                  Vende nuestros juguetes en tus redes sin invertir un peso
+                </h1>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Publica en WhatsApp, Facebook Marketplace o Instagram con fotos y textos listos. Nosotros nos encargamos del inventario y los domicilios.
+                </p>
+              </div>
+
+              <div className="space-y-2.5 text-xs">
                 <div className="flex items-start gap-2.5 bg-white/5 p-3 rounded-2xl border border-white/10">
                   <Sparkles size={16} className="text-sky-400 shrink-0 mt-0.5" />
                   <div>
@@ -988,8 +1042,8 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
               )}
             </div>
 
-            {/* Formulario Login / Registro */}
-            <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-100 shadow-sm p-6 sm:p-8">
+            {/* Formulario Login / Registro (primero debajo del resumen en móvil, derecha en PC) */}
+            <div className="order-1 lg:order-2 lg:col-span-7 bg-white rounded-3xl border border-slate-100 shadow-sm p-5 sm:p-7">
               {configPublica && !configPublica.activo ? (
                 <div className="p-6 text-center space-y-2 bg-amber-50 border border-amber-200 rounded-2xl">
                   <AlertCircle className="mx-auto text-amber-600" size={28} />
@@ -998,16 +1052,7 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-2xl mb-6">
-                    <button
-                      type="button"
-                      onClick={() => setAuthTab('login')}
-                      className={`py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${authTab === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
-                        }`}
-                    >
-                      <KeyRound size={15} />
-                      <span>Ya tengo cuenta</span>
-                    </button>
+                  <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-2xl mb-5">
                     <button
                       type="button"
                       onClick={() => setAuthTab('registro')}
@@ -1016,6 +1061,15 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                     >
                       <UserPlus size={15} />
                       <span>Quiero registrarme</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAuthTab('login')}
+                      className={`py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${authTab === 'login' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+                        }`}
+                    >
+                      <KeyRound size={15} />
+                      <span>Ya tengo cuenta</span>
                     </button>
                   </div>
 
