@@ -103,7 +103,7 @@ export class OrdenesCompraService implements OnModuleInit {
         let bodegaId = rec.bodegaId || rec.ordenCompra?.bodegaId;
         if (!bodegaId) {
           const bPrincipal = await this.prisma.bodega.findFirst({
-            where: { empresaId: rec.empresaId, activa: true },
+            where: { empresaId: rec.empresaId, activo: true },
             orderBy: [{ esPrincipal: 'desc' }, { id: 'asc' }],
           });
           bodegaId = bPrincipal?.id;
