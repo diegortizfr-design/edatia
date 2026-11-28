@@ -9,8 +9,13 @@ export class PucController {
   constructor(private svc: PucService) {}
 
   @Get()
-  findAll(@GetUser() u: JwtPayload, @Query('nivel') nivel?: string, @Query('tipo') tipo?: string) {
-    return this.svc.findAll(u.empresaId!, nivel ? +nivel : undefined, tipo)
+  findAll(
+    @GetUser() u: JwtPayload,
+    @Query('nivel') nivel?: string,
+    @Query('tipo') tipo?: string,
+    @Query('soloActivas') soloActivas?: string,
+  ) {
+    return this.svc.findAll(u.empresaId!, nivel ? +nivel : undefined, tipo, soloActivas === 'true')
   }
 
   @Get('arbol')

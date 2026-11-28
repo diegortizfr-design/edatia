@@ -1,7 +1,7 @@
 import api from './api'
 
 // ── PUC ───────────────────────────────────────────────────────────────────────
-export const getCuentasPUC = (params?: { nivel?: number; tipo?: string }) =>
+export const getCuentasPUC = (params?: { nivel?: number; tipo?: string; soloActivas?: boolean }) =>
   api.get('/contabilidad/puc', { params }).then(r => r.data)
 export const getArbolPUC = () =>
   api.get('/contabilidad/puc/arbol').then(r => r.data)
