@@ -954,79 +954,57 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
 
       {/* SIN SESIÓN: Login / Registro */}
       {!token || !aliado ? (
-        <div className="max-w-5xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-7 space-y-4">
-          {/* Resumen compacto arriba SOLO en celular para mostrar el formulario inmediatamente */}
-          <div className="lg:hidden bg-gradient-to-r from-slate-900 via-slate-900 to-sky-950 text-white rounded-2xl p-4 shadow-md space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] font-extrabold uppercase tracking-wider">
-                💰 Ganancia fija en pesos
-              </span>
-              {configPublica?.videoGuiaUrl && (
-                <button
-                  type="button"
-                  onClick={() => setShowVideoGuia(true)}
-                  className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-300 hover:text-amber-200 cursor-pointer"
-                >
-                  <PlayCircle size={13} />
-                  <span>Ver video</span>
-                </button>
-              )}
-            </div>
-            <h1 className="text-lg font-black leading-snug">
-              Vende nuestros juguetes en tus redes sin invertir
-            </h1>
-            <div className="flex flex-wrap gap-1.5 text-[10px] font-bold text-slate-200">
-              <span className="px-2 py-0.5 rounded-lg bg-white/10">Sin inventario</span>
-              <span className="px-2 py-0.5 rounded-lg bg-white/10">Domicilio incluido</span>
-              <span className="px-2 py-0.5 rounded-lg bg-white/10">Pagos Nequi / Bre-B</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
-            {/* Propuesta de valor (1ª col en PC, debajo del formulario en celular) */}
-            <div className="order-2 lg:order-1 lg:col-span-5 bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950 text-white rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
-              <div className="lg:hidden">
-                <h2 className="text-base font-black text-white">¿Cómo funciona el Programa de Aliados?</h2>
-                <p className="text-xs text-slate-300 mt-1">
-                  Nosotros nos encargamos del inventario y los domicilios; tú compartes y ganas.
-                </p>
-              </div>
-
-              <div className="hidden lg:block space-y-2.5">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap">
-                  💰 Ganancia fija en pesos por juguete
-                </span>
-                <h1 className="text-2xl xl:text-[26px] font-black leading-tight">
+        <div className="max-w-5xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-7">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+            {/* Propuesta de valor + 3 pasos claros (compacta arriba en móvil, 1ª col en PC) */}
+            <div className="lg:col-span-5 bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xl space-y-3 lg:space-y-4">
+              <div className="space-y-2 lg:space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-0.5 lg:py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[10px] lg:text-[11px] font-extrabold uppercase tracking-wider whitespace-nowrap">
+                    💰 Ganancia fija en pesos por juguete
+                  </span>
+                  {configPublica?.videoGuiaUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setShowVideoGuia(true)}
+                      className="lg:hidden inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-300 hover:text-amber-200 cursor-pointer shrink-0"
+                    >
+                      <PlayCircle size={13} />
+                      <span>Ver video</span>
+                    </button>
+                  )}
+                </div>
+                <h1 className="text-lg sm:text-2xl xl:text-[26px] font-black leading-snug lg:leading-tight">
                   Vende nuestros juguetes en tus redes sin invertir un peso
                 </h1>
-                <p className="text-xs text-slate-300 leading-relaxed">
+                <p className="hidden lg:block text-xs text-slate-300 leading-relaxed">
                   Publica en WhatsApp, Facebook Marketplace o Instagram con fotos y textos listos. Nosotros nos encargamos del inventario y los domicilios.
                 </p>
               </div>
 
-              <div className="space-y-2.5 text-xs">
-                <div className="flex items-start gap-2.5 bg-white/5 p-3 rounded-2xl border border-white/10">
-                  <Sparkles size={16} className="text-sky-400 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-bold text-white">Kit de Venta listo en 1 clic</p>
-                    <p className="text-slate-300 text-[11px]">Copia el texto con tu enlace personal y descarga fotos limpias.</p>
-                  </div>
+              <div className="space-y-1.5 lg:space-y-2.5">
+                <div className="flex items-start gap-2.5 bg-white/5 px-2.5 py-2 lg:p-3 rounded-xl lg:rounded-2xl border border-white/10">
+                  <Sparkles size={15} className="text-sky-400 shrink-0 mt-0.5" />
+                  <p className="text-[11px] lg:text-xs text-slate-200 leading-snug">
+                    <span className="font-bold text-white lg:block">1. Publicas en 1 clic: </span>
+                    <span className="text-slate-300 lg:text-[11px]">Foto limpia y texto listo con tu enlace personal.</span>
+                  </p>
                 </div>
-                <div className="flex items-start gap-2.5 bg-white/5 p-3 rounded-2xl border border-white/10">
-                  <PackageCheck size={16} className="text-emerald-400 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-bold text-white">Nosotros hacemos el domicilio</p>
-                    <p className="text-slate-300 text-[11px]">Contra entrega en Cali y alrededores o envíos a todo Colombia.</p>
-                  </div>
+                <div className="flex items-start gap-2.5 bg-white/5 px-2.5 py-2 lg:p-3 rounded-xl lg:rounded-2xl border border-white/10">
+                  <PackageCheck size={15} className="text-emerald-400 shrink-0 mt-0.5" />
+                  <p className="text-[11px] lg:text-xs text-slate-200 leading-snug">
+                    <span className="font-bold text-white lg:block">2. Nosotros entregamos: </span>
+                    <span className="text-slate-300 lg:text-[11px]">Contra entrega en Cali y alrededores o envíos a Colombia.</span>
+                  </p>
                 </div>
-                <div className="flex items-start gap-2.5 bg-white/5 p-3 rounded-2xl border border-white/10">
-                  <Wallet size={16} className="text-amber-400 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-bold text-white">Pagos a tu Nequi o Bre-B</p>
-                    <p className="text-slate-300 text-[11px]">
-                      Ves tu ganancia exacta en pesos por cada juguete. Retiros desde {fmtPrice(configPublica?.montoMinimoRetiro ?? 30000)}.
-                    </p>
-                  </div>
+                <div className="flex items-start gap-2.5 bg-white/5 px-2.5 py-2 lg:p-3 rounded-xl lg:rounded-2xl border border-white/10">
+                  <Wallet size={15} className="text-amber-400 shrink-0 mt-0.5" />
+                  <p className="text-[11px] lg:text-xs text-slate-200 leading-snug">
+                    <span className="font-bold text-white lg:block">3. Cobras a tu Nequi o Bre-B: </span>
+                    <span className="text-slate-300 lg:text-[11px]">
+                      Ganancia fija por juguete (retiros desde {fmtPrice(configPublica?.montoMinimoRetiro ?? 30000)}).
+                    </span>
+                  </p>
                 </div>
               </div>
 
@@ -1034,7 +1012,7 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                 <button
                   type="button"
                   onClick={() => setShowVideoGuia(true)}
-                  className="w-full py-2.5 px-4 bg-white/10 hover:bg-white/20 border border-white/15 text-white rounded-2xl text-xs font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="hidden lg:flex w-full py-2.5 px-4 bg-white/10 hover:bg-white/20 border border-white/15 text-white rounded-2xl text-xs font-extrabold items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   <PlayCircle size={16} className="text-emerald-400 shrink-0" />
                   <span>Ver video guía: cómo vender en 1 minuto</span>
@@ -1042,8 +1020,8 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
               )}
             </div>
 
-            {/* Formulario Login / Registro (primero debajo del resumen en móvil, derecha en PC) */}
-            <div className="order-1 lg:order-2 lg:col-span-7 bg-white rounded-3xl border border-slate-100 shadow-sm p-5 sm:p-7">
+            {/* Formulario Login / Registro (debajo de los 3 pasos en móvil, derecha en PC) */}
+            <div className="lg:col-span-7 bg-white rounded-3xl border border-slate-100 shadow-sm p-5 sm:p-7">
               {configPublica && !configPublica.activo ? (
                 <div className="p-6 text-center space-y-2 bg-amber-50 border border-amber-200 rounded-2xl">
                   <AlertCircle className="mx-auto text-amber-600" size={28} />
