@@ -872,17 +872,6 @@ export class OrdenesCompraService implements OnModuleInit {
             data: { cantidadRecibida: { increment: cantNueva } },
           });
         }
-      } else {
-        // Si no hay factura de compra, solo registramos que el producto llegó físicamente a nivel de orden
-        for (const ri of dto.items) {
-          const ocItem = ocItemsMap.get(ri.ordenCompraItemId) as any;
-          const cantNueva = ri.cantidadRecibida;
-          await tx.ordenCompraItem.update({
-            where: { id: ri.ordenCompraItemId },
-            data: { cantidadRecibida: { increment: cantNueva } },
-          });
-        }
-      }
 
       // 3. Determinar nuevo estado de la OC
       // Recargar ítems actualizados para verificar si todo fue recibido
