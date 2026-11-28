@@ -3,6 +3,7 @@ import { MovimientosService } from './movimientos.service';
 import {
   EntradaManualDto, SalidaManualDto, AjusteDto, TrasladoDto,
   DevolucionProveedorDto, DevolucionClienteDto, ModificarKardexManualDto,
+  AjusteTomaFisicaBatchDto,
 } from './dto/movimiento.dto';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { GetUser, JwtPayload } from '../../common/decorators/get-user.decorator';
@@ -57,6 +58,11 @@ export class MovimientosController {
   @Post('modificar-kardex')
   modificarKardex(@Body() dto: ModificarKardexManualDto, @GetUser() user: JwtPayload) {
     return this.svc.modificarKardexManual(dto, user.empresaId!, user.sub);
+  }
+
+  @Post('toma-fisica-batch')
+  tomaFisicaBatch(@Body() dto: AjusteTomaFisicaBatchDto, @GetUser() user: JwtPayload) {
+    return this.svc.ajusteTomaFisicaBatch(dto, user.empresaId!, user.sub);
   }
 
   @Post('traslado')

@@ -12,8 +12,9 @@ import {
   Layers, Hash, SlidersHorizontal, Plus, ArrowRightLeft,
   Lock, Eye, EyeOff, X, Check, History, MapPin, AlertCircle,
   FileSpreadsheet, ArrowDownLeft, ArrowUpRight, Printer, FileText,
-  Tag, ChevronDown, ChevronUp, CornerDownRight
+  Tag, ChevronDown, ChevronUp, CornerDownRight, Tablet
 } from 'lucide-react'
+import { TomaInventarioTabletModal } from './TomaInventarioTabletModal'
 import toast, { Toaster } from 'react-hot-toast'
 import { getApiError } from '../../services/api'
 
@@ -25,6 +26,7 @@ export function ControlExistencias() {
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState<string>('todas')
   const [subcategoriaSeleccionada, setSubcategoriaSeleccionada] = useState<string>('todas')
   const [modalPlanilla, setModalPlanilla] = useState(false)
+  const [modalTomaTablet, setModalTomaTablet] = useState(false)
   const [mostrarStockSistema, setMostrarStockSistema] = useState(true)
   const [soloConStock, setSoloConStock] = useState(true)
   const [mostrarSinStock, setMostrarSinStock] = useState(false)
@@ -515,6 +517,13 @@ export function ControlExistencias() {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => setModalTomaTablet(true)}
+            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl text-xs font-bold hover:from-emerald-700 hover:to-teal-700 transition-all shadow-md shadow-emerald-100 active:scale-95 animate-fade-in"
+            title="Toma de inventario digital optimizada para tablet con cálculo automático de diferencias y ajuste en Kardex"
+          >
+            <Tablet size={16} /> Toma de Inventario (Tablet)
+          </button>
           <button
             onClick={() => setModalPlanilla(true)}
             className="flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 text-slate-700 hover:text-indigo-600 hover:border-indigo-300 rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95"
@@ -1867,6 +1876,17 @@ export function ControlExistencias() {
             }
           `}</style>
         </div>
+      )}
+
+      {/* MODAL TOMA DE INVENTARIO TABLET */}
+      {modalTomaTablet && (
+        <TomaInventarioTabletModal
+          bodegas={bodegas}
+          productos={productos}
+          documentosConfig={documentosConfig}
+          bodegaInicialId={bodegaSeleccionada}
+          onClose={() => setModalTomaTablet(false)}
+        />
       )}
 
     </div>

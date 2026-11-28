@@ -7,6 +7,7 @@ import { AuditLogService } from '../../audit-log/audit-log.service';
 import {
   EntradaManualDto, SalidaManualDto, AjusteDto, TrasladoDto, TrasladoItemDto,
   DevolucionProveedorDto, DevolucionClienteDto, ModificarKardexManualDto,
+  AjusteTomaFisicaBatchDto,
 } from './dto/movimiento.dto';
 import { Decimal } from '@prisma/client/runtime/library';
 import { calcularNuevoCPP } from '../common/costo-promedio.helper';
@@ -1151,6 +1152,7 @@ export class MovimientosService {
               motivo: 'MODIFICACION_MANUAL_KARDEX',
               notas: `Ajuste Kardex Talla/Variante "${variante.nombre}" (${variante.sku}). Anterior: ${cantActualVar} -> Nuevo: ${nuevoStockNum}. Justificación: ${dto.motivo}`,
               costoUnitario: dto.costoUnitario,
+              documentoId: dto.documentoId,
             },
             empresaId,
             usuarioId,
@@ -1224,6 +1226,7 @@ export class MovimientosService {
             motivo: 'MODIFICACION_MANUAL_KARDEX',
             notas: `Ajuste Kardex Talla/Variante "${variante.nombre}" (${variante.sku}). Anterior: ${cantActualVar} -> Nuevo: ${nuevoStockNum}. Justificación: ${dto.motivo}`,
             costoUnitario: dto.costoUnitario,
+            documentoId: dto.documentoId,
           },
           empresaId,
           usuarioId,
@@ -1280,6 +1283,7 @@ export class MovimientosService {
         loteNumero: dto.loteNumero,
         fechaVencimiento: dto.fechaVencimiento,
         seriales: dto.seriales,
+        documentoId: dto.documentoId,
       },
       empresaId,
       usuarioId,
@@ -1292,6 +1296,219 @@ export class MovimientosService {
       nuevoSaldo: nuevoStock,
       diferencia,
     };
+  }
+
+  async ajusteTomaFisicaBatch(dto: AjusteTomaFisicaBatchDto, empresaId: number, usuarioId: number) {
+    // 1. Validar código de autorización configurado en la empresa
+    const config = await (this.prisma as any).configuracionERP.findUnique({
+      where: { empresaId },
+    });
+    const codigoValido = config?.codeModificarKardex ?? 'KARDEX123';
+    if (!dto.codigoAutorizacion || dto.codigoAutorizacion.trim() !== codigoValido.trim()) {
+      throw new ForbiddenException('Código de autorización incorrecto para modificar el kardex');
+    }
+
+    if (!dto.motivo || !dto.motivo.trim()) {
+      throw new BadRequestException('Debe ingresar un motivo o justificación para la toma física de inventario');
+    }
+
+    if (!dto.items || dto.items.length === 0) {
+      throw new BadRequestException('No hay productos con diferencias para ajustar');
+    }
+
+    // 2. Validar bodega
+    const bodega = await (this.prisma as any).bodega.findFirst({
+      where: { id: dto.bodegaId, empresaId },
+    });
+    if (!bodega) throw new NotFoundException('Bodega no encontrada');
+
+    // 3. Ejecutar en transacción atómica
+    return this.prisma.$transaction(async (tx: any) => {
+      // 3.1 Resolver DocumentoConfig AJ
+      let docConfig: any = null;
+      if (dto.documentoId) {
+        docConfig = await tx.documentoConfig.findFirst({
+          where: { id: dto.documentoId, empresaId, deletedAt: null },
+        });
+      }
+      if (!docConfig) {
+        docConfig = await tx.documentoConfig.findFirst({
+          where: {
+            empresaId,
+            tipoOperacion: 'INVENTARIO',
+            sigla: { in: ['AJ', 'AI'] },
+            estado: 'ACTIVO',
+            deletedAt: null,
+          },
+        });
+      }
+
+      let numeroDocumentoBase = '';
+      let documentoConfigId: number | null = null;
+      if (docConfig) {
+        numeroDocumentoBase = `${docConfig.prefijo}-${docConfig.consecutivoSiguiente}`;
+        documentoConfigId = docConfig.id;
+        // Incrementar el consecutivo del documento una sola vez para la sesión de toma física
+        await tx.documentoConfig.update({
+          where: { id: docConfig.id },
+          data: { consecutivoSiguiente: { increment: 1 } },
+        });
+      } else {
+        numeroDocumentoBase = `AJ-${Date.now().toString().slice(-6)}`;
+      }
+
+      let itemsAjustados = 0;
+      let totalDiferenciaUnidades = 0;
+      const movimientosCreados: any[] = [];
+
+      for (let idx = 0; idx < dto.items.length; idx++) {
+        const item = dto.items[idx];
+        const prod = await tx.producto.findFirst({
+          where: { id: item.productoId, empresaId },
+        });
+        if (!prod) continue;
+
+        const cpp = parseFloat(prod.costoPromedio.toString()) || 0;
+        const numMov = `${numeroDocumentoBase}-${idx + 1}`;
+
+        // Caso con variantes múltiples
+        if (item.ajustesVariantes && item.ajustesVariantes.length > 0) {
+          for (const varItem of item.ajustesVariantes) {
+            const variante = await tx.varianteProducto.findFirst({
+              where: { id: varItem.varianteId, productoId: item.productoId, empresaId },
+            });
+            if (!variante) continue;
+
+            const stockVar = await tx.stockVariante.findFirst({
+              where: { varianteId: varItem.varianteId, bodegaId: dto.bodegaId },
+            });
+            const cantActualVar = stockVar ? parseFloat(stockVar.cantidad.toString()) : 0;
+            const nuevoStockNum = Number(varItem.nuevoStock) || 0;
+            const dif = nuevoStockNum - cantActualVar;
+
+            if (Math.abs(dif) >= 0.0001) {
+              if (stockVar) {
+                await tx.stockVariante.update({
+                  where: { id: stockVar.id },
+                  data: { cantidad: nuevoStockNum },
+                });
+              } else {
+                await tx.stockVariante.create({
+                  data: {
+                    empresaId,
+                    varianteId: varItem.varianteId,
+                    bodegaId: dto.bodegaId,
+                    cantidad: nuevoStockNum,
+                    cantidadReservada: 0,
+                  },
+                });
+              }
+
+              const tipoMov = dif >= 0 ? 'AJUSTE_POSITIVO' : 'AJUSTE_NEGATIVO';
+              const mov = await tx.movimientoInventario.create({
+                data: {
+                  numero: `${numMov}-V${variante.id}`,
+                  empresaId,
+                  tipo: tipoMov,
+                  concepto: 'AJUSTE_TOMA_FISICA',
+                  productoId: item.productoId,
+                  bodegaDestinoId: dto.bodegaId,
+                  cantidad: dif,
+                  costoUnitario: cpp,
+                  costoTotal: Math.abs(dif) * cpp,
+                  saldoCantidad: nuevoStockNum,
+                  saldoCostoTotal: nuevoStockNum * cpp,
+                  saldoCpp: cpp,
+                  usuarioId,
+                  referenciaId: numeroDocumentoBase,
+                  referenciaTipo: 'AJ',
+                  documentoConfigId,
+                  notas: `Ajuste Toma Física Tablet [${numeroDocumentoBase}]. Variante: ${variante.nombre} (${variante.sku}). Anterior: ${cantActualVar} -> Físico: ${nuevoStockNum}. Motivo: ${dto.motivo}`,
+                },
+              });
+              movimientosCreados.push(mov);
+              itemsAjustados++;
+              totalDiferenciaUnidades += dif;
+            }
+          }
+
+          // Sincronizar stock total del producto padre
+          const allVars = await tx.stockVariante.findMany({
+            where: { bodegaId: dto.bodegaId, variante: { productoId: item.productoId, empresaId } },
+          });
+          const totalPadre = allVars.reduce((sum: number, sv: any) => sum + parseFloat(sv.cantidad.toString()), 0);
+          const stockPadre = await this.getOrCreateStock(item.productoId, dto.bodegaId, empresaId, tx);
+          await tx.stock.update({
+            where: { id: stockPadre.id },
+            data: { cantidad: totalPadre },
+          });
+        } else {
+          // Producto estándar sin variantes
+          const stockActual = await this.getOrCreateStock(item.productoId, dto.bodegaId, empresaId, tx);
+          const cantActual = parseFloat(stockActual.cantidad.toString());
+          const nuevoStock = Number(item.nuevoStock) || 0;
+          const dif = nuevoStock - cantActual;
+
+          if (Math.abs(dif) >= 0.0001) {
+            await tx.stock.update({
+              where: { id: stockActual.id },
+              data: { cantidad: nuevoStock },
+            });
+
+            const tipoMov = dif >= 0 ? 'AJUSTE_POSITIVO' : 'AJUSTE_NEGATIVO';
+            const mov = await tx.movimientoInventario.create({
+              data: {
+                numero: numMov,
+                empresaId,
+                tipo: tipoMov,
+                concepto: 'AJUSTE_TOMA_FISICA',
+                productoId: item.productoId,
+                bodegaDestinoId: dto.bodegaId,
+                cantidad: dif,
+                costoUnitario: cpp,
+                costoTotal: Math.abs(dif) * cpp,
+                saldoCantidad: nuevoStock,
+                saldoCostoTotal: nuevoStock * cpp,
+                saldoCpp: cpp,
+                usuarioId,
+                referenciaId: numeroDocumentoBase,
+                referenciaTipo: 'AJ',
+                documentoConfigId,
+                notas: `Ajuste Toma Física Tablet [${numeroDocumentoBase}]: Saldo anterior ${cantActual} -> Físico contado ${nuevoStock}. Motivo: ${dto.motivo}`,
+              },
+            });
+            movimientosCreados.push(mov);
+            itemsAjustados++;
+            totalDiferenciaUnidades += dif;
+          }
+        }
+      }
+
+      // Log de auditoría
+      if (this.auditLog) {
+        void this.auditLog.log({
+          accion: 'AJUSTE_INVENTARIO_TOMA_FISICA',
+          entidad: 'DocumentoConfig',
+          entidadId: documentoConfigId ? String(documentoConfigId) : numeroDocumentoBase,
+          colaboradorId: usuarioId,
+          detalles: {
+            numeroDocumento: numeroDocumentoBase,
+            bodegaId: dto.bodegaId,
+            itemsAjustados,
+            totalDiferenciaUnidades,
+            motivo: dto.motivo,
+          },
+        });
+      }
+
+      return {
+        mensaje: `Ajuste de inventario aplicado exitosamente bajo el documento ${numeroDocumentoBase}. Se sincronizaron ${itemsAjustados} línea(s) en Kardex.`,
+        numeroDocumento: numeroDocumentoBase,
+        documentoConfigId,
+        itemsAjustados,
+        totalDiferenciaUnidades,
+      };
+    });
   }
 
   // ── Traslado ──────────────────────────────────────────────────────────────

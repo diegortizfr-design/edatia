@@ -132,6 +132,45 @@ export class ModificarKardexManualDto {
   @IsOptional()
   @IsArray()
   ajustesVariantes?: AjusteVarianteItemDto[];
+
+  @IsOptional()
+  @IsInt()
+  documentoId?: number;
+}
+
+export class ItemAjusteTomaFisicaDto {
+  @IsInt()
+  productoId!: number;
+
+  @IsOptional()
+  @IsNumber()
+  nuevoStock?: number;
+
+  @IsOptional()
+  @IsInt()
+  varianteId?: number;
+
+  @IsOptional()
+  @IsArray()
+  ajustesVariantes?: AjusteVarianteItemDto[];
+}
+
+export class AjusteTomaFisicaBatchDto {
+  @IsInt()
+  bodegaId!: number;
+
+  @IsString()
+  motivo!: string;
+
+  @IsString()
+  codigoAutorizacion!: string;
+
+  @IsOptional()
+  @IsInt()
+  documentoId?: number;
+
+  @IsArray()
+  items!: ItemAjusteTomaFisicaDto[];
 }
 
 export class TrasladoItemDto {

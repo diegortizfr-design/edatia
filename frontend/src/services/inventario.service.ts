@@ -182,7 +182,24 @@ export const postAjusteManualKardex = (data: {
     varianteId: number
     nuevoStock: number
   }>
+  documentoId?: number
 }) => api.post('/inventario/movimientos/modificar-kardex', data).then(r => r.data)
+
+export const postAjusteTomaFisicaBatch = (data: {
+  bodegaId: number
+  motivo: string
+  codigoAutorizacion: string
+  documentoId?: number
+  items: Array<{
+    productoId: number
+    nuevoStock?: number
+    varianteId?: number
+    ajustesVariantes?: Array<{
+      varianteId: number
+      nuevoStock: number
+    }>
+  }>
+}) => api.post('/inventario/movimientos/toma-fisica-batch', data).then(r => r.data)
 
 // Dashboard
 export const getInvKpis = () => api.get<InvKpis>('/inventario/dashboard').then(r => r.data)
