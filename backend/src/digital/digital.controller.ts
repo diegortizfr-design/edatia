@@ -13,7 +13,14 @@ export class DigitalController {
 
   @Get('analitica')
   getAnalitica(@Request() req: any, @Query('dias') dias?: string) {
-    return this.analiticaService.getEstadisticas(req.user.empresaId, dias ? Number(dias) : undefined);
+    const raw = (dias || '').trim().toLowerCase();
+    const diasParam =
+      raw === 'todo' || raw === 'all' || raw === '0'
+        ? 'todo'
+        : raw
+          ? Number(raw)
+          : undefined;
+    return this.analiticaService.getEstadisticas(req.user.empresaId, diasParam);
   }
 
   @Get('config')

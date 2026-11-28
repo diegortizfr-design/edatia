@@ -1,5 +1,20 @@
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+
+const COLOMBIA_OFFSET_MS = 5 * 60 * 60 * 1000;
+
+function inicioHaceDiasColombia(dias: number): Date {
+  const ahoraCol = new Date(Date.now() - COLOMBIA_OFFSET_MS);
+  const inicioHoyColUtcMs =
+    Date.UTC(ahoraCol.getUTCFullYear(), ahoraCol.getUTCMonth(), ahoraCol.getUTCDate()) + COLOMBIA_OFFSET_MS;
+  return new Date(inicioHoyColUtcMs - (dias - 1) * 24 * 60 * 60 * 1000);
+}
+
+function formatearFechaColombia(d: Date): string {
+  const col = new Date(d.getTime() - COLOMBIA_OFFSET_MS);
+  return col.toISOString().slice(0, 10);
+}
 
 const TIPOS_VALIDOS = ['VISITA', 'VISITA_ALIADOS', 'VER_PRODUCTO', 'AGREGAR_CARRITO', 'INICIO_CHECKOUT'] as const;
 const DISPOSITIVOS_VALIDOS = ['MOVIL', 'ESCRITORIO', 'TABLET'];
@@ -46,14 +61,14 @@ export class AnaliticaService {
     }
   }
 
-  /** Estadísticas para el panel admin, siempre acotadas a la empresa autenticada. */
-  async getEstadisticas(empresaId: number, diasParam?: number) {
-    const dias = Math.min(Math.max(Number(diasParam) || 30, 1), 365);
-    const desde = new Date();
-    desde.setHours(0, 0, 0, 0);
-    desde.setDate(desde.getDate() - (dias - 1));
+  /** Estadísticas para el panel admin, siempre acotadas a la empresa autenticada (horario Colombia UTC-5). */
+  async getEstadisticas(empresaId: number, diasParam?: number | 'todo') {
+    const esTodo = diasParam === 'todo' || diasParam === 0;
+    const dias = esTodo ? null : Math.min(Math.max(Number(diasParam) || 30, 1), 365);
+    const desde: Date | null = dias ? inicioHaceDiasColombia(dias) : null;
 
-    const filtro = { empresaId, createdAt: { gte: desde } };
+    const filtro = desde ? { empresaId, createdAt: { gte: desde } } : { empresaId };
+    const filtroFechaSql = desde ? Prisma.sql`AND "createdAt" >= ${desde}` : Prisma.empty;
 
     const [
       porTipo,
@@ -64,18 +79,19 @@ export class AnaliticaService {
       topProductos,
       aliadosEmpresa,
       portalUnicosRaw,
+      primerEvento,
     ] = await Promise.all([
       this.prisma.eventoTienda.groupBy({ by: ['tipo'], where: filtro, _count: { _all: true } }),
       this.prisma.$queryRaw<{ total: bigint }[]>`
         SELECT COUNT(DISTINCT "visitorId") AS total FROM "EventoTienda"
-        WHERE "empresaId" = ${empresaId} AND "createdAt" >= ${desde} AND "tipo" != 'VISITA_ALIADOS'`,
-      this.prisma.$queryRaw<{ dia: Date; visitas: bigint; visitantes: bigint }[]>`
-        SELECT DATE("createdAt") AS dia,
+        WHERE "empresaId" = ${empresaId} ${filtroFechaSql} AND "tipo" != 'VISITA_ALIADOS'`,
+      this.prisma.$queryRaw<{ dia: string; visitas: bigint; visitantes: bigint }[]>`
+        SELECT TO_CHAR(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'America/Bogota', 'YYYY-MM-DD') AS dia,
                COUNT(*) FILTER (WHERE "tipo" = 'VISITA') AS visitas,
                COUNT(DISTINCT "visitorId") FILTER (WHERE "tipo" != 'VISITA_ALIADOS') AS visitantes
         FROM "EventoTienda"
-        WHERE "empresaId" = ${empresaId} AND "createdAt" >= ${desde} AND "tipo" != 'VISITA_ALIADOS'
-        GROUP BY DATE("createdAt") ORDER BY dia ASC`,
+        WHERE "empresaId" = ${empresaId} ${filtroFechaSql} AND "tipo" != 'VISITA_ALIADOS'
+        GROUP BY 1 ORDER BY 1 ASC`,
       this.prisma.eventoTienda.groupBy({
         by: ['origen'],
         where: { ...filtro, tipo: 'VISITA' },
@@ -101,7 +117,12 @@ export class AnaliticaService {
       }),
       this.prisma.$queryRaw<{ total: bigint }[]>`
         SELECT COUNT(DISTINCT "visitorId") AS total FROM "EventoTienda"
-        WHERE "empresaId" = ${empresaId} AND "createdAt" >= ${desde} AND "tipo" = 'VISITA_ALIADOS'`,
+        WHERE "empresaId" = ${empresaId} ${filtroFechaSql} AND "tipo" = 'VISITA_ALIADOS'`,
+      this.prisma.eventoTienda.findFirst({
+        where: { empresaId },
+        orderBy: { createdAt: 'asc' },
+        select: { createdAt: true },
+      }),
     ]);
 
     const ids = topProductos.map((p) => p.productoId as number);
@@ -121,9 +142,9 @@ export class AnaliticaService {
     const codigosValidos: string[] = aliadosEmpresa.map((a: any) => a.codigoReferido).filter(Boolean);
     const visitasPortal = conteo('VISITA_ALIADOS');
     const visitantesUnicosPortal = Number(portalUnicosRaw[0]?.total ?? 0);
-    const registrosNuevos = aliadosEmpresa.filter(
-      (a: any) => a.createdAt && new Date(a.createdAt) >= desde,
-    ).length;
+    const registrosNuevos = desde
+      ? aliadosEmpresa.filter((a: any) => a.createdAt && new Date(a.createdAt) >= desde).length
+      : aliadosEmpresa.length;
 
     const [eventosAliados, unicosPorCodigoRaw, comisionesPorAliado] = codigosValidos.length
       ? await Promise.all([
@@ -140,13 +161,15 @@ export class AnaliticaService {
             SELECT "codigoAliado", COUNT(DISTINCT "visitorId") AS total
             FROM "EventoTienda"
             WHERE "empresaId" = ${empresaId}
-              AND "createdAt" >= ${desde}
+              ${filtroFechaSql}
               AND "codigoAliado" IS NOT NULL
               AND "tipo" != 'VISITA_ALIADOS'
             GROUP BY "codigoAliado"`,
           (this.prisma as any).comisionAliado.groupBy({
             by: ['aliadoId'],
-            where: { empresaId, createdAt: { gte: desde }, estado: { not: 'ANULADA' } },
+            where: desde
+              ? { empresaId, createdAt: { gte: desde }, estado: { not: 'ANULADA' } }
+              : { empresaId, estado: { not: 'ANULADA' } },
             _count: { _all: true },
             _sum: { montoVenta: true },
           }),
@@ -219,6 +242,9 @@ export class AnaliticaService {
 
     return {
       rangoDias: dias,
+      esTodoHistorial: esTodo,
+      zonaHoraria: 'America/Bogota',
+      fechaInicioHistorial: primerEvento ? formatearFechaColombia(primerEvento.createdAt) : null,
       resumen: {
         visitas,
         visitantesUnicos: Number(visitantes[0]?.total ?? 0),
@@ -228,7 +254,7 @@ export class AnaliticaService {
         conversionCheckoutPct: visitas > 0 ? Number(((checkout / visitas) * 100).toFixed(1)) : 0,
       },
       porDia: porDia.map((d) => ({
-        dia: d.dia instanceof Date ? d.dia.toISOString().slice(0, 10) : String(d.dia),
+        dia: String(d.dia),
         visitas: Number(d.visitas),
         visitantes: Number(d.visitantes),
       })),

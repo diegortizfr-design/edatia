@@ -31,7 +31,10 @@ interface EstadisticasAliados {
 }
 
 interface Estadisticas {
-  rangoDias: number
+  rangoDias: number | null
+  esTodoHistorial?: boolean
+  zonaHoraria?: string
+  fechaInicioHistorial?: string | null
   resumen: {
     visitas: number
     visitantesUnicos: number
@@ -47,7 +50,23 @@ interface Estadisticas {
   aliados?: EstadisticasAliados
 }
 
-const RANGOS = [7, 30, 90]
+type RangoFiltro = 7 | 30 | 90 | 'todo'
+
+const RANGOS: { valor: RangoFiltro; etiqueta: string }[] = [
+  { valor: 7, etiqueta: '7 días' },
+  { valor: 30, etiqueta: '30 días' },
+  { valor: 90, etiqueta: '90 días' },
+  { valor: 'todo', etiqueta: 'Todo' },
+]
+
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
+function formatFechaCorta(fechaIso: string): string {
+  const [anio, mes, dia] = fechaIso.split('-')
+  const mesIdx = Number(mes) - 1
+  if (!anio || !dia || Number.isNaN(mesIdx) || mesIdx < 0 || mesIdx > 11) return fechaIso
+  return `${Number(dia)} ${MESES_CORTOS[mesIdx]} ${anio}`
+}
 
 const Tarjeta = ({
   icono,
@@ -76,7 +95,7 @@ const Tarjeta = ({
 )
 
 export function VisitasTienda() {
-  const [dias, setDias] = useState(30)
+  const [rango, setRango] = useState<RangoFiltro>(30)
   const [datos, setDatos] = useState<Estadisticas | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -85,7 +104,7 @@ export function VisitasTienda() {
     const cargar = async () => {
       try {
         setLoading(true)
-        const res = await api.get('/digital/analitica', { params: { dias } })
+        const res = await api.get('/digital/analitica', { params: { dias: rango } })
         if (!cancelado) setDatos(res.data)
       } catch {
         if (!cancelado) toast.error('No se pudieron cargar las estadísticas de la tienda')
@@ -95,7 +114,7 @@ export function VisitasTienda() {
     }
     cargar()
     return () => { cancelado = true }
-  }, [dias])
+  }, [rango])
 
   const maxDia = Math.max(1, ...(datos?.porDia.map(d => d.visitas) ?? [1]))
   const maxOrigen = Math.max(1, ...(datos?.porOrigen.map(o => o.visitas) ?? [1]))
@@ -106,16 +125,19 @@ export function VisitasTienda() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Visitas de la Tienda Virtual</h1>
-          <p className="text-slate-500 text-sm">Cuántas personas entran, de dónde llegan y qué productos miran.</p>
+          <p className="text-slate-500 text-sm">
+            Cuántas personas entran, de dónde llegan y qué productos miran. · Horario Colombia (COT)
+            {rango === 'todo' && datos?.fechaInicioHistorial ? ` · Desde ${formatFechaCorta(datos.fechaInicioHistorial)}` : ''}
+          </p>
         </div>
         <div className="flex gap-1 bg-slate-100 p-1 rounded-lg">
           {RANGOS.map(r => (
             <button
-              key={r}
-              onClick={() => setDias(r)}
-              className={`px-3 py-1.5 text-sm rounded-md font-medium transition ${dias === r ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+              key={String(r.valor)}
+              onClick={() => setRango(r.valor)}
+              className={`px-3 py-1.5 text-sm rounded-md font-medium transition ${rango === r.valor ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
             >
-              {r} días
+              {r.etiqueta}
             </button>
           ))}
         </div>
@@ -142,23 +164,32 @@ export function VisitasTienda() {
           </div>
 
           <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-            <h2 className="font-semibold text-slate-700 mb-4">Visitas por día</h2>
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <h2 className="font-semibold text-slate-700">Visitas por día</h2>
+              <span className="text-xs text-slate-400">Horario Colombia (UTC-5)</span>
+            </div>
             {datos.porDia.length === 0 ? (
               <p className="text-sm text-slate-400">Aún no hay visitas registradas en este periodo.</p>
             ) : (
-              <div className="flex items-end gap-1 h-40">
-                {datos.porDia.map(d => (
-                  <div key={d.dia} className="flex-1 flex flex-col items-center justify-end h-full group relative">
-                    <div
-                      className="w-full bg-indigo-500 hover:bg-indigo-600 rounded-t transition-colors"
-                      style={{ height: `${Math.max(4, (d.visitas / maxDia) * 100)}%` }}
-                    />
-                    <span className="absolute -top-6 hidden group-hover:block text-[10px] bg-slate-800 text-white px-2 py-0.5 rounded whitespace-nowrap">
-                      {`${d.dia}: ${d.visitas} visitas`}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <>
+                <div className="flex items-end gap-1 h-40">
+                  {datos.porDia.map(d => (
+                    <div key={d.dia} className="flex-1 flex flex-col items-center justify-end h-full group relative">
+                      <div
+                        className="w-full bg-indigo-500 hover:bg-indigo-600 rounded-t transition-colors"
+                        style={{ height: `${Math.max(4, (d.visitas / maxDia) * 100)}%` }}
+                      />
+                      <span className="absolute -top-6 hidden group-hover:block text-[10px] bg-slate-800 text-white px-2 py-0.5 rounded whitespace-nowrap z-10">
+                        {`${formatFechaCorta(d.dia)}: ${d.visitas} visitas (${d.visitantes} únicos)`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex justify-between text-xs text-slate-400 mt-2 pt-2 border-t border-slate-100">
+                  <span>{formatFechaCorta(datos.porDia[0].dia)}</span>
+                  <span>{formatFechaCorta(datos.porDia[datos.porDia.length - 1].dia)}</span>
+                </div>
+              </>
             )}
           </div>
 
@@ -222,7 +253,9 @@ export function VisitasTienda() {
                   <h2 className="text-lg font-bold text-slate-800">Programa de Aliados</h2>
                 </div>
                 <p className="text-xs text-slate-500">
-                  {`Reclutamiento en /aliados y tráfico generado por enlaces referidos en los últimos ${dias} días.`}
+                  {rango === 'todo'
+                    ? 'Reclutamiento en /aliados y tráfico generado por enlaces referidos desde el inicio.'
+                    : `Reclutamiento en /aliados y tráfico generado por enlaces referidos en los últimos ${rango} días.`}
                 </p>
               </div>
 

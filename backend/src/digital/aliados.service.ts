@@ -334,9 +334,11 @@ export class AliadosService {
     const aliado = await this.verificarTokenAliado(authHeader, config.empresaId);
     const baseUrl = this.obtenerBaseUrlTienda(config);
 
-    const desde30d = new Date();
-    desde30d.setHours(0, 0, 0, 0);
-    desde30d.setDate(desde30d.getDate() - 29);
+    const colOffsetMs = 5 * 60 * 60 * 1000;
+    const ahoraCol = new Date(Date.now() - colOffsetMs);
+    const inicioHoyColUtcMs =
+      Date.UTC(ahoraCol.getUTCFullYear(), ahoraCol.getUTCMonth(), ahoraCol.getUTCDate()) + colOffsetMs;
+    const desde30d = new Date(inicioHoyColUtcMs - 29 * 24 * 60 * 60 * 1000);
 
     const [comisiones, eventosAliado30d, personasUnicas30dRaw] = await Promise.all([
       (this.prisma as any).comisionAliado.findMany({
