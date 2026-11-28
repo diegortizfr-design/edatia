@@ -307,29 +307,88 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
     setProductos([])
   }
 
-  const copiarTexto = async (texto: string, id: string, msg = '¡Copiado al portapapeles!', silent = false): Promise<boolean> => {
+  const copyViaExecCommand = (texto: string): boolean => {
     try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(texto)
-      } else {
-        const textArea = document.createElement('textarea')
-        textArea.value = texto
-        textArea.style.position = 'fixed'
-        textArea.style.opacity = '0'
-        document.body.appendChild(textArea)
-        textArea.focus()
-        textArea.select()
-        document.execCommand('copy')
-        document.body.removeChild(textArea)
+      const textArea = document.createElement('textarea')
+      textArea.value = texto
+      textArea.readOnly = false
+      textArea.contentEditable = 'true'
+      textArea.style.position = 'fixed'
+      textArea.style.top = '0'
+      textArea.style.left = '0'
+      textArea.style.width = '2em'
+      textArea.style.height = '2em'
+      textArea.style.padding = '0'
+      textArea.style.border = 'none'
+      textArea.style.outline = 'none'
+      textArea.style.boxShadow = 'none'
+      textArea.style.background = 'transparent'
+      textArea.style.opacity = '0.01'
+      textArea.style.fontSize = '16px'
+      document.body.appendChild(textArea)
+      textArea.focus({ preventScroll: true })
+      textArea.select()
+
+      const range = document.createRange()
+      range.selectNodeContents(textArea)
+      const selection = window.getSelection()
+      if (selection) {
+        selection.removeAllRanges()
+        selection.addRange(range)
       }
-      setCopiedId(id)
-      if (!silent) toast.success(msg)
-      setTimeout(() => setCopiedId(null), 2200)
-      return true
+      textArea.setSelectionRange(0, texto.length)
+
+      const ok = document.execCommand('copy')
+      document.body.removeChild(textArea)
+      return ok
     } catch {
-      if (!silent) toast.error('No se pudo copiar automáticamente')
       return false
     }
+  }
+
+  const copiarTexto = async (texto: string, id: string, msg = '¡Copiado al portapapeles!', silent = false): Promise<boolean> => {
+    const isIos =
+      typeof navigator !== 'undefined' &&
+      (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+
+    let copied = false
+    if (isIos) {
+      copied = copyViaExecCommand(texto)
+      if (navigator.clipboard && window.isSecureContext) {
+        if (copied) {
+          navigator.clipboard.writeText(texto).catch(() => {})
+        } else {
+          try {
+            await navigator.clipboard.writeText(texto)
+            copied = true
+          } catch {
+            // Ya quedó copied = false
+          }
+        }
+      }
+    } else {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(texto)
+          copied = true
+        } catch {
+          copied = copyViaExecCommand(texto)
+        }
+      } else {
+        copied = copyViaExecCommand(texto)
+      }
+    }
+
+    if (!copied) {
+      if (!silent) toast.error('No se pudo copiar automáticamente. Mantén presionado el texto para copiarlo.')
+      return false
+    }
+
+    setCopiedId(id)
+    if (!silent) toast.success(msg)
+    setTimeout(() => setCopiedId(null), 2200)
+    return true
   }
 
   const generarCopyBaseLocal = (
@@ -2139,13 +2198,13 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                       <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <span className="text-[10px] font-bold text-slate-400 uppercase block">Título sugerido</span>
-                          <p className="text-xs font-bold text-slate-800 truncate">{kitCopy.titulo}</p>
+                          <p className="text-xs font-bold text-slate-800 truncate select-all">{kitCopy.titulo}</p>
                         </div>
                         <button
                           type="button"
-                          onClick={() => {
-                            copiarTexto(kitCopy.titulo, 'kit-title', 'Título copiado')
-                            markStepDone('titulo')
+                          onClick={async () => {
+                            const ok = await copiarTexto(kitCopy.titulo, 'kit-title', 'Título copiado')
+                            if (ok) markStepDone('titulo')
                           }}
                           className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold shrink-0 cursor-pointer flex items-center gap-1 ${
                             completedSteps.titulo
@@ -2161,14 +2220,14 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                       <div className="bg-white px-2.5 py-2 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
                         <div className="text-xs">
                           <span className="text-[10px] font-bold text-slate-400 uppercase mr-2">Campo Precio:</span>
-                          <span className="font-black text-slate-900">{Math.round(kitProduct.precioPublico)}</span>
+                          <span className="font-black text-slate-900 select-all">{Math.round(kitProduct.precioPublico)}</span>
                           <span className="text-[11px] text-slate-500 ml-1">({fmtPrice(kitProduct.precioPublico)})</span>
                         </div>
                         <button
                           type="button"
-                          onClick={() => {
-                            copiarTexto(String(Math.round(kitProduct.precioPublico)), 'kit-price', 'Precio copiado sin puntos')
-                            markStepDone('precio')
+                          onClick={async () => {
+                            const ok = await copiarTexto(String(Math.round(kitProduct.precioPublico)), 'kit-price', 'Precio copiado sin puntos')
+                            if (ok) markStepDone('precio')
                           }}
                           className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold shrink-0 cursor-pointer flex items-center gap-1 ${
                             completedSteps.precio
@@ -2203,8 +2262,8 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                     <button
                       type="button"
                       disabled={kitLoading}
-                      onClick={() => {
-                        copiarTexto(
+                      onClick={async () => {
+                        const ok = await copiarTexto(
                           kitCopy.texto,
                           'kit-full',
                           kitEstilo === 'instagram'
@@ -2213,7 +2272,7 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                               ? '¡Texto + link copiados para tu Estado!'
                               : '¡Descripción + tu link copiados!',
                         )
-                        markStepDone('texto')
+                        if (ok) markStepDone('texto')
                       }}
                       className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold shrink-0 cursor-pointer flex items-center gap-1 transition-colors disabled:opacity-60 ${
                         copiedId === 'kit-full' || completedSteps.texto
