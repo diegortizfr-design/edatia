@@ -170,6 +170,19 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
 
   const fmtMedioPago = (m?: string | null) => (m === 'BRE_B' || m === 'BRE-B' ? 'Bre-B' : m || 'Nequi')
 
+  const isMobileDevice = useMemo(
+    () => typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent),
+    [],
+  )
+
+  const abrirUrlExterna = (url: string) => {
+    if (isMobileDevice) {
+      window.location.href = url
+      return
+    }
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
   // Cargar configuración pública del programa
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -472,17 +485,25 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
     if (!kitCopy) return
     const texto = kitCopy.texto
     const urlRef = kitCopy.urlReferido
+    const marketplaceUrl = isMobileDevice
+      ? 'https://www.facebook.com/marketplace/'
+      : 'https://www.facebook.com/marketplace/create/item'
 
     if (soloAbrir) {
       markStepDone('abrir')
       if (canal === 'marketplace') {
-        toast.success('Marketplace abierto — ahora descarga la foto y pega cada campo', { duration: 3500 })
-        window.open('https://www.facebook.com/marketplace/create/item', '_blank', 'noopener,noreferrer')
+        toast.success(
+          isMobileDevice
+            ? 'Abriendo Marketplace — toca "Vender → Artículos" y pega cada campo'
+            : 'Marketplace abierto — ahora descarga la foto y pega cada campo',
+          { duration: 3500 },
+        )
+        abrirUrlExterna(marketplaceUrl)
         return
       }
       if (canal === 'instagram') {
         toast.success('Instagram abierto — ahora descarga la foto y copia tu caption', { duration: 3500 })
-        window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer')
+        abrirUrlExterna('https://www.instagram.com/')
         return
       }
     }
@@ -490,15 +511,13 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
     markStepDone('publicar')
 
     if (canal === 'whatsapp') {
-      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer')
+      abrirUrlExterna(`https://api.whatsapp.com/send?text=${encodeURIComponent(texto)}`)
       return
     }
 
     if (canal === 'telegram') {
-      window.open(
+      abrirUrlExterna(
         `https://t.me/share/url?url=${encodeURIComponent(urlRef)}&text=${encodeURIComponent(texto)}`,
-        '_blank',
-        'noopener,noreferrer',
       )
       return
     }
@@ -510,16 +529,14 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
       } else {
         toast.success('Abriendo FB Marketplace...')
       }
-      window.open('https://www.facebook.com/marketplace/create/item', '_blank', 'noopener,noreferrer')
+      abrirUrlExterna(marketplaceUrl)
       return
     }
 
     if (canal === 'facebook') {
       await copiarTexto(texto, 'kit-fb', '¡Texto copiado! Comparte el enlace en tu muro o grupos')
-      window.open(
+      abrirUrlExterna(
         `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(urlRef)}&quote=${encodeURIComponent(texto)}`,
-        '_blank',
-        'noopener,noreferrer',
       )
       return
     }
@@ -531,13 +548,13 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
       } else {
         toast.success('Abriendo Instagram...')
       }
-      window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer')
+      abrirUrlExterna('https://www.instagram.com/')
       return
     }
 
     if (canal === 'tiktok') {
       await copiarTexto(texto, 'kit-tt', '¡Texto + hashtags copiados! Pégalos en tu publicación de TikTok')
-      window.open('https://www.tiktok.com/upload', '_blank', 'noopener,noreferrer')
+      abrirUrlExterna('https://www.tiktok.com/upload')
     }
   }
 
@@ -858,7 +875,7 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
       cargarPortal(token)
 
       try {
-        window.open(waUrl, '_blank', 'noopener,noreferrer')
+        abrirUrlExterna(waUrl)
       } catch {
         // Si el navegador bloquea el popup, queda el botón visible en orderSuccess
       }
@@ -1475,8 +1492,8 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                     <div className="pt-0.5 space-y-1.5">
                       <a
                         href={orderSuccess.whatsappUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        target={isMobileDevice ? undefined : '_blank'}
+                        rel={isMobileDevice ? undefined : 'noopener noreferrer'}
                         className="bg-[#25D366] hover:bg-[#1fb855] text-white font-extrabold text-xs px-4 py-2.5 rounded-xl inline-flex items-center gap-2 shadow-sm transition-colors"
                       >
                         <WhatsAppIcon className="w-4 h-4 shrink-0" />
@@ -2011,7 +2028,9 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                           {kitEstilo !== 'whatsapp' && (
                             <p className="text-[11px] text-slate-500">
                               {kitEstilo === 'marketplace'
-                                ? 'Abre primero Marketplace en otra pestaña para ir subiendo la foto y pegando cada campo.'
+                                ? isMobileDevice
+                                  ? 'Al abrir Facebook Marketplace toca "Vender" → "Artículos", sube la foto y pega cada campo.'
+                                  : 'Abre primero Marketplace en otra pestaña para ir subiendo la foto y pegando cada campo.'
                                 : 'Abre Instagram y ten la foto lista; pon el link en el sticker de Historias o en tu bio.'}
                             </p>
                           )}
@@ -2041,8 +2060,8 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                             onClick={() => abrirEnRedSocial('marketplace', true)}
                             className="py-2 px-3 bg-[#1877F2] hover:bg-[#166FE5] text-white rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                           >
-                            <ExternalLink size={14} />
-                            <span>{completedSteps.abrir ? 'Marketplace abierto' : 'Abrir FB Marketplace'}</span>
+                            {completedSteps.abrir ? <Check size={14} /> : <ExternalLink size={14} />}
+                            <span>Abrir FB Marketplace</span>
                           </button>
                         )}
                         {kitEstilo === 'instagram' && (
@@ -2051,8 +2070,8 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                             onClick={() => abrirEnRedSocial('instagram', true)}
                             className="py-2 px-3 bg-gradient-to-r from-fuchsia-600 via-pink-600 to-amber-500 hover:opacity-95 text-white rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                           >
-                            <ExternalLink size={14} />
-                            <span>{completedSteps.abrir ? 'Instagram abierto' : 'Abrir Instagram'}</span>
+                            {completedSteps.abrir ? <Check size={14} /> : <ExternalLink size={14} />}
+                            <span>Abrir Instagram</span>
                           </button>
                         )}
                         <button
