@@ -1,10 +1,19 @@
 import { PrismaClient } from '@prisma/client';
-import { seedSmashClient } from '../src/digital/smash-seed';
 
 const prisma = new PrismaClient();
 
+const getSeedFunction = () => {
+  try {
+    return require('../dist/digital/smash-seed').seedSmashClient;
+  } catch {
+    return require('../src/digital/smash-seed').seedSmashClient;
+  }
+};
+
+const seedSmashClient = getSeedFunction();
+
 seedSmashClient(prisma)
-  .catch((e) => {
+  .catch((e: any) => {
     console.error('❌ Error provisionando Smash:', e);
     process.exit(1);
   })
