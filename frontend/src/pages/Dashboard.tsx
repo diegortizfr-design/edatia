@@ -5,7 +5,61 @@ import { formatDate } from '../lib/utils'
 export function Dashboard() {
   const { user } = useAuth()
 
-  const quickAccesses = [
+  const isSoloTienda = user?.modulosPermitidos &&
+    user.modulosPermitidos.includes('digital') &&
+    !user.modulosPermitidos.includes('ventas') &&
+    !user.modulosPermitidos.includes('contable') &&
+    !user.modulosPermitidos.includes('pos');
+
+  const soloTiendaAccesses = [
+    {
+      title: 'Panel de Pedidos',
+      description: 'Revisa y gestiona los pedidos recibidos desde tu tienda virtual.',
+      href: '/digital/dashboard',
+      icon: Globe,
+      colorClass: 'from-sky-500 to-blue-600',
+      actionText: 'Ver Pedidos',
+      bgHoverClass: 'hover:border-sky-200 hover:shadow-sky-100/30',
+    },
+    {
+      title: 'Catálogo de Productos',
+      description: 'Crea productos, sube fotos, asigna tallas/colores y publica en web.',
+      href: '/configuracion/productos',
+      icon: Package,
+      colorClass: 'from-emerald-500 to-teal-600',
+      actionText: 'Gestionar Productos',
+      bgHoverClass: 'hover:border-emerald-200 hover:shadow-emerald-100/30',
+    },
+    {
+      title: 'Vitrina Web',
+      description: 'Visualiza y destaca los productos activos en tu tienda virtual.',
+      href: '/digital/catalogo',
+      icon: Store,
+      colorClass: 'from-indigo-500 to-indigo-700',
+      actionText: 'Ver Vitrina',
+      bgHoverClass: 'hover:border-indigo-200 hover:shadow-indigo-100/30',
+    },
+    {
+      title: 'Gestión de Precios',
+      description: 'Configura reglas de precios, descuentos y promociones en la tienda.',
+      href: '/digital/precios',
+      icon: Calculator,
+      colorClass: 'from-amber-500 to-orange-600',
+      actionText: 'Ajustar Precios',
+      bgHoverClass: 'hover:border-amber-200 hover:shadow-amber-100/30',
+    },
+    {
+      title: 'Ajustes de Tienda',
+      description: 'Personaliza banners, colores, número de WhatsApp y costos de envío.',
+      href: '/digital/config',
+      icon: FilePlus,
+      colorClass: 'from-violet-500 to-purple-600',
+      actionText: 'Configurar Tienda',
+      bgHoverClass: 'hover:border-violet-200 hover:shadow-violet-100/30',
+    },
+  ];
+
+  const erpAccesses = [
     {
       title: 'Punto de Venta (POS)',
       description: 'Ventas rápidas en mostrador, gestión de turnos y control de caja.',
@@ -51,7 +105,9 @@ export function Dashboard() {
       actionText: 'Módulo Digital',
       bgHoverClass: 'hover:border-sky-200 hover:shadow-sky-100/30',
     },
-  ]
+  ];
+
+  const quickAccesses = isSoloTienda ? soloTiendaAccesses : erpAccesses;
 
   return (
     <div className="max-w-[1400px] mx-auto space-y-6 py-2 px-2">

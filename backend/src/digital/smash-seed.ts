@@ -360,6 +360,7 @@ export async function seedSmashClient(customPrisma?: any) {
       direccion: 'Bogotá, Colombia',
       tipoPersona: 'JURIDICA',
       regimenFiscal: '48',
+      permiteStockNegativo: true,
     },
     create: {
       nit: nitSmash,
@@ -371,6 +372,7 @@ export async function seedSmashClient(customPrisma?: any) {
       direccion: 'Bogotá, Colombia',
       tipoPersona: 'JURIDICA',
       regimenFiscal: '48',
+      permiteStockNegativo: true,
     },
   });
   console.log(`✅ Empresa registrada: ${empresaSmash.nombre} (NIT: ${empresaSmash.nit}, ID: ${empresaSmash.id})`);
@@ -452,31 +454,47 @@ export async function seedSmashClient(customPrisma?: any) {
   });
   console.log(`✅ Usuario Administrador aprovisionado: ${adminUser.usuario} (${adminUser.email})`);
 
-  // 5. Vincular al Manager con Plan Premium
-  const planPremium = await prismaInstance.planBase.findFirst({ where: { nombre: 'Premium' } }) || { id: 1 };
+  // 5. Vincular al Manager con Plan Tienda Virtual (solo módulo digital)
+  let planTienda = await prismaInstance.planBase.findFirst({ where: { nombre: 'Tienda Virtual' } });
+  if (!planTienda) {
+    const moduloDigital = await (prismaInstance as any).moduloSoftware.findFirst({ where: { slug: 'digital' } });
+    planTienda = await prismaInstance.planBase.create({
+      data: {
+        nombre: 'Tienda Virtual',
+        descripcion: 'Plan enfocado exclusivamente en catálogo web y gestión e-commerce',
+        precioBase: 600000,
+        limiteUsuarios: 3,
+        modulos: moduloDigital ? {
+          create: [{ moduloId: moduloDigital.id }]
+        } : undefined
+      }
+    });
+  }
+
   await (prisma as any).clienteManager.upsert({
     where: { nit: nitSmash },
     update: {
       empresaId: empresaSmash.id,
-      planBaseId: planPremium.id,
+      planBaseId: planTienda.id,
       estado: 'ACTIVO',
     },
     create: {
       nit: nitSmash,
       nombre: 'Smash Tenis y Pádel',
       empresaId: empresaSmash.id,
-      planBaseId: planPremium.id,
+      planBaseId: planTienda.id,
       estado: 'ACTIVO',
       email: 'admin@smash.com',
       telefono: '+573105559876',
     },
   });
 
-  // 6. Configuración de Tienda Virtual (Slug: smash)
+  // 6. Configuración de Tienda Virtual (Slug: smash / Subdominio: smash.edatia.com)
   const storeConfig = await prismaInstance.configuracionTienda.upsert({
     where: { empresaId: empresaSmash.id },
     update: {
       slugTienda: 'smash',
+      dominioPropio: 'smash.edatia.com',
       nombreTienda: 'Smash - Tienda de Tenis y Pádel',
       whatsappVentas: '+573105559876',
       montoEnvioGratis: 200000,
@@ -487,6 +505,7 @@ export async function seedSmashClient(customPrisma?: any) {
     create: {
       empresaId: empresaSmash.id,
       slugTienda: 'smash',
+      dominioPropio: 'smash.edatia.com',
       nombreTienda: 'Smash - Tienda de Tenis y Pádel',
       whatsappVentas: '+573105559876',
       montoEnvioGratis: 200000,

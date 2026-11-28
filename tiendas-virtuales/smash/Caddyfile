@@ -1,0 +1,53 @@
+:80 {
+    root * /usr/share/caddy
+    file_server
+
+    # Compresión dinámica zstd y gzip
+    encode zstd gzip
+
+    # Bots de redes sociales (WhatsApp, Facebook, Telegram, etc.): entregar HTML con Open Graph
+    @crawlers {
+        header_regexp User-Agent "(?i)(facebookexternalhit|WhatsApp|TelegramBot|Twitterbot|LinkedInBot|Discordbot)"
+        path_regexp prod ^/producto/([^/?#]+)
+    }
+    handle @crawlers {
+        reverse_proxy http://api:4000 {
+            rewrite /api/v1/public/tiendas/smash/og/{re.prod.1}
+        }
+    }
+
+    @crawlers_aliados {
+        header_regexp User-Agent "(?i)(facebookexternalhit|WhatsApp|TelegramBot|Twitterbot|LinkedInBot|Discordbot)"
+        path /aliados /aliados/
+    }
+    handle @crawlers_aliados {
+        reverse_proxy http://api:4000 {
+            rewrite /api/v1/public/tiendas/smash/og-aliados
+        }
+    }
+
+    # Caché inmutable para assets de Vite (/assets/*)
+    @static {
+        path /assets/*
+    }
+    header @static Cache-Control "public, max-age=31536000, immutable"
+
+    # Caché para imágenes y multimedia
+    @media {
+        path *.png *.jpg *.jpeg *.svg *.webp *.ico *.woff2 *.woff
+    }
+    header @media Cache-Control "public, max-age=604800, stale-while-revalidate=86400"
+
+    handle {
+        @html {
+            path *.html
+            path /
+        }
+        header @html Cache-Control "no-cache, no-store, must-revalidate"
+        header @html Pragma "no-cache"
+        header @html Expires "0"
+
+        try_files {path} /index.html
+        file_server
+    }
+}

@@ -558,6 +558,11 @@ export class DigitalService {
           { slugTienda: slug },
           { dominioPropio: slug }
         ]
+      },
+      include: {
+        empresa: {
+          select: { id: true, permiteStockNegativo: true }
+        }
       }
     });
     if (!config || !config.activo) {
@@ -683,9 +688,19 @@ export class DigitalService {
         });
 
         const tieneVariantes = variantesFormateadas.length > 0;
-        const stockDisponible = tieneVariantes
+        let stockDisponible = tieneVariantes
           ? variantesFormateadas.reduce((acc: number, v: any) => acc + v.stockDisponible, 0)
           : this.calcularStockDisponible(p, bodegasFiltro);
+
+        const ventaSinStock = Boolean((config as any)?.empresa?.permiteStockNegativo);
+        if (ventaSinStock) {
+          stockDisponible = Math.max(stockDisponible, 999);
+          if (tieneVariantes) {
+            variantesFormateadas.forEach((v: any) => {
+              if (v.stockDisponible <= 0) v.stockDisponible = 999;
+            });
+          }
+        }
         return {
           ...p,
           variantes: variantesFormateadas,
@@ -719,6 +734,11 @@ export class DigitalService {
           { slugTienda: slug },
           { dominioPropio: slug }
         ]
+      },
+      include: {
+        empresa: {
+          select: { id: true, permiteStockNegativo: true }
+        }
       }
     });
     if (!config || !config.activo) {
@@ -837,6 +857,11 @@ export class DigitalService {
           { slugTienda: slug },
           { dominioPropio: slug }
         ]
+      },
+      include: {
+        empresa: {
+          select: { id: true, permiteStockNegativo: true }
+        }
       }
     });
     if (!config || !config.activo) {
@@ -975,7 +1000,9 @@ export class DigitalService {
           })
           .reduce((sum: number, s: any) => sum + Math.max(0, Number(s.cantidad || 0) - Number(s.cantidadReservada || 0)), 0);
 
-        if (vStock < cantidad) {
+        const ventaSinStock = Boolean((config as any)?.empresa?.permiteStockNegativo);
+
+        if (!ventaSinStock && vStock < cantidad) {
           throw new BadRequestException(
             vStock <= 0
               ? `La variante "${variante.nombre}" de "${p.nombre}" se encuentra agotada.`
@@ -984,7 +1011,8 @@ export class DigitalService {
         }
       } else {
         const disponible = this.calcularStockDisponible(p, bodegasFiltro);
-        if (disponible < cantidad) {
+        const ventaSinStock = Boolean((config as any)?.empresa?.permiteStockNegativo);
+        if (!ventaSinStock && disponible < cantidad) {
           throw new BadRequestException(
             disponible <= 0
               ? `El producto "${p.nombre}" se encuentra agotado en inventario.`

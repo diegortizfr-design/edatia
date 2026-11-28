@@ -127,118 +127,157 @@ export function Layout({ children }: { children: React.ReactNode }) {
     return user.modulosPermitidos.includes(slug);
   }
 
+  // Perfil E-commerce puro (ej: Smash): Solo maneja tienda digital y catálogo de productos
+  const isSoloTienda = hasModule('digital') && !hasModule('ventas') && !hasModule('contable') && !hasModule('pos');
+
   const renderNavSection = (collapsed: boolean) => (
     <nav className="flex-1 overflow-y-auto overflow-x-hidden p-4 space-y-1 custom-scrollbar">
-      <div className="pb-2">
-        {!collapsed && <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">General</p>}
-        <NavItem to="/" icon={<LayoutDashboard size={18} />} label="Dashboard" isCollapsed={collapsed} end />
-      </div>
+      {isSoloTienda ? (
+        <>
+          <div className="pb-2">
+            {!collapsed && <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">E-Commerce</p>}
+            <NavItem to="/digital/dashboard" icon={<Activity size={18} />} label="Panel de Pedidos" isCollapsed={collapsed} end />
+            <NavItem to="/digital/catalogo" icon={<Store size={18} />} label="Vitrina Web" isCollapsed={collapsed} />
+            <NavItem to="/digital/visitas" icon={<BarChart3 size={18} />} label="Analítica Web" isCollapsed={collapsed} />
+          </div>
 
-      {user?.rol === 'admin' && (
-        <div className="py-2">
-          {!collapsed && <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">Configuración</p>}
-          <NavGroup label="General" icon={<Settings size={18} />} isCollapsed={collapsed} isOpen={openGroups.config} onClick={() => toggleGroup('config')}>
-            <NavItem to="/configuracion/empresa" icon={<Building2 size={14}/>} label="Empresa" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/contable" icon={<Calculator size={14}/>} label="Contable" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/formatos-impresion" icon={<LayoutTemplate size={14}/>} label="Formatos de Impresión" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/documentos" icon={<FileText size={14}/>} label="Documentos" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/archivo" icon={<Archive size={14}/>} label="Archivo" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/impuestos" icon={<Percent size={14}/>} label="Impuestos" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/geolocalizacion" icon={<Globe size={14}/>} label="Geolocalización" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/monedas" icon={<Coins size={14}/>} label="Monedas" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/formas-medios-pago" icon={<Coins size={14}/>} label="Formas / Medios de Pago" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/sucursales" icon={<Store size={14}/>} label="Sucursales" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/cajas-bancos" icon={<Wallet size={14}/>} label="Cajas / Bancos" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/tesoreria" icon={<Receipt size={14}/>} label="Tesorería" isCollapsed={collapsed} />
-            <NavItem to="/ventas/config-dian" icon={<FileText size={14}/>} label="Facturación DIAN" isCollapsed={collapsed} />
-          </NavGroup>
-
-          <NavGroup label="Gestión de Terceros" icon={<Users size={18} />} isCollapsed={collapsed} isOpen={openGroups.terceros} onClick={() => toggleGroup('terceros')}>
-            <NavItem to="/configuracion/terceros" icon={<Users size={14}/>} label="Terceros" isCollapsed={collapsed} end />
-            <NavItem to="/configuracion/terceros/vendedores" icon={<User size={14}/>} label="Vendedores" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/terceros/unificar" icon={<RotateCcw size={14}/>} label="Unificar Terceros" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/terceros/regimen-tributario" icon={<Lock size={14}/>} label="Régimen Tributario" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/terceros/tipos-identificacion" icon={<ClipboardList size={14}/>} label="Identificación DIAN" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/terceros/ciiu" icon={<FileText size={14}/>} label="Códigos CIIU" isCollapsed={collapsed} />
-            <NavItem to="/configuracion/terceros/reportes" icon={<BarChart3 size={14}/>} label="Reportes" isCollapsed={collapsed} />
-          </NavGroup>
-
-          <NavGroup label="Productos" icon={<Package size={18} />} isCollapsed={collapsed} isOpen={openGroups.configProductos} onClick={() => toggleGroup('configProductos')}>
-            <NavItem to="/configuracion/productos" icon={<Package size={14}/>} label="Productos" isCollapsed={collapsed} end={true} />
-            <NavItem to="/configuracion/productos/maestros" icon={<SlidersHorizontal size={14}/>} label="Maestros" isCollapsed={collapsed} />
-          </NavGroup>
-
-          <NavGroup label="Seguridad" icon={<ShieldAlert size={18} />} isCollapsed={collapsed} isOpen={openGroups.seguridad} onClick={() => toggleGroup('seguridad')}>
-            <NavItem to="/seguridad/usuarios" icon={<Users size={14}/>} label="Usuarios" isCollapsed={collapsed} />
-            <NavItem to="/seguridad/roles" icon={<Shield size={14}/>} label="Roles" isCollapsed={collapsed} />
-            <NavItem to="/seguridad/notificaciones" icon={<Bell size={14}/>} label="Notificaciones" isCollapsed={collapsed} />
-            <NavItem to="/seguridad/cierre-periodo" icon={<Lock size={14}/>} label="Cierre Periodo" isCollapsed={collapsed} />
-            <NavItem to="/seguridad/auditoria" icon={<ClipboardList size={14}/>} label="Auditoría" isCollapsed={collapsed} />
-          </NavGroup>
-        </div>
-      )}
-
-      <div className="py-2">
-        {!collapsed && <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">Operaciones</p>}
-        
-        {hasModule('inventario') && (
-          <NavGroup label="Inventario" icon={<Package size={18} />} isCollapsed={collapsed} isOpen={openGroups.inventario} onClick={() => toggleGroup('inventario')}>
-            <NavItem to="/inventario/proveedores" icon={<Truck size={14}/>} label="Proveedores" isCollapsed={collapsed} />
-            <NavItem to="/inventario/compras" icon={<ShoppingCart size={14}/>} label="Compras" isCollapsed={collapsed} />
-            <NavItem to="/inventario/control-existencias" icon={<Package size={14}/>} label="Control de Existencia" isCollapsed={collapsed} />
-            <NavItem to="/inventario/variantes" icon={<Layers size={14}/>} label="Variantes y Tallas" isCollapsed={collapsed} />
-            <NavItem to="/inventario/movimientos" icon={<RotateCcw size={14}/>} label="Movimientos y Traslados" isCollapsed={collapsed} />
-            <NavItem to="/inventario/bodegas" icon={<Warehouse size={14}/>} label="Gestión de Bodegas" isCollapsed={collapsed} />
-            <NavItem to="/inventario/radian" icon={<ClipboardCheck size={14}/>} label="RADIAN" isCollapsed={collapsed} />
-          </NavGroup>
-        )}
-
-        {hasModule('ventas') && (
-          <>
-            <NavGroup label="Facturación" icon={<ShoppingCart size={18} />} isCollapsed={collapsed} isOpen={openGroups.ventas} onClick={() => toggleGroup('ventas')}>
-              <NavItem to="/ventas/clientes" icon={<Users size={14}/>} label="Clientes" isCollapsed={collapsed} />
-              <NavItem to="/ventas/pedidos" icon={<ClipboardList size={14}/>} label="Pedidos" isCollapsed={collapsed} />
-              <NavItem to="/ventas/facturas" icon={<FileText size={14}/>} label="Facturas" isCollapsed={collapsed} />
-              <NavItem to="/ventas/recibos" icon={<Receipt size={14}/>} label="Recibos de Caja" isCollapsed={collapsed} />
-              <NavItem to="/pos" icon={<Monitor size={14}/>} label="Punto de Venta" isCollapsed={collapsed} end />
-              <NavItem to="/pos/ventas" icon={<Receipt size={14}/>} label="Ventas POS" isCollapsed={collapsed} />
-              <NavItem to="/ventas/notas-credito" icon={<RotateCcw size={14}/>} label="Notas Crédito" isCollapsed={collapsed} />
-              <NavItem to="/ventas/dashboard" icon={<TrendingUp size={14}/>} label="Reportes" isCollapsed={collapsed} />
+          <div className="py-2">
+            {!collapsed && <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">Catálogo & Tienda</p>}
+            <NavGroup label="Productos" icon={<Package size={18} />} isCollapsed={collapsed} isOpen={openGroups.configProductos} onClick={() => toggleGroup('configProductos')}>
+              <NavItem to="/configuracion/productos" icon={<Package size={14}/>} label="Mis Productos" isCollapsed={collapsed} end={true} />
+              <NavItem to="/inventario/variantes" icon={<Layers size={14}/>} label="Variantes y Tallas" isCollapsed={collapsed} />
+              <NavItem to="/configuracion/productos/maestros" icon={<SlidersHorizontal size={14}/>} label="Categorías y Marcas" isCollapsed={collapsed} />
             </NavGroup>
+
+            <NavGroup label="Tienda Digital" icon={<Globe size={18} />} isCollapsed={collapsed} isOpen={openGroups.digital} onClick={() => toggleGroup('digital')}>
+              <NavItem to="/digital/precios" icon={<Tag size={14}/>} label="Gestión Precios" isCollapsed={collapsed} />
+              <NavItem to="/digital/aliados" icon={<Users size={14}/>} label="Aliados y Comisiones" isCollapsed={collapsed} />
+              <NavItem to="/digital/config" icon={<Settings size={14}/>} label="Ajustes Tienda" isCollapsed={collapsed} />
+            </NavGroup>
+          </div>
+
+          {user?.rol === 'admin' && (
+            <div className="py-2">
+              {!collapsed && <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">Configuración</p>}
+              <NavItem to="/configuracion/empresa" icon={<Building2 size={18}/>} label="Datos de Empresa" isCollapsed={collapsed} />
+              <NavItem to="/seguridad/usuarios" icon={<Users size={18}/>} label="Usuarios y Accesos" isCollapsed={collapsed} />
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="pb-2">
+            {!collapsed && <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">General</p>}
+            <NavItem to="/" icon={<LayoutDashboard size={18} />} label="Dashboard" isCollapsed={collapsed} end />
+          </div>
+
+          {user?.rol === 'admin' && (
+            <div className="py-2">
+              {!collapsed && <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">Configuración</p>}
+              <NavGroup label="General" icon={<Settings size={18} />} isCollapsed={collapsed} isOpen={openGroups.config} onClick={() => toggleGroup('config')}>
+                <NavItem to="/configuracion/empresa" icon={<Building2 size={14}/>} label="Empresa" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/contable" icon={<Calculator size={14}/>} label="Contable" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/formatos-impresion" icon={<LayoutTemplate size={14}/>} label="Formatos de Impresión" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/documentos" icon={<FileText size={14}/>} label="Documentos" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/archivo" icon={<Archive size={14}/>} label="Archivo" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/impuestos" icon={<Percent size={14}/>} label="Impuestos" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/geolocalizacion" icon={<Globe size={14}/>} label="Geolocalización" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/monedas" icon={<Coins size={14}/>} label="Monedas" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/formas-medios-pago" icon={<Coins size={14}/>} label="Formas / Medios de Pago" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/sucursales" icon={<Store size={14}/>} label="Sucursales" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/cajas-bancos" icon={<Wallet size={14}/>} label="Cajas / Bancos" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/tesoreria" icon={<Receipt size={14}/>} label="Tesorería" isCollapsed={collapsed} />
+                <NavItem to="/ventas/config-dian" icon={<FileText size={14}/>} label="Facturación DIAN" isCollapsed={collapsed} />
+              </NavGroup>
+
+              <NavGroup label="Gestión de Terceros" icon={<Users size={18} />} isCollapsed={collapsed} isOpen={openGroups.terceros} onClick={() => toggleGroup('terceros')}>
+                <NavItem to="/configuracion/terceros" icon={<Users size={14}/>} label="Terceros" isCollapsed={collapsed} end />
+                <NavItem to="/configuracion/terceros/vendedores" icon={<User size={14}/>} label="Vendedores" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/terceros/unificar" icon={<RotateCcw size={14}/>} label="Unificar Terceros" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/terceros/regimen-tributario" icon={<Lock size={14}/>} label="Régimen Tributario" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/terceros/tipos-identificacion" icon={<ClipboardList size={14}/>} label="Identificación DIAN" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/terceros/ciiu" icon={<FileText size={14}/>} label="Códigos CIIU" isCollapsed={collapsed} />
+                <NavItem to="/configuracion/terceros/reportes" icon={<BarChart3 size={14}/>} label="Reportes" isCollapsed={collapsed} />
+              </NavGroup>
+
+              <NavGroup label="Productos" icon={<Package size={18} />} isCollapsed={collapsed} isOpen={openGroups.configProductos} onClick={() => toggleGroup('configProductos')}>
+                <NavItem to="/configuracion/productos" icon={<Package size={14}/>} label="Productos" isCollapsed={collapsed} end={true} />
+                <NavItem to="/configuracion/productos/maestros" icon={<SlidersHorizontal size={14}/>} label="Maestros" isCollapsed={collapsed} />
+              </NavGroup>
+
+              <NavGroup label="Seguridad" icon={<ShieldAlert size={18} />} isCollapsed={collapsed} isOpen={openGroups.seguridad} onClick={() => toggleGroup('seguridad')}>
+                <NavItem to="/seguridad/usuarios" icon={<Users size={14}/>} label="Usuarios" isCollapsed={collapsed} />
+                <NavItem to="/seguridad/roles" icon={<Shield size={14}/>} label="Roles" isCollapsed={collapsed} />
+                <NavItem to="/seguridad/notificaciones" icon={<Bell size={14}/>} label="Notificaciones" isCollapsed={collapsed} />
+                <NavItem to="/seguridad/cierre-periodo" icon={<Lock size={14}/>} label="Cierre Periodo" isCollapsed={collapsed} />
+                <NavItem to="/seguridad/auditoria" icon={<ClipboardList size={14}/>} label="Auditoría" isCollapsed={collapsed} />
+              </NavGroup>
+            </div>
+          )}
+
+          <div className="py-2">
+            {!collapsed && <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">Operaciones</p>}
             
-            <NavGroup label="Cartera" icon={<Coins size={18} />} isCollapsed={collapsed} isOpen={openGroups.cartera} onClick={() => toggleGroup('cartera')}>
-              <NavItem to="/ventas/cartera/cxc" icon={<Receipt size={14}/>} label="Cuentas por Cobrar" isCollapsed={collapsed} />
-              <NavItem to="/ventas/recibos" icon={<Receipt size={14}/>} label="Recibos de Caja" isCollapsed={collapsed} />
-              <NavItem to="/ventas/cartera/cxp" icon={<CreditCard size={14}/>} label="Cuentas por Pagar" isCollapsed={collapsed} />
-              <NavItem to="/ventas/cartera/por-edades" icon={<BarChart3 size={14}/>} label="Cartera por edades" isCollapsed={collapsed} />
-            </NavGroup>
-          </>
-        )}
-        
-        {hasModule('digital') && (
-          <NavGroup label="Digital" icon={<Globe size={18} />} isCollapsed={collapsed} isOpen={openGroups.digital} onClick={() => toggleGroup('digital')}>
-            <NavItem to="/digital/dashboard" icon={<Activity size={14}/>} label="E-commerce" isCollapsed={collapsed} />
-            <NavItem to="/digital/catalogo" icon={<Package size={14}/>} label="Vitrina Web" isCollapsed={collapsed} />
-            <NavItem to="/digital/precios" icon={<Tag size={14}/>} label="Gestión Precios" isCollapsed={collapsed} />
-            <NavItem to="/digital/aliados" icon={<Users size={14}/>} label="Aliados y Comisiones" isCollapsed={collapsed} />
-            <NavItem to="/digital/visitas" icon={<BarChart3 size={14}/>} label="Visitas Tienda" isCollapsed={collapsed} />
-            <NavItem to="/digital/config" icon={<Settings size={14}/>} label="Ajustes Tienda" isCollapsed={collapsed} />
-          </NavGroup>
-        )}
-      </div>
+            {hasModule('inventario') && (
+              <NavGroup label="Inventario" icon={<Package size={18} />} isCollapsed={collapsed} isOpen={openGroups.inventario} onClick={() => toggleGroup('inventario')}>
+                <NavItem to="/inventario/proveedores" icon={<Truck size={14}/>} label="Proveedores" isCollapsed={collapsed} />
+                <NavItem to="/inventario/compras" icon={<ShoppingCart size={14}/>} label="Compras" isCollapsed={collapsed} />
+                <NavItem to="/inventario/control-existencias" icon={<Package size={14}/>} label="Control de Existencia" isCollapsed={collapsed} />
+                <NavItem to="/inventario/variantes" icon={<Layers size={14}/>} label="Variantes y Tallas" isCollapsed={collapsed} />
+                <NavItem to="/inventario/movimientos" icon={<RotateCcw size={14}/>} label="Movimientos y Traslados" isCollapsed={collapsed} />
+                <NavItem to="/inventario/bodegas" icon={<Warehouse size={14}/>} label="Gestión de Bodegas" isCollapsed={collapsed} />
+                <NavItem to="/inventario/radian" icon={<ClipboardCheck size={14}/>} label="RADIAN" isCollapsed={collapsed} />
+              </NavGroup>
+            )}
 
-      {hasModule('contable') && (
-        <div className="py-2">
-          {!collapsed && <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">Finanzas</p>}
-          <NavGroup label="Contabilidad" icon={<Calculator size={18} />} isCollapsed={collapsed} isOpen={openGroups.contabilidad} onClick={() => toggleGroup('contabilidad')}>
-            <NavItem to="/contabilidad/puc" icon={<BookOpen size={14}/>} label="PUC" isCollapsed={collapsed} />
-            <NavItem to="/contabilidad/comprobantes" icon={<ClipboardList size={14}/>} label="Comprobantes" isCollapsed={collapsed} />
-            <div className="h-px bg-slate-100 my-1 mx-2" />
-            <NavItem to="/contabilidad/tesoreria/egresos" icon={<CreditCard size={14}/>} label="Egresos / Gastos (CE)" isCollapsed={collapsed} />
-            <NavItem to="/contabilidad/tesoreria/caja-menor" icon={<Coins size={14}/>} label="Caja Menor" isCollapsed={collapsed} />
-            <NavItem to="/contabilidad/tesoreria/saldos" icon={<Wallet size={14}/>} label="Saldos Cajas/Bancos" isCollapsed={collapsed} />
-          </NavGroup>
-        </div>
+            {hasModule('ventas') && (
+              <>
+                <NavGroup label="Facturación" icon={<ShoppingCart size={18} />} isCollapsed={collapsed} isOpen={openGroups.ventas} onClick={() => toggleGroup('ventas')}>
+                  <NavItem to="/ventas/clientes" icon={<Users size={14}/>} label="Clientes" isCollapsed={collapsed} />
+                  <NavItem to="/ventas/pedidos" icon={<ClipboardList size={14}/>} label="Pedidos" isCollapsed={collapsed} />
+                  <NavItem to="/ventas/facturas" icon={<FileText size={14}/>} label="Facturas" isCollapsed={collapsed} />
+                  <NavItem to="/ventas/recibos" icon={<Receipt size={14}/>} label="Recibos de Caja" isCollapsed={collapsed} />
+                  <NavItem to="/pos" icon={<Monitor size={14}/>} label="Punto de Venta" isCollapsed={collapsed} end />
+                  <NavItem to="/pos/ventas" icon={<Receipt size={14}/>} label="Ventas POS" isCollapsed={collapsed} />
+                  <NavItem to="/ventas/notas-credito" icon={<RotateCcw size={14}/>} label="Notas Crédito" isCollapsed={collapsed} />
+                  <NavItem to="/ventas/dashboard" icon={<TrendingUp size={14}/>} label="Reportes" isCollapsed={collapsed} />
+                </NavGroup>
+                
+                <NavGroup label="Cartera" icon={<Coins size={18} />} isCollapsed={collapsed} isOpen={openGroups.cartera} onClick={() => toggleGroup('cartera')}>
+                  <NavItem to="/ventas/cartera/cxc" icon={<Receipt size={14}/>} label="Cuentas por Cobrar" isCollapsed={collapsed} />
+                  <NavItem to="/ventas/recibos" icon={<Receipt size={14}/>} label="Recibos de Caja" isCollapsed={collapsed} />
+                  <NavItem to="/ventas/cartera/cxp" icon={<CreditCard size={14}/>} label="Cuentas por Pagar" isCollapsed={collapsed} />
+                  <NavItem to="/ventas/cartera/por-edades" icon={<BarChart3 size={14}/>} label="Cartera por edades" isCollapsed={collapsed} />
+                </NavGroup>
+              </>
+            )}
+            
+            {hasModule('digital') && (
+              <NavGroup label="Digital" icon={<Globe size={18} />} isCollapsed={collapsed} isOpen={openGroups.digital} onClick={() => toggleGroup('digital')}>
+                <NavItem to="/digital/dashboard" icon={<Activity size={14}/>} label="E-commerce" isCollapsed={collapsed} />
+                <NavItem to="/digital/catalogo" icon={<Package size={14}/>} label="Vitrina Web" isCollapsed={collapsed} />
+                <NavItem to="/digital/precios" icon={<Tag size={14}/>} label="Gestión Precios" isCollapsed={collapsed} />
+                <NavItem to="/digital/aliados" icon={<Users size={14}/>} label="Aliados y Comisiones" isCollapsed={collapsed} />
+                <NavItem to="/digital/visitas" icon={<BarChart3 size={14}/>} label="Visitas Tienda" isCollapsed={collapsed} />
+                <NavItem to="/digital/config" icon={<Settings size={14}/>} label="Ajustes Tienda" isCollapsed={collapsed} />
+              </NavGroup>
+            )}
+          </div>
+
+          {hasModule('contable') && (
+            <div className="py-2">
+              {!collapsed && <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">Finanzas</p>}
+              <NavGroup label="Contabilidad" icon={<Calculator size={18} />} isCollapsed={collapsed} isOpen={openGroups.contabilidad} onClick={() => toggleGroup('contabilidad')}>
+                <NavItem to="/contabilidad/puc" icon={<BookOpen size={14}/>} label="PUC" isCollapsed={collapsed} />
+                <NavItem to="/contabilidad/comprobantes" icon={<ClipboardList size={14}/>} label="Comprobantes" isCollapsed={collapsed} />
+                <div className="h-px bg-slate-100 my-1 mx-2" />
+                <NavItem to="/contabilidad/tesoreria/egresos" icon={<CreditCard size={14}/>} label="Egresos / Gastos (CE)" isCollapsed={collapsed} />
+                <NavItem to="/contabilidad/tesoreria/caja-menor" icon={<Coins size={14}/>} label="Caja Menor" isCollapsed={collapsed} />
+                <NavItem to="/contabilidad/tesoreria/saldos" icon={<Wallet size={14}/>} label="Saldos Cajas/Bancos" isCollapsed={collapsed} />
+              </NavGroup>
+            </div>
+          )}
+        </>
       )}
     </nav>
   )
