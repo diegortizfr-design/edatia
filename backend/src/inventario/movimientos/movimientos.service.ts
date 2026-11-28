@@ -1489,7 +1489,7 @@ export class MovimientosService {
         void this.auditLog.log({
           accion: 'AJUSTE_INVENTARIO_TOMA_FISICA',
           entidad: 'DocumentoConfig',
-          entidadId: documentoConfigId ? String(documentoConfigId) : numeroDocumentoBase,
+          entidadId: documentoConfigId ?? undefined,
           colaboradorId: usuarioId,
           detalles: {
             numeroDocumento: numeroDocumentoBase,
