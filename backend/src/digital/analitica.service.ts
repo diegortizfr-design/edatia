@@ -1,9 +1,10 @@
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
-const TIPOS_VALIDOS = ['VISITA', 'VER_PRODUCTO', 'AGREGAR_CARRITO', 'INICIO_CHECKOUT'] as const;
+const TIPOS_VALIDOS = ['VISITA', 'VISITA_ALIADOS', 'VER_PRODUCTO', 'AGREGAR_CARRITO', 'INICIO_CHECKOUT'] as const;
 const DISPOSITIVOS_VALIDOS = ['MOVIL', 'ESCRITORIO', 'TABLET'];
 const VISITOR_ID_REGEX = /^[A-Za-z0-9-]{8,64}$/;
+const CODIGO_ALIADO_REGEX = /^[A-Z0-9_-]{3,32}$/;
 
 @Injectable()
 export class AnaliticaService {
@@ -30,10 +31,13 @@ export class AnaliticaService {
     const origenRaw = typeof body?.origen === 'string' ? body.origen : '';
     const origen = origenRaw.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 60) || 'directo';
     const dispositivo = DISPOSITIVOS_VALIDOS.includes(body?.dispositivo) ? body.dispositivo : null;
+    const codigoAliadoRaw = typeof body?.codigoAliado === 'string' ? body.codigoAliado.trim().toUpperCase() : '';
+    const codigoAliado =
+      tipo !== 'VISITA_ALIADOS' && CODIGO_ALIADO_REGEX.test(codigoAliadoRaw) ? codigoAliadoRaw : null;
 
     try {
       await this.prisma.eventoTienda.create({
-        data: { empresaId: config.empresaId, tipo, visitorId, productoId, origen, dispositivo },
+        data: { empresaId: config.empresaId, tipo, visitorId, productoId, origen, dispositivo, codigoAliado },
       });
       return { ok: true };
     } catch (error: any) {
@@ -51,17 +55,26 @@ export class AnaliticaService {
 
     const filtro = { empresaId, createdAt: { gte: desde } };
 
-    const [porTipo, visitantes, porDia, porOrigen, porDispositivo, topProductos] = await Promise.all([
+    const [
+      porTipo,
+      visitantes,
+      porDia,
+      porOrigen,
+      porDispositivo,
+      topProductos,
+      aliadosEmpresa,
+      portalUnicosRaw,
+    ] = await Promise.all([
       this.prisma.eventoTienda.groupBy({ by: ['tipo'], where: filtro, _count: { _all: true } }),
       this.prisma.$queryRaw<{ total: bigint }[]>`
         SELECT COUNT(DISTINCT "visitorId") AS total FROM "EventoTienda"
-        WHERE "empresaId" = ${empresaId} AND "createdAt" >= ${desde}`,
+        WHERE "empresaId" = ${empresaId} AND "createdAt" >= ${desde} AND "tipo" != 'VISITA_ALIADOS'`,
       this.prisma.$queryRaw<{ dia: Date; visitas: bigint; visitantes: bigint }[]>`
         SELECT DATE("createdAt") AS dia,
                COUNT(*) FILTER (WHERE "tipo" = 'VISITA') AS visitas,
-               COUNT(DISTINCT "visitorId") AS visitantes
+               COUNT(DISTINCT "visitorId") FILTER (WHERE "tipo" != 'VISITA_ALIADOS') AS visitantes
         FROM "EventoTienda"
-        WHERE "empresaId" = ${empresaId} AND "createdAt" >= ${desde}
+        WHERE "empresaId" = ${empresaId} AND "createdAt" >= ${desde} AND "tipo" != 'VISITA_ALIADOS'
         GROUP BY DATE("createdAt") ORDER BY dia ASC`,
       this.prisma.eventoTienda.groupBy({
         by: ['origen'],
@@ -82,6 +95,13 @@ export class AnaliticaService {
         orderBy: { _count: { productoId: 'desc' } },
         take: 10,
       }),
+      (this.prisma as any).aliadoComercial.findMany({
+        where: { empresaId },
+        select: { id: true, nombre: true, codigoReferido: true, estado: true, createdAt: true },
+      }),
+      this.prisma.$queryRaw<{ total: bigint }[]>`
+        SELECT COUNT(DISTINCT "visitorId") AS total FROM "EventoTienda"
+        WHERE "empresaId" = ${empresaId} AND "createdAt" >= ${desde} AND "tipo" = 'VISITA_ALIADOS'`,
     ]);
 
     const ids = topProductos.map((p) => p.productoId as number);
@@ -96,6 +116,106 @@ export class AnaliticaService {
     const conteo = (t: string) => porTipo.find((x) => x.tipo === t)?._count._all ?? 0;
     const visitas = conteo('VISITA');
     const checkout = conteo('INICIO_CHECKOUT');
+
+    // Métricas del Programa de Aliados (sólo códigos reales de la empresa)
+    const codigosValidos: string[] = aliadosEmpresa.map((a: any) => a.codigoReferido).filter(Boolean);
+    const visitasPortal = conteo('VISITA_ALIADOS');
+    const visitantesUnicosPortal = Number(portalUnicosRaw[0]?.total ?? 0);
+    const registrosNuevos = aliadosEmpresa.filter(
+      (a: any) => a.createdAt && new Date(a.createdAt) >= desde,
+    ).length;
+
+    const [eventosAliados, unicosPorCodigoRaw, comisionesPorAliado] = codigosValidos.length
+      ? await Promise.all([
+          this.prisma.eventoTienda.groupBy({
+            by: ['codigoAliado', 'tipo'],
+            where: {
+              ...filtro,
+              codigoAliado: { in: codigosValidos },
+              tipo: { in: ['VISITA', 'VER_PRODUCTO', 'AGREGAR_CARRITO', 'INICIO_CHECKOUT'] },
+            },
+            _count: { _all: true },
+          }),
+          this.prisma.$queryRaw<{ codigoAliado: string; total: bigint }[]>`
+            SELECT "codigoAliado", COUNT(DISTINCT "visitorId") AS total
+            FROM "EventoTienda"
+            WHERE "empresaId" = ${empresaId}
+              AND "createdAt" >= ${desde}
+              AND "codigoAliado" IS NOT NULL
+              AND "tipo" != 'VISITA_ALIADOS'
+            GROUP BY "codigoAliado"`,
+          (this.prisma as any).comisionAliado.groupBy({
+            by: ['aliadoId'],
+            where: { empresaId, createdAt: { gte: desde }, estado: { not: 'ANULADA' } },
+            _count: { _all: true },
+            _sum: { montoVenta: true },
+          }),
+        ])
+      : [[], [], []];
+
+    const unicosPorCodigo = new Map<string, number>();
+    for (const row of unicosPorCodigoRaw) {
+      if (row.codigoAliado) unicosPorCodigo.set(row.codigoAliado, Number(row.total ?? 0));
+    }
+
+    const statsPorCodigo = new Map<
+      string,
+      { visitas: number; productosVistos: number; carrito: number; checkout: number }
+    >();
+    for (const ev of eventosAliados) {
+      const cod = ev.codigoAliado;
+      if (!cod) continue;
+      const cur = statsPorCodigo.get(cod) ?? { visitas: 0, productosVistos: 0, carrito: 0, checkout: 0 };
+      const cnt = ev._count._all;
+      if (ev.tipo === 'VISITA') cur.visitas += cnt;
+      else if (ev.tipo === 'VER_PRODUCTO') cur.productosVistos += cnt;
+      else if (ev.tipo === 'AGREGAR_CARRITO') cur.carrito += cnt;
+      else if (ev.tipo === 'INICIO_CHECKOUT') cur.checkout += cnt;
+      statsPorCodigo.set(cod, cur);
+    }
+
+    const pedidosPorAliado = new Map<number, { pedidos: number; ventas: number }>();
+    for (const c of comisionesPorAliado) {
+      pedidosPorAliado.set(c.aliadoId, {
+        pedidos: Number(c._count?._all ?? 0),
+        ventas: Number(c._sum?.montoVenta ?? 0),
+      });
+    }
+
+    let visitasTiendaAliados = 0;
+    let productosVistosAliados = 0;
+    let iniciosCheckoutAliados = 0;
+    let pedidosGenerados = 0;
+
+    const topAliados = aliadosEmpresa
+      .map((a: any) => {
+        const s = statsPorCodigo.get(a.codigoReferido) ?? {
+          visitas: 0,
+          productosVistos: 0,
+          carrito: 0,
+          checkout: 0,
+        };
+        const p = pedidosPorAliado.get(a.id) ?? { pedidos: 0, ventas: 0 };
+        visitasTiendaAliados += s.visitas;
+        productosVistosAliados += s.productosVistos;
+        iniciosCheckoutAliados += s.checkout;
+        pedidosGenerados += p.pedidos;
+        return {
+          aliadoId: a.id,
+          nombre: a.nombre,
+          codigoReferido: a.codigoReferido,
+          estado: a.estado,
+          visitas: s.visitas,
+          visitantesUnicos: unicosPorCodigo.get(a.codigoReferido) ?? 0,
+          productosVistos: s.productosVistos,
+          iniciosCheckout: s.checkout,
+          pedidos: p.pedidos,
+          ventas: p.ventas,
+        };
+      })
+      .filter((a: any) => a.visitas > 0 || a.productosVistos > 0 || a.iniciosCheckout > 0 || a.pedidos > 0)
+      .sort((a: any, b: any) => b.visitas - a.visitas || b.pedidos - a.pedidos || b.productosVistos - a.productosVistos)
+      .slice(0, 15);
 
     return {
       rangoDias: dias,
@@ -119,6 +239,21 @@ export class AnaliticaService {
         nombre: nombres.get(p.productoId as number) ?? `Producto #${p.productoId}`,
         vistas: p._count._all,
       })),
+      aliados: {
+        visitasPortal,
+        visitantesUnicosPortal,
+        registrosNuevos,
+        conversionRegistroPct:
+          visitantesUnicosPortal > 0 ? Number(((registrosNuevos / visitantesUnicosPortal) * 100).toFixed(1)) : 0,
+        visitasTienda: visitasTiendaAliados,
+        participacionVisitasPct: visitas > 0 ? Number(((visitasTiendaAliados / visitas) * 100).toFixed(1)) : 0,
+        productosVistos: productosVistosAliados,
+        iniciosCheckout: iniciosCheckoutAliados,
+        conversionCheckoutPct:
+          visitasTiendaAliados > 0 ? Number(((iniciosCheckoutAliados / visitasTiendaAliados) * 100).toFixed(1)) : 0,
+        pedidosGenerados,
+        topAliados,
+      },
     };
   }
 }

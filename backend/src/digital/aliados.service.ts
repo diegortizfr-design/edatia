@@ -334,11 +334,42 @@ export class AliadosService {
     const aliado = await this.verificarTokenAliado(authHeader, config.empresaId);
     const baseUrl = this.obtenerBaseUrlTienda(config);
 
-    const comisiones = await (this.prisma as any).comisionAliado.findMany({
-      where: { empresaId: config.empresaId, aliadoId: aliado.id },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-    });
+    const desde30d = new Date();
+    desde30d.setHours(0, 0, 0, 0);
+    desde30d.setDate(desde30d.getDate() - 29);
+
+    const [comisiones, eventosAliado30d, personasUnicas30dRaw] = await Promise.all([
+      (this.prisma as any).comisionAliado.findMany({
+        where: { empresaId: config.empresaId, aliadoId: aliado.id },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      }),
+      (this.prisma as any).eventoTienda.groupBy({
+        by: ['tipo'],
+        where: {
+          empresaId: config.empresaId,
+          codigoAliado: aliado.codigoReferido,
+          createdAt: { gte: desde30d },
+          tipo: { in: ['VISITA', 'VER_PRODUCTO'] },
+        },
+        _count: { _all: true },
+      }),
+      this.prisma.$queryRaw<{ total: bigint }[]>`
+        SELECT COUNT(DISTINCT "visitorId") AS total
+        FROM "EventoTienda"
+        WHERE "empresaId" = ${config.empresaId}
+          AND "codigoAliado" = ${aliado.codigoReferido}
+          AND "createdAt" >= ${desde30d}
+          AND "tipo" != 'VISITA_ALIADOS'`,
+    ]);
+
+    const visitasEnlaces30d = Number(
+      eventosAliado30d.find((e: any) => e.tipo === 'VISITA')?._count?._all ?? 0,
+    );
+    const productosVistos30d = Number(
+      eventosAliado30d.find((e: any) => e.tipo === 'VER_PRODUCTO')?._count?._all ?? 0,
+    );
+    const personasEnlaces30d = Number(personasUnicas30dRaw[0]?.total ?? 0);
 
     let pendiente = 0;
     let aprobada = 0;
@@ -369,6 +400,9 @@ export class AliadosService {
         ventasValidas,
         montoMinimoRetiro: configAliados.montoMinimoRetiro,
         puedeSolicitarPago: aprobada >= configAliados.montoMinimoRetiro,
+        visitasEnlaces30d,
+        personasEnlaces30d,
+        productosVistos30d,
       },
       // Nunca exponemos costoTotal ni utilidadNeta al portal público de aliados
       comisiones: comisiones.map((c: any) => ({

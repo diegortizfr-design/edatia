@@ -1,6 +1,8 @@
 // Analítica de la tienda: Google Analytics 4 (opcional) + contador propio en el backend de Edatia.
 // Solo datos anónimos: no se envía nombre, teléfono, dirección ni ningún dato personal.
 
+import { getActiveReferralCode } from './referral'
+
 declare global {
   interface Window {
     dataLayer: unknown[]
@@ -9,13 +11,43 @@ declare global {
   }
 }
 
-type TipoEvento = 'VISITA' | 'VER_PRODUCTO' | 'AGREGAR_CARRITO' | 'INICIO_CHECKOUT'
+type TipoEvento = 'VISITA' | 'VISITA_ALIADOS' | 'VER_PRODUCTO' | 'AGREGAR_CARRITO' | 'INICIO_CHECKOUT'
 
 // El ID de GA4 (G-XXXXXXXXXX) se define en el build: VITE_GA_MEASUREMENT_ID. Si no existe, GA4 queda desactivado.
 const GA_ID = (import.meta.env.VITE_GA_MEASUREMENT_ID as string | undefined) || ''
 const GA_ID_VALIDO = /^G-[A-Z0-9]{6,12}$/.test(GA_ID)
 
 const VISITOR_KEY = 'bw_visitor_id'
+const ALIADO_TOKEN_KEY = 'bw_aliado_token_v1'
+const CODIGO_ALIADO_REGEX = /^[A-Z0-9_-]{3,32}$/
+
+const isRutaAliados = (): boolean => {
+  try {
+    const p = window.location.pathname.replace(/\/+$/, '')
+    return p === '/aliados' || p === '/vendedores'
+  } catch {
+    return false
+  }
+}
+
+const isAliadoLogueado = (): boolean => {
+  try {
+    return Boolean(localStorage.getItem(ALIADO_TOKEN_KEY))
+  } catch {
+    return false
+  }
+}
+
+const getCodigoAliadoActivo = (): string | null => {
+  try {
+    const params = new URLSearchParams(window.location.search)
+    const raw = (params.get('ref') || params.get('aliado') || '').trim().toUpperCase()
+    if (CODIGO_ALIADO_REGEX.test(raw)) return raw
+  } catch {
+    /* ignore query parsing */
+  }
+  return getActiveReferralCode()
+}
 
 // ID anónimo aleatorio (no es un token de autenticación, no da acceso a nada).
 const getVisitorId = (): string => {
@@ -38,8 +70,8 @@ const getDispositivo = (): 'MOVIL' | 'TABLET' | 'ESCRITORIO' => {
   return 'ESCRITORIO'
 }
 
-// Origen del tráfico: ?utm_source=instagram > dominio del referrer > directo
-const getOrigen = (): string => {
+// Origen del tráfico: ?utm_source=instagram > dominio del referrer > aliados (si llegó con ?ref=) > directo
+const getOrigen = (codigoAliado?: string | null): string => {
   const utm = new URLSearchParams(window.location.search).get('utm_source')
   if (utm) return utm.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 60) || 'directo'
   try {
@@ -50,6 +82,7 @@ const getOrigen = (): string => {
   } catch {
     /* referrer inválido: se trata como directo */
   }
+  if (codigoAliado) return 'aliados'
   return 'directo'
 }
 
@@ -58,6 +91,7 @@ let storeSlug = ''
 
 const enviarEventoPropio = (tipo: TipoEvento, productoId?: number) => {
   if (!apiBase || !storeSlug) return
+  const codigoAliado = tipo === 'VISITA_ALIADOS' ? null : getCodigoAliadoActivo()
   fetch(`${apiBase}/public/tiendas/${encodeURIComponent(storeSlug)}/eventos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -65,8 +99,9 @@ const enviarEventoPropio = (tipo: TipoEvento, productoId?: number) => {
       tipo,
       visitorId: getVisitorId(),
       productoId,
-      origen: getOrigen(),
+      origen: getOrigen(codigoAliado),
       dispositivo: getDispositivo(),
+      codigoAliado: codigoAliado || undefined,
     }),
     keepalive: true,
   }).catch(() => {
@@ -112,6 +147,14 @@ export const analytics = {
     apiBase = base
     storeSlug = slug
     cargarGA4()
+    if (isRutaAliados()) {
+      this.registrarVisitaAliados()
+    } else {
+      this.registrarVisitaTienda()
+    }
+  },
+  registrarVisitaTienda() {
+    if (!apiBase || !storeSlug) return
     // Una sola visita por sesión de navegador (evita inflar el contador al recargar)
     try {
       if (sessionStorage.getItem('bw_visita_registrada')) return
@@ -120,6 +163,18 @@ export const analytics = {
       /* sin sessionStorage: se registra igualmente */
     }
     enviarEventoPropio('VISITA')
+  },
+  registrarVisitaAliados() {
+    if (!apiBase || !storeSlug) return
+    // Un aliado que ya inició sesión en su panel no infla la métrica de captación de /aliados
+    if (isAliadoLogueado()) return
+    try {
+      if (sessionStorage.getItem('bw_visita_aliados_registrada')) return
+      sessionStorage.setItem('bw_visita_aliados_registrada', '1')
+    } catch {
+      /* sin sessionStorage: se registra igualmente */
+    }
+    enviarEventoPropio('VISITA_ALIADOS')
   },
   verProducto(id: number, nombre: string, precio: number, sku?: string) {
     enviarEventoPropio('VER_PRODUCTO', id)

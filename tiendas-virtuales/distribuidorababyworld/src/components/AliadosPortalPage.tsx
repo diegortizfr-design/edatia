@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import {
-  ArrowLeft, Sparkles, Search, Copy, Check, Download,
+  ArrowLeft, Sparkles, Search, Copy, Check, Download, Eye,
   Wallet, ShoppingBag, TrendingUp, LogOut, RefreshCw, Plus, Minus,
   CheckCircle2, Clock, X, KeyRound,
   UserPlus, PackageCheck, AlertCircle, Loader2, ExternalLink, Share2, Trash2, PlayCircle
@@ -41,6 +41,9 @@ interface ResumenAliado {
   ventasValidas: number
   montoMinimoRetiro: number
   puedeSolicitarPago: boolean
+  visitasEnlaces30d?: number
+  personasEnlaces30d?: number
+  productosVistos30d?: number
 }
 
 interface ComisionItem {
@@ -1307,6 +1310,15 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
               <p className="text-xs text-slate-300">
                 Pagos a {fmtMedioPago(aliado.medioPago)} ({aliado.cuentaPago}) • Ganancia clara en pesos por cada juguete entregado.
               </p>
+              <div className="pt-1">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold bg-white/10 text-sky-200 border border-white/15 px-3 py-1 rounded-full">
+                  <Eye size={13} className="text-emerald-300 shrink-0" />
+                  <span>
+                    {(resumen?.personasEnlaces30d ?? 0).toLocaleString('es-CO')} {(resumen?.personasEnlaces30d ?? 0) === 1 ? 'persona abrió' : 'personas abrieron'} tus enlaces (últimos 30 días)
+                    {(resumen?.productosVistos30d ?? 0) > 0 ? ` · ${(resumen?.productosVistos30d ?? 0).toLocaleString('es-CO')} juguetes vistos` : ''}
+                  </span>
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
@@ -1925,6 +1937,28 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                   <span className="text-xs font-bold text-sky-600 uppercase">Total Pagado</span>
                   <p className="text-2xl font-black text-slate-900 mt-1">{fmtPrice(resumen?.pagada || 0)}</p>
                   <p className="text-[11px] text-slate-500 mt-1">{resumen?.ventasValidas || 0} ventas registradas</p>
+                </div>
+              </div>
+
+              <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 text-sky-900">
+                  <Eye size={18} className="text-sky-600 shrink-0" />
+                  <div className="text-xs sm:text-sm">
+                    <p className="font-extrabold">Alcance de tus enlaces (últimos 30 días)</p>
+                    <p className="text-xs text-sky-700">
+                      Cada clic cuenta: sigue compartiendo tus juguetes favoritos en Estados y Marketplace.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4 shrink-0 pl-7 sm:pl-0">
+                  <div className="text-left sm:text-right">
+                    <p className="text-lg font-black text-sky-950">{(resumen?.personasEnlaces30d ?? 0).toLocaleString('es-CO')}</p>
+                    <p className="text-[10px] font-bold uppercase text-sky-700">Personas únicas</p>
+                  </div>
+                  <div className="text-left sm:text-right border-l border-sky-200 pl-4">
+                    <p className="text-lg font-black text-sky-950">{(resumen?.productosVistos30d ?? 0).toLocaleString('es-CO')}</p>
+                    <p className="text-[10px] font-bold uppercase text-sky-700">Juguetes vistos</p>
+                  </div>
                 </div>
               </div>
 

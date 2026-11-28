@@ -1,7 +1,34 @@
 import { useState, useEffect } from 'react'
-import { Eye, Users, ShoppingBag, ShoppingCart, CreditCard, Loader2, TrendingUp } from 'lucide-react'
+import { Eye, Users, ShoppingBag, ShoppingCart, CreditCard, Loader2, TrendingUp, Share2, UserPlus } from 'lucide-react'
 import api from '../../services/api'
 import toast from 'react-hot-toast'
+
+interface TopAliadoMetrica {
+  aliadoId: number
+  nombre: string
+  codigoReferido: string
+  estado: string
+  visitas: number
+  visitantesUnicos: number
+  productosVistos: number
+  iniciosCheckout: number
+  pedidos: number
+  ventas: number
+}
+
+interface EstadisticasAliados {
+  visitasPortal: number
+  visitantesUnicosPortal: number
+  registrosNuevos: number
+  conversionRegistroPct: number
+  visitasTienda: number
+  participacionVisitasPct: number
+  productosVistos: number
+  iniciosCheckout: number
+  conversionCheckoutPct: number
+  pedidosGenerados: number
+  topAliados: TopAliadoMetrica[]
+}
 
 interface Estadisticas {
   rangoDias: number
@@ -17,11 +44,24 @@ interface Estadisticas {
   porOrigen: { origen: string; visitas: number }[]
   porDispositivo: { dispositivo: string; visitas: number }[]
   topProductos: { productoId: number; nombre: string; vistas: number }[]
+  aliados?: EstadisticasAliados
 }
 
 const RANGOS = [7, 30, 90]
 
-const Tarjeta = ({ icono, titulo, valor, sufijo }: { icono: React.ReactNode; titulo: string; valor: number; sufijo?: string }) => (
+const Tarjeta = ({
+  icono,
+  titulo,
+  valor,
+  sufijo,
+  subtitulo,
+}: {
+  icono: React.ReactNode
+  titulo: string
+  valor: number
+  sufijo?: string
+  subtitulo?: string
+}) => (
   <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
     <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold uppercase tracking-wide">
       {icono}
@@ -31,6 +71,7 @@ const Tarjeta = ({ icono, titulo, valor, sufijo }: { icono: React.ReactNode; tit
       {valor.toLocaleString('es-CO')}
       {sufijo && <span className="text-lg text-slate-400 ml-1">{sufijo}</span>}
     </p>
+    {subtitulo && <p className="text-xs text-slate-500 mt-1">{subtitulo}</p>}
   </div>
 )
 
@@ -129,11 +170,16 @@ export function VisitasTienda() {
                 {datos.porOrigen.map(o => (
                   <div key={o.origen}>
                     <div className="flex justify-between text-sm mb-1">
-                      <span className="text-slate-600">{o.origen}</span>
+                      <span className="text-slate-600">
+                        {o.origen === 'aliados' ? 'Aliados (enlaces referidos)' : o.origen}
+                      </span>
                       <span className="font-semibold text-slate-800">{o.visitas}</span>
                     </div>
                     <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-sky-500 rounded-full" style={{ width: `${(o.visitas / maxOrigen) * 100}%` }} />
+                      <div
+                        className={`h-full rounded-full ${o.origen === 'aliados' ? 'bg-emerald-500' : 'bg-sky-500'}`}
+                        style={{ width: `${(o.visitas / maxOrigen) * 100}%` }}
+                      />
                     </div>
                   </div>
                 ))}
@@ -167,6 +213,95 @@ export function VisitasTienda() {
               </div>
             </div>
           </div>
+
+          {datos.aliados && (
+            <div className="space-y-4 pt-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                <div className="flex items-center gap-2">
+                  <Share2 size={18} className="text-emerald-600" />
+                  <h2 className="text-lg font-bold text-slate-800">Programa de Aliados</h2>
+                </div>
+                <p className="text-xs text-slate-500">
+                  {`Reclutamiento en /aliados y tráfico generado por enlaces referidos en los últimos ${dias} días.`}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <Tarjeta
+                  icono={<Eye size={14} />}
+                  titulo="Visitas a /aliados"
+                  valor={datos.aliados.visitasPortal}
+                  subtitulo={`${datos.aliados.visitantesUnicosPortal.toLocaleString('es-CO')} visitantes únicos`}
+                />
+                <Tarjeta
+                  icono={<UserPlus size={14} />}
+                  titulo="Aliados registrados"
+                  valor={datos.aliados.registrosNuevos}
+                  subtitulo={`${datos.aliados.conversionRegistroPct}% de conversión`}
+                />
+                <Tarjeta
+                  icono={<Share2 size={14} />}
+                  titulo="Visitas por Aliados"
+                  valor={datos.aliados.visitasTienda}
+                  subtitulo={`${datos.aliados.participacionVisitasPct}% del tráfico tienda`}
+                />
+                <Tarjeta
+                  icono={<CreditCard size={14} />}
+                  titulo="Inician compra (Aliados)"
+                  valor={datos.aliados.iniciosCheckout}
+                  subtitulo={`${datos.aliados.conversionCheckoutPct}% conv. · ${datos.aliados.pedidosGenerados} pedidos`}
+                />
+              </div>
+
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                  <h3 className="font-semibold text-slate-700">Rendimiento por Aliado</h3>
+                  <span className="text-xs text-slate-400">
+                    {`${datos.aliados.productosVistos.toLocaleString('es-CO')} productos vistos por enlaces`}
+                  </span>
+                </div>
+                {datos.aliados.topAliados.length === 0 ? (
+                  <p className="p-6 text-sm text-slate-400">
+                    Aún no hay visitas ni pedidos atribuidos a aliados en este periodo.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                        <tr>
+                          <th className="px-6 py-3">Aliado</th>
+                          <th className="px-4 py-3 text-right">Visitas</th>
+                          <th className="px-4 py-3 text-right">Únicos</th>
+                          <th className="px-4 py-3 text-right">Productos vistos</th>
+                          <th className="px-4 py-3 text-right">Inician compra</th>
+                          <th className="px-4 py-3 text-right">Pedidos</th>
+                          <th className="px-6 py-3 text-right">Ventas</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {datos.aliados.topAliados.map(a => (
+                          <tr key={a.aliadoId} className="hover:bg-slate-50/70">
+                            <td className="px-6 py-3">
+                              <div className="font-medium text-slate-800">{a.nombre}</div>
+                              <div className="text-xs font-mono text-slate-400">{a.codigoReferido}</div>
+                            </td>
+                            <td className="px-4 py-3 text-right font-semibold text-slate-700">{a.visitas.toLocaleString('es-CO')}</td>
+                            <td className="px-4 py-3 text-right text-slate-600">{a.visitantesUnicos.toLocaleString('es-CO')}</td>
+                            <td className="px-4 py-3 text-right text-slate-600">{a.productosVistos.toLocaleString('es-CO')}</td>
+                            <td className="px-4 py-3 text-right text-slate-600">{a.iniciosCheckout.toLocaleString('es-CO')}</td>
+                            <td className="px-4 py-3 text-right font-semibold text-emerald-700">{a.pedidos.toLocaleString('es-CO')}</td>
+                            <td className="px-6 py-3 text-right font-semibold text-slate-800">
+                              {`$${a.ventas.toLocaleString('es-CO')}`}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

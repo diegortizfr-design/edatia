@@ -124,6 +124,15 @@ export function App() {
     analytics.init(API_BASE, STORE_SLUG)
   }, [])
 
+  // Analítica: si navega por SPA entre tienda y /aliados, registra el evento correspondiente sin duplicar en la sesión
+  useEffect(() => {
+    if (showAliadosPortal) {
+      analytics.registrarVisitaAliados()
+    } else {
+      analytics.registrarVisitaTienda()
+    }
+  }, [showAliadosPortal])
+
   // Analítica: producto visto al abrir su detalle
   useEffect(() => {
     if (selectedProduct) analytics.verProducto(selectedProduct.id, selectedProduct.nombre, selectedProduct.precio)
