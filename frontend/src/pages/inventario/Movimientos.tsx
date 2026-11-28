@@ -10,7 +10,8 @@ import {
   recibirTraslado, 
   getStock, 
   postAjuste,
-  FacturaCompra
+  FacturaCompra,
+  getRecepcionesProducto
 } from '../../services/inventario.service'
 import { 
   FileText, RotateCcw, AlertTriangle, Trash2, Search, ArrowUpRight, 
@@ -75,6 +76,11 @@ export function Movimientos() {
     queryFn: () => getStock()
   })
 
+  const { data: recepciones = [] } = useQuery({
+    queryKey: ['recepciones-producto'],
+    queryFn: getRecepcionesProducto,
+  })
+
   const { data: documentosConfig = [] } = useQuery({
     queryKey: ['documentos-config-movimientos'],
     queryFn: getDocumentosConfig,
@@ -113,20 +119,44 @@ export function Movimientos() {
         }
       }
     } else if (doc.tipo === 'RP') {
-      const ocObj = ocs.find((o: any) => (o.recepciones || []).some((r: any) => r.numero === doc.id))
-      const rpObj = ocObj?.recepciones?.find((r: any) => r.numero === doc.id)
+      let rpObj = (recepciones as any[]).find((r: any) => r.numero === doc.id || r.id === doc.dbId)
+      let ocObj = ocs.find((o: any) => (o.recepciones || []).some((r: any) => r.numero === doc.id))
+      if (!rpObj && ocObj) {
+        rpObj = ocObj.recepciones?.find((r: any) => r.numero === doc.id)
+      }
+      let fcObj = fcs.find((f: any) => (f.recepciones || []).some((r: any) => r.numero === doc.id) || f.recepcionId === doc.id)
+      if (!rpObj && fcObj) {
+        rpObj = fcObj.recepciones?.find((r: any) => r.numero === doc.id)
+      }
+
       if (rpObj) {
-        itemsList = (rpObj.items || []).map((item: any) => ({
-          sku: item.ordenCompraItem?.producto?.sku || 'S/SKU',
-          nombre: item.ordenCompraItem?.producto?.nombre || 'Producto',
-          cantidad: Number(item.cantidadRecibida),
-          costoUnitario: Number(item.costoUnitario),
-          total: Number(item.cantidadRecibida) * Number(item.costoUnitario),
-        }))
+        if (!ocObj && rpObj.ordenCompra) ocObj = rpObj.ordenCompra
+        if (!fcObj && rpObj.facturaCompra) fcObj = rpObj.facturaCompra
+
+        const prov = rpObj.facturaCompra?.proveedor || rpObj.ordenCompra?.proveedor || fcObj?.proveedor || ocObj?.proveedor
+        const bod = rpObj.bodega || rpObj.ordenCompra?.bodega || ocObj?.bodega || fcObj?.bodega
+
+        itemsList = (rpObj.items || []).map((item: any) => {
+          const prodObj = item.producto || item.ordenCompraItem?.producto || item.facturaCompraItem?.producto || productos.find((p: any) => p.id === item.productoId)
+          const varObj = item.variante || item.ordenCompraItem?.variante || item.facturaCompraItem?.variante
+          const sku = varObj?.sku || prodObj?.sku || 'S/SKU'
+          const nombre = varObj?.nombre ? `${prodObj?.nombre || 'Producto'} (${varObj.nombre})` : (prodObj?.nombre || 'Producto')
+
+          return {
+            sku,
+            nombre,
+            cantidad: Number(item.cantidadRecibida),
+            costoUnitario: Number(item.costoUnitario),
+            total: Number(item.cantidadRecibida) * Number(item.costoUnitario),
+          }
+        })
+
         extraData = {
-          ocNumero: ocObj.numero,
-          proveedor: ocObj.proveedor,
-          bodega: ocObj.bodega,
+          ocNumero: ocObj?.numero || rpObj.ordenCompra?.numero || null,
+          fcNumero: fcObj?.numero || rpObj.facturaCompra?.numero || (fcObj?.consecutivoProveedor ? `FC ${fcObj.prefijoProveedor || ''} ${fcObj.consecutivoProveedor}` : null),
+          proveedor: prov,
+          bodega: bod,
+          bodegaDestino: bod,
           notas: rpObj.notas,
           total: itemsList.reduce((acc, i) => acc + i.total, 0)
         }
@@ -138,16 +168,21 @@ export function Movimientos() {
           return masterId === doc.id || m.numero === doc.id
         })
         if (movs.length > 0) {
-          itemsList = movs.map((m: any) => ({
-            sku: m.producto?.sku || 'S/SKU',
-            nombre: m.producto?.nombre || 'Producto',
-            cantidad: Math.abs(Number(m.cantidad)),
-            costoUnitario: Number(m.costoUnitario),
-            total: Math.abs(Number(m.cantidad)) * Number(m.costoUnitario),
-            lote: m.notas?.match(/\[Lote:\s*(.+?)\]/)?.[1] || null
-          }))
+          itemsList = movs.map((m: any) => {
+            const prodObj = m.producto || productos.find((p: any) => p.id === m.productoId)
+            const varNombre = m.notas?.match(/\[Variante:\s*(.+?)\]/)?.[1]
+            return {
+              sku: prodObj?.sku || 'S/SKU',
+              nombre: varNombre ? `${prodObj?.nombre || 'Producto'} (${varNombre})` : (prodObj?.nombre || 'Producto'),
+              cantidad: Math.abs(Number(m.cantidad)),
+              costoUnitario: Number(m.costoUnitario),
+              total: Math.abs(Number(m.cantidad)) * Number(m.costoUnitario),
+              lote: m.notas?.match(/\[Lote:\s*(.+?)\]/)?.[1] || null
+            }
+          })
           extraData = {
             bodega: movs[0].bodegaDestino || movs[0].bodegaOrigen,
+            bodegaDestino: movs[0].bodegaDestino || movs[0].bodegaOrigen,
             notas: movs[0].notas,
             total: itemsList.reduce((acc, i) => acc + i.total, 0)
           }
@@ -210,9 +245,11 @@ export function Movimientos() {
       if (movs.length > 0) {
         itemsList = movs.map((m: any) => {
           const seriales = m.serialesSalida || m.serialesEntrada || []
+          const prodObj = m.producto || productos.find((p: any) => p.id === m.productoId)
+          const varNombre = m.notas?.match(/\[Variante:\s*(.+?)\]/)?.[1]
           return {
-            sku: m.producto?.sku || 'S/SKU',
-            nombre: m.producto?.nombre || 'Producto',
+            sku: prodObj?.sku || 'S/SKU',
+            nombre: varNombre ? `${prodObj?.nombre || 'Producto'} (${varNombre})` : (prodObj?.nombre || 'Producto'),
             cantidad: Math.abs(Number(m.cantidad)),
             costoUnitario: Number(m.costoUnitario),
             total: Math.abs(Number(m.cantidad)) * Number(m.costoUnitario),
@@ -383,6 +420,31 @@ export function Movimientos() {
 
   // 3. Consolidate ALL documents
   const allDocs: any[] = []
+  const addedRpIds = new Set<string>()
+
+  // Add all global RPs first (from RecepcionMercancia)
+  ;(recepciones as any[]).forEach((rp: any) => {
+    if (addedRpIds.has(rp.numero)) return
+    addedRpIds.add(rp.numero)
+    const ocNum = rp.ordenCompra?.numero || ocs.find(o => o.id === rp.ordenCompraId || o.recepciones?.some((r: any) => r.numero === rp.numero))?.numero
+    const fcNum = rp.facturaCompra?.numero || (rp.facturaCompra?.consecutivoProveedor ? `FC ${rp.facturaCompra.prefijoProveedor || ''} ${rp.facturaCompra.consecutivoProveedor}` : null) || fcs.find(f => f.recepcionId === rp.numero || f.id === rp.facturaCompraId)?.numero
+    const bodegaNombre = rp.bodega?.nombre || rp.ordenCompra?.bodega?.nombre || 'Destino'
+
+    allDocs.push({
+      id: rp.numero,
+      dbId: rp.id,
+      tipo: 'RP',
+      tipoLabel: 'Recepción de Mercancía',
+      origenDestino: `Bodega: ${bodegaNombre}`,
+      total: null,
+      fecha: rp.fecha || rp.createdAt,
+      estado: rp.inventarioAfectado ? 'PROCESADA' : 'PENDIENTE',
+      documentosRelacionados: {
+        oc: ocNum || null,
+        fc: fcNum || null,
+      }
+    })
+  })
 
   // Add OCs
   ocs.forEach(oc => {
@@ -404,6 +466,8 @@ export function Movimientos() {
     // Extract RPs from OCs
     if (oc.recepciones) {
       oc.recepciones.forEach((rp: any) => {
+        if (addedRpIds.has(rp.numero)) return
+        addedRpIds.add(rp.numero)
         allDocs.push({
           id: rp.numero,
           tipo: 'RP',
@@ -522,6 +586,8 @@ export function Movimientos() {
   }))
 
   recepcionesTraslado.forEach(rp => {
+    if (addedRpIds.has(rp.id)) return
+    addedRpIds.add(rp.id)
     allDocs.push(rp)
   })
 
@@ -1438,8 +1504,8 @@ export function Movimientos() {
                     {docDetalles.extraData?.proveedor ? (
                       <>
                         <h4 className="font-black text-slate-950 uppercase tracking-wider text-[9px] mb-1">Datos del Proveedor</h4>
-                        <p><strong className="font-bold text-slate-750">Razón Social:</strong> {docDetalles.extraData.proveedor.nombre}</p>
-                        <p><strong className="font-bold text-slate-750">NIT / Doc:</strong> {docDetalles.extraData.proveedor.nit || docDetalles.extraData.proveedor.numeroDocumento || 'S/N'}</p>
+                        <p><strong className="font-bold text-slate-750">Razón Social:</strong> {docDetalles.extraData.proveedor.nombre || docDetalles.extraData.proveedor.nombreComercial}</p>
+                        <p><strong className="font-bold text-slate-750">NIT / Doc:</strong> {docDetalles.extraData.proveedor.numeroDocumento || docDetalles.extraData.proveedor.nit || 'S/N'}</p>
                         {docDetalles.extraData.proveedor.email && <p><strong className="font-bold text-slate-750">Email:</strong> {docDetalles.extraData.proveedor.email}</p>}
                         {docDetalles.extraData.proveedor.telefono && <p><strong className="font-bold text-slate-750">Teléfono:</strong> {docDetalles.extraData.proveedor.telefono}</p>}
                       </>
@@ -1460,14 +1526,16 @@ export function Movimientos() {
 
                   <div className="space-y-1 border-l border-slate-200 pl-6">
                     <h4 className="font-black text-slate-950 uppercase tracking-wider text-[9px] mb-1">Detalles del Documento</h4>
-                    {docDetalles.extraData?.bodegaDestino && (
+                    {docDetalles.extraData?.bodegaDestino ? (
                       <p><strong className="font-bold text-slate-750">Bodega Destino:</strong> {docDetalles.extraData.bodegaDestino.nombre || docDetalles.extraData.bodegaDestino}</p>
-                    )}
-                    {docDetalles.extraData?.bodega && docDetalles.extraData?.proveedor && (
+                    ) : (docDetalles.extraData?.bodega && docDetalles.extraData?.proveedor) ? (
                       <p><strong className="font-bold text-slate-750">Bodega Destino:</strong> {docDetalles.extraData.bodega.nombre || docDetalles.extraData.bodega}</p>
-                    )}
+                    ) : null}
                     {docDetalles.extraData?.ocNumero && (
                       <p><strong className="font-bold text-slate-750">Orden de Compra Ref:</strong> {docDetalles.extraData.ocNumero}</p>
+                    )}
+                    {docDetalles.extraData?.fcNumero && (
+                      <p><strong className="font-bold text-slate-750">Factura de Compra Ref:</strong> {docDetalles.extraData.fcNumero}</p>
                     )}
                     {docDetalles.extraData?.recepcionId && (
                       <p><strong className="font-bold text-slate-750">Cruce Recepción N°:</strong> {docDetalles.extraData.recepcionId}</p>

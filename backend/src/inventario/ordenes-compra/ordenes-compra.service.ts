@@ -1,5 +1,5 @@
 import {
-  Injectable, NotFoundException, BadRequestException, ConflictException,
+  Injectable, NotFoundException, BadRequestException, ConflictException, OnModuleInit,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateOrdenCompraDto, UpdateOrdenCompraDto, RecibirOrdenCompraDto, AprobarOrdenCompraDto, RechazarOrdenCompraDto } from './dto/orden-compra.dto';
@@ -52,8 +52,10 @@ const OC_INCLUDE = {
   recepciones: {
     include: {
       documentoConfig: { select: { id: true, nombre: true, prefijo: true } },
+      bodega: { select: { id: true, nombre: true, codigo: true } },
       items: {
         include: {
+          producto: { select: { id: true, nombre: true, sku: true, tipoIva: true } },
           ordenCompraItem: {
             include: {
               producto: { select: { id: true, nombre: true, sku: true, tipoIva: true } },
@@ -72,8 +74,138 @@ const OC_INCLUDE = {
 };
 
 @Injectable()
-export class OrdenesCompraService {
+export class OrdenesCompraService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService) {}
+
+  async onModuleInit() {
+    await this.sincronizarRecepcionesPendientes();
+  }
+
+  /**
+   * Auto-repara recepciones históricas que quedaron con inventarioAfectado: false
+   * garantizando que sumen al stock físico y generen su respectivo Kardex.
+   */
+  async sincronizarRecepcionesPendientes() {
+    try {
+      const pendientes = await (this.prisma as any).recepcionMercancia.findMany({
+        where: { inventarioAfectado: false },
+        include: {
+          items: true,
+          ordenCompra: { select: { bodegaId: true } },
+        },
+      });
+
+      if (!pendientes || pendientes.length === 0) return;
+
+      console.log(`[OrdenesCompraService] Sincronizando ${pendientes.length} recepción(es) con inventario pendiente...`);
+
+      for (const rec of pendientes) {
+        let bodegaId = rec.bodegaId || rec.ordenCompra?.bodegaId;
+        if (!bodegaId) {
+          const bPrincipal = await this.prisma.bodega.findFirst({
+            where: { empresaId: rec.empresaId, activa: true },
+            orderBy: [{ esPrincipal: 'desc' }, { id: 'asc' }],
+          });
+          bodegaId = bPrincipal?.id;
+        }
+        if (!bodegaId) continue;
+
+        await this.prisma.$transaction(async (tx: any) => {
+          for (const item of rec.items) {
+            const productoId = item.productoId;
+            const cantNueva = Number(item.cantidadRecibida);
+            const costoUnitario = Number(item.costoUnitario);
+            if (!productoId || cantNueva <= 0) continue;
+
+            const movExistente = await tx.movimientoInventario.findFirst({
+              where: { referenciaId: rec.numero, productoId, empresaId: rec.empresaId },
+            });
+            if (movExistente) continue;
+
+            let stock = await tx.stock.findUnique({
+              where: { productoId_bodegaId: { productoId, bodegaId } },
+            });
+            if (!stock) {
+              stock = await tx.stock.create({
+                data: { productoId, bodegaId, empresaId: rec.empresaId, cantidad: 0, cantidadReservada: 0 },
+              });
+            }
+
+            const cantAnterior = Number(stock.cantidad);
+            const cantTotal = cantAnterior + cantNueva;
+
+            const { nuevoCPP } = await calcularNuevoCPP(tx, {
+              productoId,
+              empresaId: rec.empresaId,
+              cantNueva,
+              costoUnitario,
+            });
+
+            await tx.stock.update({
+              where: { id: stock.id },
+              data: { cantidad: { increment: cantNueva } },
+            });
+
+            if (item.varianteId) {
+              let stockVar = await (tx as any).stockVariante.findFirst({
+                where: { varianteId: item.varianteId, bodegaId },
+              });
+              if (!stockVar) {
+                await (tx as any).stockVariante.create({
+                  data: { empresaId: rec.empresaId, varianteId: item.varianteId, bodegaId, cantidad: cantNueva, cantidadReservada: 0 },
+                });
+              } else {
+                await (tx as any).stockVariante.update({
+                  where: { id: stockVar.id },
+                  data: { cantidad: { increment: cantNueva } },
+                });
+              }
+            }
+
+            await tx.producto.update({
+              where: { id: productoId },
+              data: { costoPromedio: nuevoCPP, costoUltimo: costoUnitario, costo: costoUnitario },
+            });
+
+            const year = new Date().getFullYear();
+            const movCount = await tx.movimientoInventario.count({
+              where: { empresaId: rec.empresaId, numero: { startsWith: `MOV-${year}-` } },
+            });
+            const numMov = `MOV-${year}-${String(movCount + 1).padStart(5, '0')}`;
+
+            await tx.movimientoInventario.create({
+              data: {
+                numero: numMov,
+                empresaId: rec.empresaId,
+                tipo: 'ENTRADA',
+                concepto: 'RECEPCION_COMPRA',
+                productoId,
+                bodegaDestinoId: bodegaId,
+                cantidad: cantNueva,
+                costoUnitario,
+                costoTotal: cantNueva * costoUnitario,
+                saldoCantidad: cantTotal,
+                saldoCostoTotal: cantTotal * nuevoCPP,
+                saldoCpp: nuevoCPP,
+                usuarioId: rec.usuarioId,
+                referenciaId: rec.numero,
+                referenciaTipo: 'RP',
+                notas: `Auto-sincronización de inventario para recepción ${rec.numero}`,
+              },
+            });
+          }
+
+          await tx.recepcionMercancia.update({
+            where: { id: rec.id },
+            data: { inventarioAfectado: true },
+          });
+        });
+      }
+      console.log(`[OrdenesCompraService] Recepciones pendientes sincronizadas exitosamente.`);
+    } catch (err: any) {
+      console.warn(`[OrdenesCompraService] Advertencia en sincronizarRecepcionesPendientes:`, err?.message);
+    }
+  }
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -153,20 +285,31 @@ export class OrdenesCompraService {
     return (this.prisma as any).ordenCompra.findMany({
       where,
       include: {
-        proveedor: { select: { id: true, nombre: true, nombreComercial: true } },
+        proveedor: { select: { id: true, nombre: true, nombreComercial: true, numeroDocumento: true, telefono: true, email: true } },
         bodega: { select: { id: true, nombre: true, codigo: true } },
         items: {
           include: {
-            producto: { select: { id: true, nombre: true, sku: true } }
+            producto: { select: { id: true, nombre: true, sku: true } },
+            variante: { select: { id: true, nombre: true, sku: true } },
           }
         },
         recepciones: {
           include: {
+            bodega: { select: { id: true, nombre: true, codigo: true } },
             items: {
               include: {
+                producto: { select: { id: true, nombre: true, sku: true } },
+                variante: { select: { id: true, nombre: true, sku: true } },
                 ordenCompraItem: {
                   include: {
-                    producto: { select: { id: true, nombre: true, sku: true } }
+                    producto: { select: { id: true, nombre: true, sku: true } },
+                    variante: { select: { id: true, nombre: true, sku: true } },
+                  }
+                },
+                facturaCompraItem: {
+                  include: {
+                    producto: { select: { id: true, nombre: true, sku: true } },
+                    variante: { select: { id: true, nombre: true, sku: true } },
                   }
                 }
               }
@@ -488,7 +631,8 @@ export class OrdenesCompraService {
         where: { ordenCompraId: id, recepcionId: null, empresaId },
       });
 
-      const inventarioAfectado = !!fc;
+      // La recepción física de mercancía en bodega SIEMPRE afecta inventario y suma stock
+      const inventarioAfectado = true;
 
       // 1. Crear la recepción con sus ítems
       const recepcion = await tx.recepcionMercancia.create({
@@ -516,15 +660,16 @@ export class OrdenesCompraService {
         },
       });
 
-      if (inventarioAfectado) {
+      if (fc) {
         // Link the FC to this reception
         await tx.facturaCompra.update({
           where: { id: fc.id },
-          data: { recepcionId: numeroRec },
+          data: { recepcionId: numeroRec, estadoRecepcion: 'RECIBIDO' },
         });
+      }
 
-        // 2. Para cada ítem recibido: actualizar stock + recalcular CPP + crear movimiento en kardex
-        for (const ri of dto.items) {
+      // 2. Para cada ítem recibido: actualizar stock + recalcular CPP + crear movimiento en kardex
+      for (const ri of dto.items) {
           const ocItem = ocItemsMap.get(ri.ordenCompraItemId) as any;
           const costoUnitario = ri.costoUnitario ?? parseFloat(ocItem.costoUnitario.toString());
           const productoId = ocItem.productoId;

@@ -73,10 +73,21 @@ export class FacturasCompraService implements OnModuleInit {
       return await this.prisma.facturaCompra.findMany({
         where,
         include: {
-          proveedor: { select: { id: true, nombre: true, numeroDocumento: true } },
+          proveedor: { select: { id: true, nombre: true, numeroDocumento: true, telefono: true, email: true } },
           items: { include: { producto: { select: { id: true, nombre: true, sku: true } }, variante: { select: { id: true, nombre: true, sku: true, atributos: true } } } },
           ordenCompra: { select: { id: true, numero: true } },
           documentoConfig: { select: { id: true, nombre: true, prefijo: true } },
+          recepciones: {
+            include: {
+              bodega: { select: { id: true, nombre: true, codigo: true } },
+              items: {
+                include: {
+                  producto: { select: { id: true, nombre: true, sku: true } },
+                  variante: { select: { id: true, nombre: true, sku: true } },
+                }
+              }
+            }
+          }
         },
         orderBy: { createdAt: 'desc' },
       });
@@ -87,10 +98,21 @@ export class FacturasCompraService implements OnModuleInit {
         return await this.prisma.facturaCompra.findMany({
           where,
           include: {
-            proveedor: { select: { id: true, nombre: true, numeroDocumento: true } },
+            proveedor: { select: { id: true, nombre: true, numeroDocumento: true, telefono: true, email: true } },
             items: { include: { producto: { select: { id: true, nombre: true, sku: true } }, variante: { select: { id: true, nombre: true, sku: true, atributos: true } } } },
             ordenCompra: { select: { id: true, numero: true } },
             documentoConfig: { select: { id: true, nombre: true, prefijo: true } },
+            recepciones: {
+              include: {
+                bodega: { select: { id: true, nombre: true, codigo: true } },
+                items: {
+                  include: {
+                    producto: { select: { id: true, nombre: true, sku: true } },
+                    variante: { select: { id: true, nombre: true, sku: true } },
+                  }
+                }
+              }
+            }
           },
           orderBy: { createdAt: 'desc' },
         });
@@ -1157,10 +1179,42 @@ export class FacturasCompraService implements OnModuleInit {
     return this.prisma.recepcionMercancia.findMany({
       where: { empresaId },
       include: {
-        facturaCompra: { select: { id: true, numero: true, consecutivoProveedor: true, proveedor: { select: { nombre: true } } } },
-        ordenCompra: { select: { id: true, numero: true, proveedor: { select: { nombre: true } }, bodega: { select: { id: true, nombre: true, codigo: true } } } },
+        facturaCompra: {
+          select: {
+            id: true,
+            numero: true,
+            consecutivoProveedor: true,
+            prefijoProveedor: true,
+            proveedor: { select: { id: true, nombre: true, nombreComercial: true, numeroDocumento: true, telefono: true, email: true } },
+          },
+        },
+        ordenCompra: {
+          select: {
+            id: true,
+            numero: true,
+            proveedor: { select: { id: true, nombre: true, nombreComercial: true, numeroDocumento: true, telefono: true, email: true } },
+            bodega: { select: { id: true, nombre: true, codigo: true } },
+          },
+        },
         bodega: { select: { id: true, nombre: true, codigo: true } },
-        items: { include: { producto: { select: { id: true, nombre: true, sku: true } } } },
+        items: {
+          include: {
+            producto: { select: { id: true, nombre: true, sku: true, tipoIva: true } },
+            variante: { select: { id: true, nombre: true, sku: true } },
+            ordenCompraItem: {
+              include: {
+                producto: { select: { id: true, nombre: true, sku: true, tipoIva: true } },
+                variante: { select: { id: true, nombre: true, sku: true } },
+              },
+            },
+            facturaCompraItem: {
+              include: {
+                producto: { select: { id: true, nombre: true, sku: true, tipoIva: true } },
+                variante: { select: { id: true, nombre: true, sku: true } },
+              },
+            },
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });

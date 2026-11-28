@@ -760,6 +760,14 @@ export function NuevaFcForm() {
       qc.invalidateQueries({ queryKey: ['facturas-compra'] })
       qc.invalidateQueries({ queryKey: ['ordenes-compra'] })
       qc.invalidateQueries({ queryKey: ['saldos-proveedores'] })
+      qc.invalidateQueries({ queryKey: ['recepciones-producto'] })
+      qc.invalidateQueries({ queryKey: ['productos'] })
+      qc.invalidateQueries({ queryKey: ['productos-existencias'] })
+      qc.invalidateQueries({ queryKey: ['productos-movimientos'] })
+      qc.invalidateQueries({ queryKey: ['stock'] })
+      qc.invalidateQueries({ queryKey: ['stock-movimientos'] })
+      qc.invalidateQueries({ queryKey: ['kardex-movimientos'] })
+      qc.invalidateQueries({ queryKey: ['movimientos'] })
       navigate('/inventario/compras')
     },
     onError: (err: any) => {
