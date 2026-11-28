@@ -12,7 +12,7 @@ import {
   Layers, Hash, SlidersHorizontal, Plus, ArrowRightLeft,
   Lock, Eye, EyeOff, X, Check, History, MapPin, AlertCircle,
   FileSpreadsheet, ArrowDownLeft, ArrowUpRight, Printer, FileText,
-  Tag, ChevronDown, ChevronUp, CornerDownRight, Tablet
+  Tag, ChevronDown, ChevronUp, CornerDownRight, ClipboardCheck
 } from 'lucide-react'
 import { TomaInventarioTabletModal } from './TomaInventarioTabletModal'
 import toast, { Toaster } from 'react-hot-toast'
@@ -520,9 +520,9 @@ export function ControlExistencias() {
           <button
             onClick={() => setModalTomaTablet(true)}
             className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl text-xs font-bold hover:from-emerald-700 hover:to-teal-700 transition-all shadow-md shadow-emerald-100 active:scale-95 animate-fade-in"
-            title="Toma de inventario digital optimizada para tablet con cálculo automático de diferencias y ajuste en Kardex"
+            title="Toma de inventario físico digital con conciliación automática de diferencias y ajuste en Kardex"
           >
-            <Tablet size={16} /> Toma de Inventario (Tablet)
+            <ClipboardCheck size={16} /> Toma de Inventario Físico
           </button>
           <button
             onClick={() => setModalPlanilla(true)}
