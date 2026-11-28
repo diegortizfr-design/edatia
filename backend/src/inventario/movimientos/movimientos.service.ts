@@ -716,7 +716,32 @@ export class MovimientosService {
           data: { consecutivoSiguiente: { increment: 1 } },
         });
       } else {
-        numero = await this.generarNumero('MOV', empresaId, tx);
+        const docAI = await tx.documentoConfig.findFirst({
+          where: {
+            empresaId,
+            tipoOperacion: 'INVENTARIO',
+            estado: 'ACTIVO',
+            OR: [
+              { prefijo: 'AI' },
+              { sigla: 'AI' },
+              { prefijo: 'AJ' },
+              { sigla: 'AJ' },
+              { nombre: { contains: 'Ajuste', mode: 'insensitive' } },
+            ],
+          },
+          orderBy: { id: 'asc' },
+        });
+
+        if (docAI) {
+          numero = `${docAI.prefijo}-${docAI.consecutivoSiguiente}`;
+          documentoConfigId = docAI.id;
+          await tx.documentoConfig.update({
+            where: { id: docAI.id },
+            data: { consecutivoSiguiente: { increment: 1 } },
+          });
+        } else {
+          numero = await this.generarNumero('MOV', empresaId, tx);
+        }
       }
       // BC-02 + BC-03: Si el motivo es DAR_DE_BAJA, procesamos desde la bodega especial de averías/pérdidas
       if (dto.motivo === 'DAR_DE_BAJA') {
@@ -1336,10 +1361,17 @@ export class MovimientosService {
           where: {
             empresaId,
             tipoOperacion: 'INVENTARIO',
-            sigla: { in: ['AJ', 'AI'] },
+            OR: [
+              { prefijo: 'AI' },
+              { sigla: 'AI' },
+              { prefijo: 'AJ' },
+              { sigla: 'AJ' },
+              { nombre: { contains: 'Ajuste', mode: 'insensitive' } },
+            ],
             estado: 'ACTIVO',
             deletedAt: null,
           },
+          orderBy: [{ id: 'asc' }],
         });
       }
 
@@ -1354,7 +1386,7 @@ export class MovimientosService {
           data: { consecutivoSiguiente: { increment: 1 } },
         });
       } else {
-        numeroDocumentoBase = `AJ-${Date.now().toString().slice(-6)}`;
+        numeroDocumentoBase = `AI-${Date.now().toString().slice(-6)}`;
       }
 
       let itemsAjustados = 0;

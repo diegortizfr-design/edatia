@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../context/AuthContext'
@@ -60,6 +60,15 @@ export function TomaInventarioTabletModal({
     return bodegas[0]?.id || 0
   })
 
+  // Sincronizar bodega inicial cuando se reciban las bodegas
+  useEffect(() => {
+    if (bodegaInicialId && bodegaInicialId !== 'todas') {
+      setBodegaId(Number(bodegaInicialId))
+    } else if (bodegas.length > 0 && (!bodegaId || bodegaId === 0)) {
+      setBodegaId(bodegas[0].id)
+    }
+  }, [bodegaInicialId, bodegas, bodegaId])
+
   const [categoriaFiltro, setCategoriaFiltro] = useState<string>('todas')
   const [busqueda, setBusqueda] = useState('')
   const [soloDiferenciasReconteo, setSoloDiferenciasReconteo] = useState(false)
@@ -71,26 +80,52 @@ export function TomaInventarioTabletModal({
   // Mapa de Conteos: clave "prod_{productoId}" o "var_{varianteId}" -> cantidad
   const [conteos, setConteos] = useState<Record<string, ConteoItem>>({})
 
-  // Clave de almacenamiento en LocalStorage para borrador
+  // Clave de almacenamiento en LocalStorage para borrador (segura con fallback)
   const storageKey = useMemo(() => {
-    return `edatia_toma_tablet_${user?.empresaId || 0}_${bodegaId}`
+    const empId = user?.empresaId || localStorage.getItem('empresaId') || '1'
+    return `edatia_toma_tablet_${empId}_${bodegaId}`
   }, [user, bodegaId])
 
-  // Cargar borrador guardado al seleccionar bodega
+  // Flag para evitar que el primer render sobreescriba el LocalStorage antes de cargarlo
+  const borradorCargadoRef = useRef(false)
+
+  // Cargar borrador guardado al seleccionar/cambiar bodega o al abrir
   useEffect(() => {
+    if (!bodegaId) return
+    borradorCargadoRef.current = false
     try {
       const saved = localStorage.getItem(storageKey)
       if (saved) {
         const parsed = JSON.parse(saved)
-        if (parsed && typeof parsed === 'object') {
+        if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
           setConteos(parsed)
-          toast.success('Se restauró un borrador previo de conteo para esta bodega', { id: 'restore-draft' })
+          toast.success('Se restauró tu borrador de conteo previo para esta bodega', { id: 'restore-draft' })
+        } else {
+          setConteos({})
         }
+      } else {
+        setConteos({})
       }
     } catch {
-      // Ignorar error de parsing
+      setConteos({})
+    } finally {
+      borradorCargadoRef.current = true
     }
-  }, [storageKey])
+  }, [storageKey, bodegaId])
+
+  // AUTO-GUARDADO CONTINUO: cada vez que el usuario modifica un conteo se persiste en LocalStorage
+  useEffect(() => {
+    if (!borradorCargadoRef.current || !bodegaId) return
+    try {
+      if (Object.keys(conteos).length > 0) {
+        localStorage.setItem(storageKey, JSON.stringify(conteos))
+      } else {
+        localStorage.removeItem(storageKey)
+      }
+    } catch (e) {
+      console.warn('Error al auto-guardar borrador local', e)
+    }
+  }, [conteos, storageKey, bodegaId])
 
   // Guardar en borrador manualmente
   const guardarBorrador = () => {
@@ -326,20 +361,25 @@ export function TomaInventarioTabletModal({
   const [codigoKardex, setCodigoKardex] = useState('')
   const [mostrarPass, setMostrarPass] = useState(false)
 
-  // Documentos de Configuración de tipo INVENTARIO / sigla AJ o AI
+  // Documentos de Configuración de tipo INVENTARIO / sigla o prefijo AI (o AJ)
   const documentosAjuste = useMemo(() => {
     return (documentosConfig as any[]).filter(d => {
       if (d.tipoOperacion !== 'INVENTARIO' || d.estado !== 'ACTIVO') return false
       const sigla = (d.sigla || '').toUpperCase()
+      const prefijo = (d.prefijo || '').toUpperCase()
       const nombre = (d.nombre || '').toUpperCase()
-      return sigla === 'AJ' || sigla === 'AI' || nombre.includes('AJUSTE')
+      return sigla === 'AI' || prefijo === 'AI' || sigla === 'AJ' || prefijo === 'AJ' || nombre.includes('AJUSTE')
     })
   }, [documentosConfig])
 
-  // Pre-seleccionar documento AJ por defecto
+  // Pre-seleccionar documento AI por defecto (priorizar AI sobre AJ)
   useEffect(() => {
     if (documentosAjuste.length > 0 && !documentoIdSeleccionado) {
-      setDocumentoIdSeleccionado(documentosAjuste[0].id)
+      const docAI = documentosAjuste.find(d => {
+        const s = (d.sigla || d.prefijo || '').toUpperCase()
+        return s === 'AI'
+      }) || documentosAjuste[0]
+      setDocumentoIdSeleccionado(docAI.id)
     }
   }, [documentosAjuste, documentoIdSeleccionado])
 
@@ -350,7 +390,7 @@ export function TomaInventarioTabletModal({
     }
   }, [bodegaActual])
 
-  // Mutación para aplicar Ajuste Masivo bajo documento AJ
+  // Mutación para aplicar Ajuste Masivo bajo documento AI
   const mutAjusteBatch = useMutation({
     mutationFn: postAjusteTomaFisicaBatch,
     onSuccess: (res: any) => {
@@ -358,7 +398,7 @@ export function TomaInventarioTabletModal({
       qc.invalidateQueries({ queryKey: ['stock'] })
       qc.invalidateQueries({ queryKey: ['kardex-movimientos'] })
       qc.invalidateQueries({ queryKey: ['documentos-config-existencias'] })
-      toast.success(res?.mensaje || 'Ajuste de inventario aplicado exitosamente bajo documento AJ', { duration: 6000 })
+      toast.success(res?.mensaje || 'Ajuste de inventario aplicado exitosamente bajo documento AI', { duration: 6000 })
       localStorage.removeItem(storageKey)
       setModalAjuste(false)
       onClose()
@@ -579,10 +619,7 @@ export function TomaInventarioTabletModal({
                   {/* Selector de Bodega */}
                   <select
                     value={bodegaId}
-                    onChange={e => {
-                      setBodegaId(Number(e.target.value))
-                      setConteos({})
-                    }}
+                    onChange={e => setBodegaId(Number(e.target.value))}
                     className="flex-1 sm:flex-none p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-400 shadow-sm"
                   >
                     {bodegas.map(b => (
@@ -1104,7 +1141,7 @@ export function TomaInventarioTabletModal({
 
       </div>
 
-      {/* ── MODAL FINAL: AUTORIZACIÓN Y AJUSTE CON DOCUMENTO AJ ─────────────── */}
+      {/* ── MODAL FINAL: AUTORIZACIÓN Y AJUSTE CON DOCUMENTO AI ─────────────── */}
       {modalAjuste && (
         <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-100 overflow-hidden animate-fade-in">
@@ -1116,7 +1153,7 @@ export function TomaInventarioTabletModal({
                 <div>
                   <h3 className="font-bold text-sm text-white">Autorizar y Aplicar Ajuste en Kardex</h3>
                   <p className="text-[11px] text-slate-400">
-                    Se generará el documento legal de ajuste AJ y se afectará el Kardex
+                    Se generará el documento legal de ajuste AI (Ajuste de Inventario) y se afectará el Kardex
                   </p>
                 </div>
               </div>
@@ -1129,7 +1166,7 @@ export function TomaInventarioTabletModal({
             </div>
 
             <form onSubmit={handleConfirmarAjuste} className="p-6 space-y-4">
-              {/* Documento de Configuración AJ */}
+              {/* Documento de Configuración AI */}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Documento de Ajuste (Configuración - General - Documentos) *
@@ -1146,11 +1183,11 @@ export function TomaInventarioTabletModal({
                     </option>
                   ))}
                   {documentosAjuste.length === 0 && (
-                    <option value="">Ajuste Estándar del Sistema (AJ)</option>
+                    <option value="">Ajuste Estándar del Sistema (AI)</option>
                   )}
                 </select>
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Todos los movimientos de esta toma física se asociarán a este documento con consecutivo formal.
+                  Todos los movimientos de esta toma física se asociarán a este documento con consecutivo formal AI.
                 </p>
               </div>
 

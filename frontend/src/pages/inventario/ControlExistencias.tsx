@@ -457,6 +457,12 @@ export function ControlExistencias() {
 
     const tieneVar = Boolean(modalKardex.producto.variantes && modalKardex.producto.variantes.length > 0)
 
+    const docAI = (documentosConfig as any[]).find(d => {
+      if (d.tipoOperacion !== 'INVENTARIO' || d.estado !== 'ACTIVO') return false
+      const s = (d.sigla || d.prefijo || '').toUpperCase()
+      return s === 'AI' || s === 'AJ'
+    })
+
     if (tieneVar) {
       // Validar cada variante
       for (const v of modalKardex.producto.variantes) {
@@ -478,6 +484,7 @@ export function ControlExistencias() {
         ajustesVariantes,
         motivo: modalKardex.motivo.trim(),
         codigoAutorizacion: modalKardex.codigoAutorizacion.trim(),
+        documentoId: docAI?.id,
       })
     } else {
       if (modalKardex.nuevoStock === '' || isNaN(Number(modalKardex.nuevoStock)) || Number(modalKardex.nuevoStock) < 0) {
@@ -491,6 +498,7 @@ export function ControlExistencias() {
         nuevoStock: Number(modalKardex.nuevoStock),
         motivo: modalKardex.motivo.trim(),
         codigoAutorizacion: modalKardex.codigoAutorizacion.trim(),
+        documentoId: docAI?.id,
       })
     }
   }
@@ -1474,7 +1482,7 @@ export function ControlExistencias() {
                   <div className="bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded-xl text-[11px] flex gap-2 items-start">
                     <AlertCircle size={15} className="text-amber-600 shrink-0 mt-0.5" />
                     <span>
-                      Esta acción quedará registrada en el historial del Kardex y en la auditoría del ERP con tu usuario, fecha y justificación.
+                      Esta acción generará el documento legal AI (Ajuste de Inventario) y quedará registrada en el historial del Kardex y en la auditoría del ERP con tu usuario, fecha y justificación.
                     </span>
                   </div>
                 </div>
