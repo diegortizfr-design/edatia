@@ -210,16 +210,17 @@ Esto garantiza que la directiva `try_files` no intercepte prematuramente las sol
 
 ---
 
-## 7. Programa Piloto de Aliados Comerciales (Social Selling con IA)
+## 7. Programa de Aliados Comerciales (Social Selling)
 
 Módulo de ventas por referidos y social selling integrado al ERP, Gemini y la tienda virtual (`distribuidorababyworld`), integrado en la ruta `/aliados` con acceso discreto desde el Footer y tarjeta al final del Home (oculta automáticamente cuando el visitante llega con `?ref=` activo).
 
-### 7.1 Modelos Prisma y Migración
+### 7.1 Modelos Prisma y Migraciones
 
-Definidos en `backend/prisma/schema.prisma` y migración idempotente `backend/prisma/migrations/20261125161500_add_programa_aliados/migration.sql`:
-* `ConfiguracionTienda.configAliados` (`Json?`): porcentaje de utilidad (`30%`), mínimo de retiro (`$30.000 COP`), código de invitación opcional del piloto, bloqueo de autocompras, stock mínimo y categorías habilitadas (por defecto *Juguetería / Didácticos*).
+Definidos en `backend/prisma/schema.prisma` y migraciones idempotentes `20261125161500_add_programa_aliados` y `20261128225000_add_codigo_aliado_evento_tienda`:
+* `ConfiguracionTienda.configAliados` (`Json?`): porcentaje de utilidad (`30%`), mínimo de retiro (`$30.000 COP`), código de invitación opcional, bloqueo de autocompras, stock mínimo y categorías habilitadas (por defecto *Juguetería / Didácticos*).
 * `AliadoComercial`: perfil del vendedor, WhatsApp, documento, medio/cuenta de pago (`NEQUI`, `BRE_B`), `codigoReferido` único (`BW-NOMBRE##`), `pinHash` (`bcrypt`) y estado (`ACTIVO`, `PENDIENTE`, `SUSPENDIDO`).
 * `ComisionAliado`: registra cada venta atribuida congelando `montoVenta`, `costoTotal`, `utilidadNeta`, `porcentajeAplicado`, `valorComision`, origen (`LINK_WEB` o `PEDIDO_ALIADO`) y estado (`PENDIENTE → APROBADA → PAGADA / ANULADA`).
+* `EventoTienda.codigoAliado`: columna opcional indexada (`[empresaId, codigoAliado, createdAt]`) junto con el evento `VISITA_ALIADOS` para separar entradas al portal de reclutamiento de las visitas comerciales de clientes y atribuir tráfico por código de referido.
 
 > **Despliegue en VPS:** Si `npx prisma migrate deploy` encuentra historial previo desincronizado (`P3009`), aplicar la migración SQL idempotente directamente sin alterar migraciones anteriores:
 > ```bash
@@ -229,21 +230,22 @@ Definidos en `backend/prisma/schema.prisma` y migración idempotente `backend/pr
 ### 7.2 Endpoints REST (Públicos / Portal y Admin ERP)
 
 * **Portal Público / Aliados (`/api/v1/public/tiendas/:slug/aliados`):**
-  * `GET  /config-publica`: estado del piloto y mínimo de retiro (sin exponer porcentajes internos de utilidad).
+  * `GET  /config-publica`: estado del programa, `videoGuiaUrl` y mínimo de retiro (sin exponer porcentajes internos de utilidad).
   * `POST /registro` y `POST /login`: autenticación stateless con token HMAC-SHA256.
-  * `GET  /perfil`: resumen de saldos (*Pendiente*, *Disponible*, *Pagado*) e historial sin exponer costos internos.
+  * `GET  /perfil`: resumen de saldos (*Pendiente*, *Disponible*, *Pagado*), alcance de los últimos 30 días en horario Colombia (`visitasEnlaces30d`, `personasEnlaces30d`, `productosVistos30d`) e historial sin exponer costos internos.
   * `GET  /catalogo`: solo productos activos con stock real y costo cargado (`costoPromedio > 0` o `comisionValor > 0`), mostrando exclusivamente precio público y `gananciaAliado` fija en pesos (incluyendo ganancia calculada por cada variante activa) y priorizando `descripcionWeb || descripcion`.
   * `POST /productos/:productoId/copy-ia` (`@Throttle` 10 req/min): invoca `GeminiService.generarCopyRedesAliado` bajo demanda en estilos `whatsapp`, `marketplace` o `instagram` con `?ref=CODIGO`, protegido con doble caché compartida entre aliados: caché en memoria (6 h) y caché persistente en PostgreSQL (`Producto.metadataWeb.copiesAliados`, v3 indexada por precio `precioRef`). Incluye `posicionarUrlArriba()` para garantizar `{{URL}}` en la línea 2 (justo debajo del gancho + precio) y facilidades de pago visibles siempre (Addi 3 cuotas 0% desde `$50.000` o `desde $50.000` en productos de menor valor, Sistecrédito, Nequi/transferencia, contra entrega local y envíos nacionales; sin sistema de separado).
   * `POST /pedidos`: permite al aliado registrar pedidos multi-producto de sus clientes de redes directamente para despacho contra entrega, transferencia o financiación (`credito`: Addi / Sistecrédito).
 * **Administración ERP (`/api/v1/digital/aliados`, protegido con `JwtAuthGuard`):**
   * `GET / PATCH /config`, `GET / PATCH /:id`, `POST /:id/liquidar`, `GET /comisiones`, `PATCH /comisiones/:comisionId`.
 
-### 7.3 Blindaje Financiero, Atribución y Frontend
+### 7.3 Blindaje Financiero, Atribución y Analítica
 
 * **Protección de margen:** Si `costoPromedio <= 0` y no existe comisión fija manual, el producto se excluye del catálogo de aliados y no liquida comisión automática. El domicilio se cobra aparte y no entra en el cálculo de utilidad.
 * **Anti-autocompra:** En `DigitalService.crearPedidoWeb` se comparan los últimos 10 dígitos del teléfono y el documento del comprador contra los del aliado; si coinciden, el pedido se procesa sin generar comisión.
-* **Tracking `?ref=` de 15 días (`tiendas-virtuales/distribuidorababyworld/src/lib/referral.ts`):** Captura `?ref=CODIGO` en `localStorage`, lo envía en `CheckoutModal.tsx` y añade `[Ref: CODIGO]` al mensaje prellenado de WhatsApp en `ProductDetailPage.tsx` y `ProductDetailModal.tsx`.
-* **Pantallas y ahorro de IA:** `AliadosDigital.tsx` en `/digital/aliados` (ERP) y `AliadosPortalPage.tsx` en `/aliados` (tienda virtual). El modal se presenta al aliado como **Kit de Venta Paso a Paso** (sin mencionar "IA" en la interfaz para no incentivar clics innecesarios): carga una plantilla instantánea (`$0` tokens IA) al abrir o cambiar de red, deja el botón **`Copiar`** en la cabecera del paso y un enlace discreto opcional para otra redacción debajo del texto, guía paso a paso con checks verdes (`✓`), ubica **`Abrir FB Marketplace`** / **`Abrir Instagram`** en el Paso 1 junto a la descarga de foto JPG, incluye copia rápida del título y precio numérico exacto, muestra siempre las opciones reales de pago (incluyendo Addi y Sistecrédito), e integra *Web Share API Level 2* en móviles (foto JPG + texto en 1 clic) más barra rápida multired. El portal también incluye filtros por categoría / elegibilidad Addi (`≥ $50.000`) y ordenamiento por mayor ganancia, soporte opcional de **Video Guía** (`videoGuiaUrl` configurable en el ERP y reproducido con `VideoPlayer`), carga de pedidos multi-producto con resumen de total, notas de entrega y notificación directa a WhatsApp (`573136546975`), recuperación de PIN por WhatsApp (`¿Olvidaste tu PIN?`) con restablecimiento desde `AliadosDigital.tsx` (`nuevoPin`), tarjeta Open Graph propia en `/og-aliados` (`public/og-aliados.jpg` + pieza vertical `public/estado-aliados.jpg`), además de detalle por ítem y origen en **Mis Ganancias**.
+* **Tracking `?ref=` de 15 días (`tiendas-virtuales/distribuidorababyworld/src/lib/referral.ts`):** Captura `?ref=CODIGO` en `localStorage`, lo envía en `CheckoutModal.tsx` y `analytics.ts`, y añade `[Ref: CODIGO]` al mensaje prellenado de WhatsApp en `ProductDetailPage.tsx` y `ProductDetailModal.tsx`.
+* **Pantallas, compatibilidad móvil y ahorro de IA:** `AliadosDigital.tsx` en `/digital/aliados` (ERP) y `AliadosPortalPage.tsx` en `/aliados` (tienda virtual con shell dedicado sin barra retail duplicada, 3 pasos compactos encima del formulario en móvil y pestaña de registro por defecto para nuevos visitantes). El modal se presenta al aliado como **Kit de Venta Paso a Paso** (sin mencionar "IA" en la interfaz): carga plantilla instantánea (`$0` tokens IA) al abrir o cambiar de red, deja el botón **`Copiar`** en la cabecera del paso (usando selección síncrona `execCommand('copy')` + `navigator.clipboard.writeText` para compatibilidad real con iOS Safari/Chrome) y enlace opcional discreto debajo, abre Facebook Marketplace móvil sin pestaña residual `about:blank`, muestra siempre las opciones reales de pago (incluyendo Addi y Sistecrédito) e integra *Web Share API Level 2* en móviles. Incluye filtros por categoría / elegibilidad Addi (`≥ $50.000`), ordenamiento por mayor ganancia, **Video Guía** (`videoGuiaUrl`), pedidos multi-producto con notificación a WhatsApp (`573136546975`), recuperación de PIN por WhatsApp (`¿Olvidaste tu PIN?`), liquidaciones exclusivamente a **Nequi y Bre-B**, piezas promocionales actualizadas (`public/og-aliados.jpg?v=3` y `public/estado-aliados.jpg` con logo circular oficial y copy *¡Conviértete en nuestro aliado!* / *Gana vendiendo juguetes sin invertir*), además de detalle por ítem y origen en **Mis Ganancias** con alcance de enlaces de 30 días.
+* **Métricas en *Visitas de la Tienda Virtual* (`VisitasTienda.tsx` / `AnaliticaService`):** Toda la agrupación y cortes diarios operan en horario Colombia (`America/Bogota`, UTC-5), con filtro histórico completo (`Todo` desde el primer evento). Las visitas a `/aliados` (`VISITA_ALIADOS`, omitidas cuando el aliado ya tiene sesión iniciada) no diluyen la conversión de tienda; el tráfico referido sin `utm_source` ni referrer externo se clasifica como origen **`aliados`**; y el tablero añade el bloque **Programa de Aliados** (embudo `/aliados` → registros, visitas atribuidas, inicios de compra) junto con la tabla **Rendimiento por Aliado**.
 
 ---
 
