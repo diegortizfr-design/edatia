@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ConflictException, OnModuleInit } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException, HttpException, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ComprobantesService } from '../../contabilidad/comprobantes/comprobantes.service';
 import { CreateFacturaCompraDto, UpdateFacturaCompraDto, CreateRecepcionProductoDto } from './dto/factura-compra.dto';
@@ -1055,8 +1055,9 @@ export class FacturasCompraService implements OnModuleInit {
             items: {
               create: dto.items.map((it: any) => {
                 const fcItem = it.facturaCompraItemId ? fc.items?.find((fi: any) => fi.id === it.facturaCompraItemId) : null;
-                const prodId = it.productoId || fcItem?.productoId;
-                const varId = it.varianteId || fcItem?.varianteId || undefined;
+                const prodId = Number(it.productoId || fcItem?.productoId);
+                if (!prodId) throw new BadRequestException('Uno de los ítems a recibir no tiene producto asociado');
+                const varId = it.varianteId ? Number(it.varianteId) : (fcItem?.varianteId ? Number(fcItem.varianteId) : undefined);
                 return {
                   productoId: prodId,
                   varianteId: varId,
@@ -1072,7 +1073,10 @@ export class FacturasCompraService implements OnModuleInit {
         // 2. Incrementar stock, recalcular CPP y generar Kardex por cada ítem recibido
         for (const item of dto.items) {
           const fcItem = item.facturaCompraItemId ? fc.items?.find((fi: any) => fi.id === item.facturaCompraItemId) : null;
-          const productoId = item.productoId || fcItem?.productoId;
+          const productoId = Number(item.productoId || fcItem?.productoId);
+          if (!productoId) {
+            throw new BadRequestException('El ítem no cuenta con un producto válido asociado');
+          }
           const cantNueva = Number(item.cantidadRecibida);
           const costoUnitario = Number(item.costoUnitario);
 
