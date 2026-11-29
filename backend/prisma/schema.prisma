@@ -992,7 +992,7 @@ model MovimientoInventario {
   empresaId   Int
   empresa     Empresa  @relation(fields: [empresaId], references: [id])
 
-  numero      String   @unique
+  numero      String
 
   tipo        String
   concepto    String
@@ -1026,6 +1026,7 @@ model MovimientoInventario {
   documentoConfigId Int?
   documentoConfig   DocumentoConfig? @relation(fields: [documentoConfigId], references: [id])
 
+  @@unique([empresaId, numero])
   @@index([empresaId, productoId])
   @@index([empresaId, productoId, fechaMovimiento])
   @@index([empresaId, tipo])
@@ -1120,7 +1121,7 @@ model OrdenCompra {
   documentoConfigId Int?
   documentoConfig   DocumentoConfig? @relation(fields: [documentoConfigId], references: [id])
 
-  numero      String   @unique
+  numero      String
   proveedorId Int
   proveedor   Tercero   @relation(fields: [proveedorId], references: [id])
   bodegaId    Int
@@ -1158,6 +1159,7 @@ model OrdenCompra {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  @@unique([empresaId, numero])
   @@index([empresaId, estado])
   @@index([empresaId, proveedorId])
 }
@@ -1202,7 +1204,7 @@ model RecepcionMercancia {
   documentoConfigId     Int?
   documentoConfig       DocumentoConfig? @relation(fields: [documentoConfigId], references: [id])
 
-  numero        String       @unique
+  numero        String
   fecha         DateTime     @default(now())
   usuarioId     Int?
   notas         String?
@@ -1212,6 +1214,9 @@ model RecepcionMercancia {
   items         RecepcionItem[]
 
   createdAt     DateTime     @default(now())
+
+  @@unique([empresaId, numero])
+  @@index([empresaId])
 }
 
 model RecepcionItem {

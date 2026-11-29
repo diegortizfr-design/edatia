@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ConflictException, OnModuleInit } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException, HttpException, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ComprobantesService } from '../../contabilidad/comprobantes/comprobantes.service';
 import { CreateFacturaCompraDto, UpdateFacturaCompraDto, CreateRecepcionProductoDto } from './dto/factura-compra.dto';
@@ -1011,8 +1011,8 @@ export class FacturasCompraService implements OnModuleInit {
         if (docConfig) {
           let consecutivo = docConfig.consecutivoSiguiente || 1;
           numeroRec = `${docConfig.prefijo}-${consecutivo}`;
-          // Comprobar colisión global en toda la tabla RecepcionMercancia
-          while (await tx.recepcionMercancia.findFirst({ where: { numero: numeroRec } })) {
+          // Comprobar colisión por empresa en RecepcionMercancia
+          while (await tx.recepcionMercancia.findFirst({ where: { empresaId, numero: numeroRec } })) {
             consecutivo++;
             numeroRec = `${docConfig.prefijo}-${consecutivo}`;
           }
@@ -1021,13 +1021,12 @@ export class FacturasCompraService implements OnModuleInit {
             data: { consecutivoSiguiente: consecutivo + 1 },
           });
         } else {
-          // Conteo y verificación global para evitar colisiones multitenant en campo @unique
           const recCount = await tx.recepcionMercancia.count({
-            where: { numero: { startsWith: `RP-${year}-` } },
+            where: { empresaId, numero: { startsWith: `RP-${year}-` } },
           });
           let seq = recCount + 1;
           numeroRec = `RP-${year}-${String(seq).padStart(5, '0')}`;
-          while (await tx.recepcionMercancia.findFirst({ where: { numero: numeroRec } })) {
+          while (await tx.recepcionMercancia.findFirst({ where: { empresaId, numero: numeroRec } })) {
             seq++;
             numeroRec = `RP-${year}-${String(seq).padStart(5, '0')}`;
           }
@@ -1066,6 +1065,9 @@ export class FacturasCompraService implements OnModuleInit {
         for (const item of dto.items) {
           const fcItem = item.facturaCompraItemId ? fc.items?.find((fi: any) => fi.id === item.facturaCompraItemId) : null;
           const productoId = item.productoId || fcItem?.productoId;
+          if (!productoId) {
+            throw new BadRequestException('Cada ítem recibido debe tener un producto válido.');
+          }
           const cantNueva = Number(item.cantidadRecibida);
           const costoUnitario = Number(item.costoUnitario);
 
@@ -1150,13 +1152,13 @@ export class FacturasCompraService implements OnModuleInit {
             }
           }
 
-          // Generar número de movimiento de Kardex (único globalmente)
+          // Generar número de movimiento de Kardex (único por empresa)
           const movCount = await tx.movimientoInventario.count({
-            where: { numero: { startsWith: `MOV-${year}-` } },
+            where: { empresaId, numero: { startsWith: `MOV-${year}-` } },
           });
           let seqMov = movCount + 1;
           let numMov = `MOV-${year}-${String(seqMov).padStart(5, '0')}`;
-          while (await tx.movimientoInventario.findFirst({ where: { numero: numMov } })) {
+          while (await tx.movimientoInventario.findFirst({ where: { empresaId, numero: numMov } })) {
             seqMov++;
             numMov = `MOV-${year}-${String(seqMov).padStart(5, '0')}`;
           }

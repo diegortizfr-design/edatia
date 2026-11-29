@@ -368,13 +368,12 @@ export class MovimientosService {
   private async generarNumero(prefijo: string, empresaId: number, tx?: any): Promise<string> {
     const year = new Date().getFullYear();
     const db = tx || this.prisma;
-    // Contar movimientos de este año globalmente para evitar colisiones multitenant en @unique
     const count = await (db as any).movimientoInventario.count({
-      where: { numero: { startsWith: `${prefijo}-${year}-` } },
+      where: { empresaId, numero: { startsWith: `${prefijo}-${year}-` } },
     });
     let seq = count + 1;
     let num = `${prefijo}-${year}-${String(seq).padStart(5, '0')}`;
-    while (await (db as any).movimientoInventario.findFirst({ where: { numero: num } })) {
+    while (await (db as any).movimientoInventario.findFirst({ where: { empresaId, numero: num } })) {
       seq++;
       num = `${prefijo}-${year}-${String(seq).padStart(5, '0')}`;
     }

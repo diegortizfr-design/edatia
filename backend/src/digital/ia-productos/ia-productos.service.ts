@@ -5,7 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { GeminiService, ImagenEntrada } from './gemini.service';
+import { GeminiService, ImagenEntrada, EmpresaContextoIa } from './gemini.service';
 import { ImagenEstandarService } from './imagen-estandar.service';
 import {
   CrearProductoIaDto,
@@ -41,6 +41,44 @@ export class IaProductosService {
     });
   }
 
+  private async obtenerContextoEmpresaIa(empresaId: number): Promise<EmpresaContextoIa> {
+    const [empresa, config] = await Promise.all([
+      (this.prisma as any).empresa.findUnique({
+        where: { id: empresaId },
+        select: {
+          nombre: true,
+          nombreComercial: true,
+          municipio: true,
+          actividadEconomica: true,
+          slogan: true,
+        },
+      }),
+      (this.prisma as any).configuracionTienda.findUnique({
+        where: { empresaId },
+        select: {
+          nombreTienda: true,
+          slugTienda: true,
+        },
+      }),
+    ]);
+
+    const nombreConfig = config?.nombreTienda && config.nombreTienda !== 'Edatia Demo SAS'
+      ? String(config.nombreTienda).trim()
+      : '';
+    const nombreTienda =
+      nombreConfig ||
+      empresa?.nombreComercial?.trim() ||
+      empresa?.nombre?.trim() ||
+      'Tienda Virtual';
+
+    return {
+      nombreTienda,
+      giro: empresa?.slogan?.trim() || empresa?.actividadEconomica?.trim() || null,
+      ciudad: empresa?.municipio?.trim() || null,
+      slugTienda: config?.slugTienda || null,
+    };
+  }
+
   /**
    * Pipeline completo para crear un producto borrador asistido por IA:
    *  1. Valida archivos (1 a 3 fotos).
@@ -73,8 +111,8 @@ export class IaProductosService {
       fotosNormalizadas.push({ buffer, mimeType: 'image/jpeg' });
     }
 
-    // 2. Obtener categorías y marcas de la empresa
-    const [categoriasRaw, marcasRaw] = await Promise.all([
+    // 2. Obtener categorías, marcas y contexto de la empresa
+    const [categoriasRaw, marcasRaw, contextoEmpresa] = await Promise.all([
       (this.prisma as any).categoria.findMany({
         where: { empresaId, activo: true },
         include: { parent: { select: { nombre: true } } },
@@ -83,6 +121,7 @@ export class IaProductosService {
         where: { empresaId, activo: true },
         select: { id: true, nombre: true },
       }),
+      this.obtenerContextoEmpresaIa(empresaId),
     ]);
 
     const categoriasContexto = categoriasRaw.map((c: any) => ({
@@ -102,6 +141,7 @@ export class IaProductosService {
       categoriasContexto,
       marcasLista,
       dto.notas,
+      contextoEmpresa,
     );
 
     // 4. Resolver Categoría
@@ -459,7 +499,9 @@ export class IaProductosService {
       }
     }
 
-    const info = await this.gemini.generarInfoPublicacion({
+    const contextoEmpresa = await this.obtenerContextoEmpresaIa(empresaId);
+
+    return this.gemini.generarInfoPublicacion({
       nombre: producto.nombre,
       descripcion: producto.descripcion,
       descripcionAlterna: producto.descripcionAlterna,
@@ -468,9 +510,8 @@ export class IaProductosService {
       sku: producto.sku,
       precio,
       imagen: imagenEntrada,
+      empresa: contextoEmpresa,
     });
-
-    return info;
   }
 
   /**

@@ -561,7 +561,7 @@ export class DigitalService {
       },
       include: {
         empresa: {
-          select: { id: true, permiteStockNegativo: true }
+          select: { id: true, nombre: true, nombreComercial: true, municipio: true, permiteStockNegativo: true }
         }
       }
     });
@@ -737,7 +737,7 @@ export class DigitalService {
       },
       include: {
         empresa: {
-          select: { id: true, permiteStockNegativo: true }
+          select: { id: true, nombre: true, nombreComercial: true, municipio: true, permiteStockNegativo: true }
         }
       }
     });
@@ -820,7 +820,7 @@ export class DigitalService {
     return config;
   }
 
-  // Zonas de cobertura local directa (Cali y alrededores con domiciliario propio)
+  // Zonas de cobertura local directa por defecto para Distribuidora Baby World (Cali y alrededores)
   private readonly ZONAS_LOCALES = [
     'cali',
     'candelaria',
@@ -832,18 +832,77 @@ export class DigitalService {
     'poblado campestre',
   ];
 
-  public esZonaLocal(ciudad?: string | null): boolean {
-    if (!ciudad) return false;
-    const norm = String(ciudad).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-    return this.ZONAS_LOCALES.some((z) => norm.includes(z.normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+  private resolverNombreTienda(config: any): string {
+    const raw = config?.nombreTienda && config.nombreTienda !== 'Edatia Demo SAS'
+      ? String(config.nombreTienda).trim()
+      : '';
+    if (raw) return raw;
+    const emp = config?.empresa?.nombreComercial?.trim() || config?.empresa?.nombre?.trim();
+    if (emp) return emp;
+    if (config?.slugTienda === 'distribuidorababyworld') return 'Distribuidora Baby World';
+    return config?.slugTienda || 'Tienda Virtual';
   }
 
-  // Regla de envío: Local es $8.000 (gratis >= $150.000). Nacional es $0 en la tienda (flete al cobro por transportadora).
-  private calcularEnvio(subtotal: number, ciudad?: string | null) {
-    if (ciudad && !this.esZonaLocal(ciudad)) {
+  private resolverBaseUrlTienda(config: any): string {
+    if (config?.dominioPropio) {
+      const dom = String(config.dominioPropio).replace(/^https?:\/\//, '').replace(/\/$/, '');
+      return `https://${dom}`;
+    }
+    if (config?.slugTienda && config.slugTienda !== 'distribuidorababyworld') {
+      return `https://${config.slugTienda}.edatia.com`;
+    }
+    return 'https://distribuidorababyworld.com';
+  }
+
+  private obtenerZonasLocales(config?: any): string[] {
+    const fromReglas = (config?.reglasPrecios as any)?.zonasLocales;
+    const fromPagos = (config?.metodosPago as any)?.zonasLocales;
+    const configured = Array.isArray(fromReglas) ? fromReglas : Array.isArray(fromPagos) ? fromPagos : null;
+    if (configured) {
+      const cleaned = configured.map((z: any) => String(z || '').trim()).filter(Boolean);
+      if (cleaned.length > 0) return cleaned;
+    }
+    if (!config || config.slugTienda === 'distribuidorababyworld') {
+      return this.ZONAS_LOCALES;
+    }
+    const municipio = config?.empresa?.municipio?.trim();
+    return municipio ? [municipio] : [];
+  }
+
+  private buildMensajeErrorContraEntrega(config: any): string {
+    if (!config || config.slugTienda === 'distribuidorababyworld') {
+      return 'El pago contra entrega en efectivo solo está disponible para Cali y alrededores (Cali, Candelaria, Ciudad del Campo, Poblado Campestre, Palmira, Jamundí y Yumbo). Para envíos nacionales, por favor selecciona Transferencia o Mercado Pago.';
+    }
+    const zonas = this.obtenerZonasLocales(config);
+    if (zonas.length > 0) {
+      return `El pago contra entrega solo está disponible para cobertura local (${zonas.join(', ')}). Para envíos nacionales, selecciona otro medio de pago.`;
+    }
+    return 'El pago contra entrega no está disponible para tu ciudad.';
+  }
+
+  public esZonaLocal(ciudad?: string | null, config?: any): boolean {
+    const zonas = this.obtenerZonasLocales(config);
+    if (zonas.length === 0) return true;
+    if (!ciudad) return false;
+    const norm = String(ciudad).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    return zonas.some((z) => norm.includes(z.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+  }
+
+  // Regla de envío: si la tienda tiene costoEnvioBase > 0 lo aplica; Baby World mantiene fallback $8.000 (gratis >= $150.000).
+  private calcularEnvio(subtotal: number, ciudad?: string | null, config?: any) {
+    const zonas = this.obtenerZonasLocales(config);
+    if (ciudad && zonas.length > 0 && !this.esZonaLocal(ciudad, config)) {
       return 0; // Nacional: Flete al cobro directamente a la transportadora
     }
-    return subtotal >= 150000 ? 0 : 8000;
+    const esBabyWorld = !config || config.slugTienda === 'distribuidorababyworld';
+    const costoBase = Number(config?.costoEnvioBase ?? 0);
+    const montoGratis = Number(config?.montoEnvioGratis ?? 0);
+    const costoLocal = costoBase > 0 ? costoBase : (esBabyWorld ? 8000 : 0);
+    const umbralGratis = montoGratis > 0 ? montoGratis : (esBabyWorld ? 150000 : 0);
+    if (umbralGratis > 0 && subtotal >= umbralGratis) {
+      return 0;
+    }
+    return costoLocal;
   }
 
   private sanitizeText(v: unknown, max: number): string {
@@ -860,7 +919,7 @@ export class DigitalService {
       },
       include: {
         empresa: {
-          select: { id: true, permiteStockNegativo: true }
+          select: { id: true, nombre: true, nombreComercial: true, municipio: true, permiteStockNegativo: true }
         }
       }
     });
@@ -1077,10 +1136,8 @@ export class DigitalService {
       }
     }
 
-    if (metodoCodigo === 'contra_entrega' && !this.esZonaLocal(ciudad)) {
-      throw new BadRequestException(
-        'El pago contra entrega en efectivo solo está disponible para Cali y alrededores (Cali, Candelaria, Ciudad del Campo, Poblado Campestre, Palmira, Jamundí y Yumbo). Para envíos nacionales, por favor selecciona Transferencia o Mercado Pago.'
-      );
+    if (metodoCodigo === 'contra_entrega' && !this.esZonaLocal(ciudad, config)) {
+      throw new BadRequestException(this.buildMensajeErrorContraEntrega(config));
     }
 
     const subtotal = lineas.reduce((s: number, l: any) => s + l.lineSubtotal, 0);
@@ -1090,7 +1147,7 @@ export class DigitalService {
     const iva5 = lineas.filter((l: any) => l.ivaPct === 5).reduce((s: number, l: any) => s + l.lineIva, 0);
     const impuesto = iva19 + iva5;
     const total = lineas.reduce((s: number, l: any) => s + l.lineTotal, 0);
-    const envio = this.calcularEnvio(total, ciudad);
+    const envio = this.calcularEnvio(total, ciudad, config);
 
     const result = await this.prisma.$transaction(async (tx) => {
       // 1. Encontrar o Crear el Tercero (Cliente)
@@ -1223,7 +1280,7 @@ export class DigitalService {
         }
       }
 
-      const tipoEnvioTexto = this.esZonaLocal(ciudad)
+      const tipoEnvioTexto = this.esZonaLocal(ciudad, config)
       ? `Domicilio Local ($${envio === 0 ? 'Gratis' : envio})`
       : 'Nacional por Transportadora (Flete al Cobro)';
       const etiquetaAliado = aliadoAtribuido
@@ -1421,6 +1478,7 @@ export class DigitalService {
       const pref = await this.mp.createPreference({
         slug: config.slugTienda,
         dominioPropio: (config as any).dominioPropio,
+        nombreTienda: this.resolverNombreTienda(config),
         orderId: result.orderId,
         orderNumero: result.numero,
         items,
@@ -1459,7 +1517,10 @@ export class DigitalService {
       return { received: true, ignored: true };
     }
 
-    const config = await this.prisma.configuracionTienda.findFirst({ where: { slugTienda: slug } });
+    const config = await this.prisma.configuracionTienda.findFirst({
+      where: { slugTienda: slug },
+      include: { empresa: { select: { nombre: true, nombreComercial: true, municipio: true } } },
+    });
     if (!config || !this.mp.isEnabled(slug)) return { received: true, ignored: true };
 
     if (!this.mp.verifySignature(slug, headers, dataId)) {
@@ -1478,7 +1539,7 @@ export class DigitalService {
     });
     if (!pedido) return { received: true, ignored: true };
 
-    const esperado = Number(pedido.total) + this.calcularEnvio(Number(pedido.total), pedido.cliente?.municipio);
+    const esperado = Number(pedido.total) + this.calcularEnvio(Number(pedido.total), pedido.cliente?.municipio, config);
     const marca = `[MP pago ${pago.id}]`;
 
     // Idempotencia: si ya se registró este pago aprobado, no repetir
@@ -1532,7 +1593,10 @@ export class DigitalService {
    * Si cambia a Mercado Pago, genera la preferencia para que pueda pagar de inmediato.
    */
   async cambiarMetodoPagoWeb(slug: string, orderId: number, body: { metodoCodigo: string; medioPago?: string }) {
-    const config = await this.prisma.configuracionTienda.findFirst({ where: { slugTienda: slug } });
+    const config = await this.prisma.configuracionTienda.findFirst({
+      where: { slugTienda: slug },
+      include: { empresa: { select: { nombre: true, nombreComercial: true, municipio: true } } },
+    });
     if (!config) throw new NotFoundException('Tienda no encontrada');
 
     const pedido = await (this.prisma as any).pedidoVenta.findFirst({
@@ -1549,10 +1613,8 @@ export class DigitalService {
     const metodoCodigo = String(body?.metodoCodigo || '').trim().toLowerCase();
     const medioPago = String(body?.medioPago || metodoCodigo).slice(0, 100);
 
-    if (metodoCodigo === 'contra_entrega' && !this.esZonaLocal(pedido.cliente?.municipio)) {
-      throw new BadRequestException(
-        'El pago contra entrega en efectivo solo está disponible para Cali y alrededores (Cali, Candelaria, Ciudad del Campo, Poblado Campestre, Palmira, Jamundí y Yumbo).'
-      );
+    if (metodoCodigo === 'contra_entrega' && !this.esZonaLocal(pedido.cliente?.municipio, config)) {
+      throw new BadRequestException(this.buildMensajeErrorContraEntrega(config));
     }
 
     const condicionesPago = metodoCodigo === 'contra_entrega'
@@ -1577,7 +1639,7 @@ export class DigitalService {
 
     let checkoutUrl: string | null = null;
     if (metodoCodigo === 'mercadopago' && this.mp.isEnabled(config.slugTienda)) {
-      const envio = this.calcularEnvio(Number(pedido.total), pedido.cliente?.municipio);
+      const envio = this.calcularEnvio(Number(pedido.total), pedido.cliente?.municipio, config);
       const items = (pedido.items || []).map((it: any) => {
         const cant = Math.max(1, Number(it.cantidad || 1));
         const unitTotal = Number(it.total || 0) > 0 ? Math.round(Number(it.total) / cant) : Number(it.precioUnitario || 0);
@@ -1593,6 +1655,7 @@ export class DigitalService {
       const pref = await this.mp.createPreference({
         slug: config.slugTienda,
         dominioPropio: (config as any).dominioPropio,
+        nombreTienda: this.resolverNombreTienda(config),
         orderId: pedido.id,
         orderNumero: pedido.numero,
         items,
@@ -1621,12 +1684,16 @@ export class DigitalService {
       where: {
         OR: [{ slugTienda: slug }, { dominioPropio: slug }],
       },
+      include: {
+        empresa: { select: { nombre: true, nombreComercial: true } },
+      },
     });
     if (!config || !config.activo) {
       throw new NotFoundException('Tienda no encontrada o inactiva');
     }
 
     const empresaId = config.empresaId;
+    const nombreTienda = this.resolverNombreTienda(config);
 
     const identificacion = String(dto?.identificacion ?? '').replace(/\D/g, '');
     if (!/^\d{5,15}$/.test(identificacion) || identificacion === '222222222222') {
@@ -1676,7 +1743,7 @@ export class DigitalService {
       'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
     ];
     const cumpleTexto = `${cumpleanosDia} de ${mesesNombres[cumpleanosMes - 1]}`;
-    const marcaClub = `[Club Familia Baby World - Registro web | Barrio: ${barrio} | Cumpleaños: ${cumpleTexto}]`;
+    const marcaClub = `[Club Familia ${nombreTienda} - Registro web | Barrio: ${barrio} | Cumpleaños: ${cumpleTexto}]`;
 
     const result = await this.prisma.$transaction(async (tx) => {
       let existing = await tx.tercero.findUnique({
@@ -1699,7 +1766,7 @@ export class DigitalService {
       if (existing) {
         esNuevo = false;
         const notasPrevias = existing.notas || '';
-        const notasActualizadas = notasPrevias.includes('Club Familia Baby World')
+        const notasActualizadas = notasPrevias.includes('Club Familia')
           ? notasPrevias
           : (notasPrevias ? `${notasPrevias}\n${marcaClub}` : marcaClub);
 
@@ -1752,7 +1819,7 @@ export class DigitalService {
         data: {
           empresaId,
           tipo: 'INFO',
-          titulo: esNuevo ? '👶 Nuevo miembro Familia Baby World' : '👶 Registro actualizado Familia Baby World',
+          titulo: esNuevo ? `🎉 Nuevo miembro Club Familia ${nombreTienda}` : `🎉 Registro actualizado Club Familia ${nombreTienda}`,
           mensaje: `${nombreCompleto} (CC ${identificacion} • Cel ${celular}) de ${ciudad} (${barrio}) se registró para beneficios. Cumpleaños: ${cumpleTexto}.`,
           leida: false,
         },
@@ -1790,20 +1857,17 @@ export class DigitalService {
           { dominioPropio: slug },
         ],
       },
+      include: {
+        empresa: { select: { nombre: true, nombreComercial: true } },
+      },
     });
 
     if (!config || !config.activo) {
       throw new NotFoundException('Tienda no encontrada o inactiva');
     }
 
-    // Dominio base para enlaces canónicos de producto
-    let baseDomain = 'distribuidorababyworld.com';
-    if (config.dominioPropio) {
-      baseDomain = config.dominioPropio.replace(/^https?:\/\//, '').replace(/\/$/, '');
-    } else if (config.slugTienda && config.slugTienda !== 'distribuidorababyworld') {
-      baseDomain = `${config.slugTienda}.edatia.com`;
-    }
-    const baseUrl = `https://${baseDomain}`;
+    const baseUrl = this.resolverBaseUrlTienda(config);
+    const nombreTiendaMeta = this.resolverNombreTienda(config);
 
     const productos = await this.prisma.producto.findMany({
       where: {
@@ -2005,7 +2069,7 @@ export class DigitalService {
       const availability = stockDisponible > 0 ? 'in stock' : 'out of stock';
 
       // Marca
-      const brandName = p.marca?.nombre || (p.metadataWeb as any)?.marca || config.nombreTienda || 'Baby World';
+      const brandName = p.marca?.nombre || (p.metadataWeb as any)?.marca || nombreTiendaMeta;
 
       // Categoría
       let categoryTree = 'Variedades';
@@ -2044,7 +2108,7 @@ ${p.codigoBarras ? `      <g:gtin>${xmlEscape(p.codigoBarras)}</g:gtin>` : ''}
     const feedXml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
   <channel>
-    <title><![CDATA[${cleanCdata(config.nombreTienda || 'Distribuidora Baby World')} - Catálogo Meta]]></title>
+    <title><![CDATA[${cleanCdata(nombreTiendaMeta)} - Catálogo Meta]]></title>
     <link>${xmlEscape(baseUrl)}</link>
     <description><![CDATA[Feed oficial de productos para Meta Commerce Manager (Facebook e Instagram Shopping)]]></description>
 ${itemsXml}
@@ -2069,19 +2133,17 @@ ${itemsXml}
           { dominioPropio: slugTienda },
         ],
       },
+      include: {
+        empresa: { select: { nombre: true, nombreComercial: true } },
+      },
     });
 
     if (!config || !config.activo) {
       throw new NotFoundException('Tienda no encontrada o inactiva');
     }
 
-    let baseDomain = 'distribuidorababyworld.com';
-    if (config.dominioPropio) {
-      baseDomain = config.dominioPropio.replace(/^https?:\/\//, '').replace(/\/$/, '');
-    } else if (config.slugTienda && config.slugTienda !== 'distribuidorababyworld') {
-      baseDomain = `${config.slugTienda}.edatia.com`;
-    }
-    const baseUrl = `https://${baseDomain}`;
+    const baseUrl = this.resolverBaseUrlTienda(config);
+    const nombreTienda = this.resolverNombreTienda(config);
 
     const cleanSlug = decodeURIComponent(productoSlug).trim().toLowerCase();
     const isId = /^\d+$/.test(cleanSlug);
@@ -2099,24 +2161,24 @@ ${itemsXml}
       },
     });
 
-    if (!producto) {
-      return `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>${config.nombreTienda || 'Baby World'}</title>
-  <meta http-equiv="refresh" content="0;url=${baseUrl}">
-</head>
-<body><script>window.location.href = '${baseUrl}';</script></body>
-</html>`;
-    }
-
     const escapeHtml = (str?: string | null) =>
       (str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+
+    if (!producto) {
+      return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>${escapeHtml(nombreTienda)}</title>
+  <meta http-equiv="refresh" content="0;url=${baseUrl}">
+</head>
+<body><script>window.location.href = '${baseUrl}';</script></body>
+</html>`;
+    }
 
     const pricing = this.resolverPrecioYImpuesto(producto, (config as any)?.reglasPrecios);
     const precio = pricing.precioTotal;
@@ -2125,7 +2187,7 @@ ${itemsXml}
       : `$${precio.toLocaleString('es-CO')} COP`;
     const canonicalUrl = `${baseUrl}/producto/${producto.slug || producto.id}`;
     const titulo = escapeHtml(producto.nombre);
-    const tienda = escapeHtml(config.nombreTienda || 'Distribuidora Baby World');
+    const tienda = escapeHtml(nombreTienda);
     const descripcion = escapeHtml(
       `💰 ${precioFmt} — ${producto.descripcion || producto.nombre} en ${tienda}.`,
     );
@@ -2188,19 +2250,16 @@ ${itemsXml}
           { dominioPropio: slugTienda },
         ],
       },
+      include: {
+        empresa: { select: { nombre: true, nombreComercial: true } },
+      },
     });
 
     if (!config || !config.activo) {
       throw new NotFoundException('Tienda no encontrada o inactiva');
     }
 
-    let baseDomain = 'distribuidorababyworld.com';
-    if (config.dominioPropio) {
-      baseDomain = config.dominioPropio.replace(/^https?:\/\//, '').replace(/\/$/, '');
-    } else if (config.slugTienda && config.slugTienda !== 'distribuidorababyworld') {
-      baseDomain = `${config.slugTienda}.edatia.com`;
-    }
-    const baseUrl = `https://${baseDomain}`;
+    const baseUrl = this.resolverBaseUrlTienda(config);
 
     const escapeHtml = (str?: string | null) =>
       (str || '')
@@ -2214,15 +2273,15 @@ ${itemsXml}
       : {};
     const minRetiro = Number(cfgAliados.montoMinimoRetiro || 30000);
 
-    const rawTienda = config.nombreTienda && config.nombreTienda !== 'Edatia Demo SAS'
-      ? config.nombreTienda
-      : 'Distribuidora Baby World';
+    const rawTienda = this.resolverNombreTienda(config);
+    const esBabyWorld = config.slugTienda === 'distribuidorababyworld';
+    const palabraCatalogo = esBabyWorld ? 'juguetes' : 'productos';
     const tienda = escapeHtml(rawTienda);
     const canonicalUrl = `${baseUrl}/aliados`;
     const imagenUrl = `${baseUrl}/og-aliados.jpg?v=3`;
-    const titulo = escapeHtml(`Gana comisiones vendiendo juguetes sin invertir | Programa de Aliados ${rawTienda}`);
+    const titulo = escapeHtml(`Gana comisiones vendiendo ${palabraCatalogo} sin invertir | Programa de Aliados ${rawTienda}`);
     const descripcion = escapeHtml(
-      `Únete al Programa de Aliados de ${rawTienda}. Comparte juguetes en WhatsApp, Facebook Marketplace e Instagram con fotos y textos listos, sin invertir inventario. Retira tus ganancias desde $${minRetiro.toLocaleString('es-CO')} COP a tu Nequi o llave Bre-B.`,
+      `Únete al Programa de Aliados de ${rawTienda}. Comparte ${palabraCatalogo} en WhatsApp, Facebook Marketplace e Instagram con fotos y textos listos, sin invertir inventario. Retira tus ganancias desde $${minRetiro.toLocaleString('es-CO')} COP a tu Nequi o llave Bre-B.`,
     );
 
     return `<!DOCTYPE html>
