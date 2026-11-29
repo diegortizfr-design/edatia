@@ -136,10 +136,56 @@ export function Movimientos() {
         const prov = rpObj.facturaCompra?.proveedor || rpObj.ordenCompra?.proveedor || fcObj?.proveedor || ocObj?.proveedor
         const bod = rpObj.bodega || rpObj.ordenCompra?.bodega || ocObj?.bodega || fcObj?.bodega
 
-        itemsList = (rpObj.items || []).map((item: any) => {
-          const prodObj = item.producto || item.ordenCompraItem?.producto || item.facturaCompraItem?.producto || productos.find((p: any) => p.id === item.productoId)
-          const varObj = item.variante || item.ordenCompraItem?.variante || item.facturaCompraItem?.variante
-          const sku = varObj?.sku || prodObj?.sku || 'S/SKU'
+        itemsList = (rpObj.items || []).map((item: any, idx: number) => {
+          let prodObj = item.producto || item.ordenCompraItem?.producto || item.facturaCompraItem?.producto || productos.find((p: any) => p.id === item.productoId)
+          let varObj = item.variante || item.ordenCompraItem?.variante || item.facturaCompraItem?.variante
+
+          // Fallback 1: Buscar en fcObj o fcs mediante facturaCompraItemId
+          if ((!prodObj || !varObj) && item.facturaCompraItemId) {
+            const fItem = fcObj?.items?.find((fi: any) => fi.id === item.facturaCompraItemId) ||
+                          fcs.flatMap((f: any) => f.items || []).find((fi: any) => fi.id === item.facturaCompraItemId)
+            if (fItem) {
+              prodObj = prodObj || fItem.producto || productos.find((p: any) => p.id === fItem.productoId)
+              varObj = varObj || fItem.variante
+            }
+          }
+
+          // Fallback 2: Buscar en ocObj o ocs mediante ordenCompraItemId
+          if ((!prodObj || !varObj) && item.ordenCompraItemId) {
+            const oItem = ocObj?.items?.find((oi: any) => oi.id === item.ordenCompraItemId) ||
+                          ocs.flatMap((o: any) => o.items || []).find((oi: any) => oi.id === item.ordenCompraItemId)
+            if (oItem) {
+              prodObj = prodObj || oItem.producto || productos.find((p: any) => p.id === oItem.productoId)
+              varObj = varObj || oItem.variante
+            }
+          }
+
+          // Fallback 3: Buscar en movimientos de Kardex asociados a esta RP
+          if (!prodObj) {
+            const relatedMov = dbMovements.find((m: any) =>
+              (m.referenciaId === rpObj.numero || m.referenciaId === doc.id || (m.notas && m.notas.includes(rpObj.numero || doc.id))) &&
+              (m.productoId === item.productoId || (item.cantidadRecibida && Math.abs(Number(m.cantidad)) === Number(item.cantidadRecibida)))
+            )
+            if (relatedMov) {
+              prodObj = relatedMov.producto || productos.find((p: any) => p.id === relatedMov.productoId)
+              if (!varObj && relatedMov.notas?.match(/\[Variante:\s*(.+?)\]/)) {
+                varObj = { nombre: relatedMov.notas.match(/\[Variante:\s*(.+?)\]/)[1] }
+              }
+            }
+          }
+
+          // Fallback 4: Correlación posicional en fcObj o ocObj
+          if (!prodObj && fcObj?.items?.[idx]) {
+            const fi = fcObj.items[idx]
+            prodObj = fi.producto || productos.find((p: any) => p.id === fi.productoId)
+            varObj = varObj || fi.variante
+          } else if (!prodObj && ocObj?.items?.[idx]) {
+            const oi = ocObj.items[idx]
+            prodObj = oi.producto || productos.find((p: any) => p.id === oi.productoId)
+            varObj = varObj || oi.variante
+          }
+
+          const sku = varObj?.sku || prodObj?.sku || (prodObj?.codigoBarras ? String(prodObj.codigoBarras) : 'S/SKU')
           const nombre = varObj?.nombre ? `${prodObj?.nombre || 'Producto'} (${varObj.nombre})` : (prodObj?.nombre || 'Producto')
 
           return {
@@ -191,13 +237,19 @@ export function Movimientos() {
     } else if (doc.tipo === 'FC') {
       const fcObj = fcs.find((f: any) => f.numero === doc.id || f.id === doc.dbId)
       if (fcObj) {
-        itemsList = (fcObj.items || []).map((item: any) => ({
-          sku: item.producto?.sku || 'S/SKU',
-          nombre: item.producto?.nombre || 'Producto',
-          cantidad: Number(item.cantidad),
-          costoUnitario: Number(item.costoUnitario),
-          total: Number(item.subtotal || (item.cantidad * item.costoUnitario)),
-        }))
+        itemsList = (fcObj.items || []).map((item: any) => {
+          const prodObj = item.producto || productos.find((p: any) => p.id === item.productoId)
+          const varObj = item.variante
+          const sku = varObj?.sku || prodObj?.sku || (prodObj?.codigoBarras ? String(prodObj.codigoBarras) : 'S/SKU')
+          const nombre = varObj?.nombre ? `${prodObj?.nombre || 'Producto'} (${varObj.nombre})` : (prodObj?.nombre || 'Producto')
+          return {
+            sku,
+            nombre,
+            cantidad: Number(item.cantidad),
+            costoUnitario: Number(item.costoUnitario),
+            total: Number(item.subtotal || (item.cantidad * item.costoUnitario)),
+          }
+        })
         extraData = {
           proveedor: fcObj.proveedor,
           fechaEmision: fcObj.fechaEmision,

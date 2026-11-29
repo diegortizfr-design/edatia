@@ -76,7 +76,8 @@ export function Compras() {
   })
 
   const documentosFiltradosRP = documentos.filter((doc: any) => 
-    doc.sigla === 'RP' && doc.estado === 'ACTIVO'
+    (doc.sigla === 'RP' || doc.prefijo === 'RP' || doc.tipoOperacion === 'RECEPCION' || doc.tipoOperacion === 'RECEPCION_COMPRA') && 
+    doc.estado === 'ACTIVO'
   )
 
   useEffect(() => {

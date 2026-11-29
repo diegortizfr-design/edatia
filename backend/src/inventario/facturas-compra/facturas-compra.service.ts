@@ -82,12 +82,24 @@ export class FacturasCompraService implements OnModuleInit {
               bodega: { select: { id: true, nombre: true, codigo: true } },
               items: {
                 include: {
-                  producto: { select: { id: true, nombre: true, sku: true } },
+                  producto: { select: { id: true, nombre: true, sku: true, tipoIva: true } },
                   variante: { select: { id: true, nombre: true, sku: true } },
-                }
-              }
-            }
-          }
+                  facturaCompraItem: {
+                    include: {
+                      producto: { select: { id: true, nombre: true, sku: true, tipoIva: true } },
+                      variante: { select: { id: true, nombre: true, sku: true } },
+                    },
+                  },
+                  ordenCompraItem: {
+                    include: {
+                      producto: { select: { id: true, nombre: true, sku: true, tipoIva: true } },
+                      variante: { select: { id: true, nombre: true, sku: true } },
+                    },
+                  },
+                },
+              },
+            },
+          },
         },
         orderBy: { createdAt: 'desc' },
       });
@@ -107,11 +119,23 @@ export class FacturasCompraService implements OnModuleInit {
                 bodega: { select: { id: true, nombre: true, codigo: true } },
                 items: {
                   include: {
-                    producto: { select: { id: true, nombre: true, sku: true } },
+                    producto: { select: { id: true, nombre: true, sku: true, tipoIva: true } },
                     variante: { select: { id: true, nombre: true, sku: true } },
-                  }
-                }
-              }
+                    facturaCompraItem: {
+                      include: {
+                        producto: { select: { id: true, nombre: true, sku: true, tipoIva: true } },
+                        variante: { select: { id: true, nombre: true, sku: true } },
+                      },
+                    },
+                    ordenCompraItem: {
+                      include: {
+                        producto: { select: { id: true, nombre: true, sku: true, tipoIva: true } },
+                        variante: { select: { id: true, nombre: true, sku: true } },
+                      },
+                    },
+                  },
+                },
+              },
             }
           },
           orderBy: { createdAt: 'desc' },
@@ -946,233 +970,260 @@ export class FacturasCompraService implements OnModuleInit {
   }
 
   async createRecepcion(facturaCompraId: number, dto: CreateRecepcionProductoDto, empresaId: number, usuarioId: number) {
-    const fc = await this.prisma.facturaCompra.findFirst({
-      where: { id: facturaCompraId, empresaId },
-      include: { items: true, proveedor: true },
-    });
-    if (!fc) throw new NotFoundException('Factura de compra no encontrada');
-    if (fc.estado === 'ANULADA') throw new BadRequestException('No se puede generar recepción sobre una factura de compra anulada');
-
-    const bodega = await this.prisma.bodega.findFirst({
-      where: { id: dto.bodegaId, empresaId },
-    });
-    if (!bodega) throw new NotFoundException('Bodega de destino no encontrada');
-
-    return this.prisma.$transaction(async (tx) => {
-      const year = new Date().getFullYear();
-      let numeroRec: string;
-
-      let docConfig = null;
-      if (dto.documentoConfigId) {
-        docConfig = await tx.documentoConfig.findFirst({
-          where: { id: dto.documentoConfigId, empresaId, sigla: 'RP' },
-        });
-      }
-      if (!docConfig) {
-        docConfig = await tx.documentoConfig.findFirst({
-          where: { empresaId, sigla: 'RP', estado: 'ACTIVO' },
-          orderBy: { id: 'asc' },
-        });
-      }
-
-      if (docConfig) {
-        let consecutivo = docConfig.consecutivoSiguiente;
-        numeroRec = `${docConfig.prefijo}-${consecutivo}`;
-        while (await tx.recepcionMercancia.findFirst({ where: { empresaId, numero: numeroRec } })) {
-          consecutivo++;
-          numeroRec = `${docConfig.prefijo}-${consecutivo}`;
-        }
-        await tx.documentoConfig.update({
-          where: { id: docConfig.id },
-          data: { consecutivoSiguiente: consecutivo + 1 },
-        });
-      } else {
-        let recCount = await tx.recepcionMercancia.count({
-          where: { empresaId, numero: { startsWith: `RP-${year}-` } },
-        });
-        numeroRec = `RP-${year}-${String(recCount + 1).padStart(5, '0')}`;
-        while (await tx.recepcionMercancia.findFirst({ where: { empresaId, numero: numeroRec } })) {
-          recCount++;
-          numeroRec = `RP-${year}-${String(recCount + 1).padStart(5, '0')}`;
-        }
-      }
-
-      // 1. Crear RecepcionMercancia
-      const recepcion = await tx.recepcionMercancia.create({
-        data: {
-          numero: numeroRec,
-          empresaId,
-          facturaCompraId,
-          ordenCompraId: fc.ordenCompraId ?? undefined,
-          bodegaId: dto.bodegaId,
-          documentoConfigId: docConfig ? docConfig.id : dto.documentoConfigId,
-          usuarioId,
-          notas: dto.notas || `Recepción física por FC ${fc.prefijoProveedor ?? ''} ${fc.consecutivoProveedor}`,
-          inventarioAfectado: true,
-          items: {
-            create: dto.items.map((it: any) => ({
-              productoId: it.productoId,
-              varianteId: it.varianteId || undefined,
-              facturaCompraItemId: it.facturaCompraItemId,
-              cantidadRecibida: it.cantidadRecibida,
-              costoUnitario: it.costoUnitario,
-            })),
-          },
-        },
+    try {
+      const fc = await this.prisma.facturaCompra.findFirst({
+        where: { id: facturaCompraId, empresaId },
+        include: { items: true, proveedor: true },
       });
+      if (!fc) throw new NotFoundException('Factura de compra no encontrada');
+      if (fc.estado === 'ANULADA') throw new BadRequestException('No se puede generar recepción sobre una factura de compra anulada');
 
-      // 2. Incrementar stock, recalcular CPP y generar Kardex por cada ítem recibido
-      for (const item of dto.items) {
-        const productoId = item.productoId;
-        const cantNueva = Number(item.cantidadRecibida);
-        const costoUnitario = Number(item.costoUnitario);
+      const bodega = await this.prisma.bodega.findFirst({
+        where: { id: dto.bodegaId, empresaId },
+      });
+      if (!bodega) throw new NotFoundException('Bodega de destino no encontrada');
 
-        const producto = await tx.producto.findUnique({ where: { id: productoId } });
-        if (!producto) throw new NotFoundException(`Producto ${productoId} no encontrado`);
+      return await this.prisma.$transaction(async (tx) => {
+        const year = new Date().getFullYear();
+        let numeroRec: string;
 
-        // Obtener o crear Stock para la bodega elegida
-        let stock = await tx.stock.findUnique({
-          where: { productoId_bodegaId: { productoId, bodegaId: dto.bodegaId } },
-        });
-        if (!stock) {
-          stock = await tx.stock.create({
-            data: { productoId, bodegaId: dto.bodegaId, empresaId, cantidad: 0, cantidadReservada: 0 },
+        let docConfig = null;
+        if (dto.documentoConfigId) {
+          docConfig = await tx.documentoConfig.findFirst({
+            where: { id: dto.documentoConfigId, empresaId },
+          });
+        }
+        if (!docConfig) {
+          docConfig = await tx.documentoConfig.findFirst({
+            where: {
+              empresaId,
+              estado: 'ACTIVO',
+              OR: [
+                { sigla: { in: ['RP', 'REC', 'RCO'] } },
+                { prefijo: { in: ['RP', 'REC', 'RCO'] } },
+                { tipoOperacion: { in: ['RECEPCION', 'RECEPCION_COMPRA', 'ENTRADA'] } },
+              ],
+            },
+            orderBy: { id: 'asc' },
           });
         }
 
-        const cantAnterior = Number(stock.cantidad);
-        const cantTotal = cantAnterior + cantNueva;
-
-        // Recalcular CPP ponderado multi-bodega con prevención de saldo negativo
-        const { nuevoCPP } = await calcularNuevoCPP(tx, {
-          productoId,
-          empresaId,
-          cantNueva,
-          costoUnitario,
-        });
-
-        // Actualizar Stock de la bodega destino
-        await tx.stock.update({
-          where: { id: stock.id },
-          data: { cantidad: { increment: cantNueva } },
-        });
-
-        // Actualizar Stock de Variante si aplica
-        const fcItem = item.facturaCompraItemId ? await tx.facturaCompraItem.findUnique({ where: { id: item.facturaCompraItemId } }) : null;
-        const varId = item.varianteId || (fcItem as any)?.varianteId || null;
-        if (varId) {
-          let stockVar = await (tx as any).stockVariante.findFirst({
-            where: { varianteId: varId, bodegaId: dto.bodegaId },
+        if (docConfig) {
+          let consecutivo = docConfig.consecutivoSiguiente || 1;
+          numeroRec = `${docConfig.prefijo}-${consecutivo}`;
+          // Comprobar colisión global en toda la tabla RecepcionMercancia
+          while (await tx.recepcionMercancia.findFirst({ where: { numero: numeroRec } })) {
+            consecutivo++;
+            numeroRec = `${docConfig.prefijo}-${consecutivo}`;
+          }
+          await tx.documentoConfig.update({
+            where: { id: docConfig.id },
+            data: { consecutivoSiguiente: consecutivo + 1 },
           });
-          if (!stockVar) {
-            await (tx as any).stockVariante.create({
-              data: {
-                empresaId,
-                varianteId: varId,
-                bodegaId: dto.bodegaId,
-                cantidad: cantNueva,
-                cantidadReservada: 0,
-              },
-            });
-          } else {
-            await (tx as any).stockVariante.update({
-              where: { id: stockVar.id },
-              data: { cantidad: { increment: cantNueva } },
+        } else {
+          // Conteo y verificación global para evitar colisiones multitenant en campo @unique
+          const recCount = await tx.recepcionMercancia.count({
+            where: { numero: { startsWith: `RP-${year}-` } },
+          });
+          let seq = recCount + 1;
+          numeroRec = `RP-${year}-${String(seq).padStart(5, '0')}`;
+          while (await tx.recepcionMercancia.findFirst({ where: { numero: numeroRec } })) {
+            seq++;
+            numeroRec = `RP-${year}-${String(seq).padStart(5, '0')}`;
+          }
+        }
+
+        // 1. Crear RecepcionMercancia
+        const recepcion = await tx.recepcionMercancia.create({
+          data: {
+            numero: numeroRec,
+            empresaId,
+            facturaCompraId,
+            ordenCompraId: fc.ordenCompraId ?? undefined,
+            bodegaId: dto.bodegaId,
+            documentoConfigId: docConfig ? docConfig.id : null,
+            usuarioId: usuarioId ? Number(usuarioId) : null,
+            notas: dto.notas || `Recepción física por FC ${fc.prefijoProveedor ?? ''} ${fc.consecutivoProveedor}`,
+            inventarioAfectado: true,
+            items: {
+              create: dto.items.map((it: any) => {
+                const fcItem = it.facturaCompraItemId ? fc.items?.find((fi: any) => fi.id === it.facturaCompraItemId) : null;
+                const prodId = it.productoId || fcItem?.productoId;
+                const varId = it.varianteId || fcItem?.varianteId || undefined;
+                return {
+                  productoId: prodId,
+                  varianteId: varId,
+                  facturaCompraItemId: it.facturaCompraItemId || undefined,
+                  cantidadRecibida: it.cantidadRecibida,
+                  costoUnitario: it.costoUnitario,
+                };
+              }),
+            },
+          },
+        });
+
+        // 2. Incrementar stock, recalcular CPP y generar Kardex por cada ítem recibido
+        for (const item of dto.items) {
+          const fcItem = item.facturaCompraItemId ? fc.items?.find((fi: any) => fi.id === item.facturaCompraItemId) : null;
+          const productoId = item.productoId || fcItem?.productoId;
+          const cantNueva = Number(item.cantidadRecibida);
+          const costoUnitario = Number(item.costoUnitario);
+
+          const producto = await tx.producto.findUnique({ where: { id: productoId } });
+          if (!producto) throw new NotFoundException(`Producto ${productoId} no encontrado`);
+
+          // Obtener o crear Stock para la bodega elegida
+          let stock = await tx.stock.findUnique({
+            where: { productoId_bodegaId: { productoId, bodegaId: dto.bodegaId } },
+          });
+          if (!stock) {
+            stock = await tx.stock.create({
+              data: { productoId, bodegaId: dto.bodegaId, empresaId, cantidad: 0, cantidadReservada: 0 },
             });
           }
-          await (tx as any).varianteProducto.update({
-            where: { id: varId },
-            data: { costoPromedio: nuevoCPP },
-          }).catch(() => {});
-        }
 
-        // Actualizar CPP y Costo Última Compra en Producto
-        await tx.producto.update({
-          where: { id: productoId },
-          data: {
-            costoPromedio: nuevoCPP,
-            costoUltimo: costoUnitario,
-            costo: costoUnitario,
-          },
-        });
+          const cantAnterior = Number(stock.cantidad);
+          const cantTotal = cantAnterior + cantNueva;
 
-        // Actualizar cantidadRecibida en FacturaCompraItem si aplica
-        if (item.facturaCompraItemId) {
-          await tx.facturaCompraItem.update({
-            where: { id: item.facturaCompraItemId },
-            data: { cantidadRecibida: { increment: cantNueva } },
+          // Recalcular CPP ponderado multi-bodega con prevención de saldo negativo
+          const { nuevoCPP } = await calcularNuevoCPP(tx, {
+            productoId,
+            empresaId,
+            cantNueva,
+            costoUnitario,
+          });
+
+          // Actualizar Stock de la bodega destino
+          await tx.stock.update({
+            where: { id: stock.id },
+            data: { cantidad: { increment: cantNueva } },
+          });
+
+          // Actualizar Stock de Variante si aplica
+          const varId = item.varianteId || fcItem?.varianteId || null;
+          if (varId) {
+            let stockVar = await (tx as any).stockVariante.findFirst({
+              where: { varianteId: varId, bodegaId: dto.bodegaId },
+            });
+            if (!stockVar) {
+              await (tx as any).stockVariante.create({
+                data: {
+                  empresaId,
+                  varianteId: varId,
+                  bodegaId: dto.bodegaId,
+                  cantidad: cantNueva,
+                  cantidadReservada: 0,
+                },
+              });
+            } else {
+              await (tx as any).stockVariante.update({
+                where: { id: stockVar.id },
+                data: { cantidad: { increment: cantNueva } },
+              });
+            }
+            await (tx as any).varianteProducto.update({
+              where: { id: varId },
+              data: { costoPromedio: nuevoCPP },
+            }).catch(() => {});
+          }
+
+          // Actualizar CPP y Costo Última Compra en Producto
+          await tx.producto.update({
+            where: { id: productoId },
+            data: {
+              costoPromedio: nuevoCPP,
+              costoUltimo: costoUnitario,
+              costo: costoUnitario,
+            },
+          });
+
+          // Actualizar cantidadRecibida en FacturaCompraItem si aplica
+          if (item.facturaCompraItemId) {
+            const fcItemExists = await tx.facturaCompraItem.findUnique({
+              where: { id: item.facturaCompraItemId },
+            });
+            if (fcItemExists) {
+              await tx.facturaCompraItem.update({
+                where: { id: item.facturaCompraItemId },
+                data: { cantidadRecibida: { increment: cantNueva } },
+              });
+            }
+          }
+
+          // Generar número de movimiento de Kardex (único globalmente)
+          const movCount = await tx.movimientoInventario.count({
+            where: { numero: { startsWith: `MOV-${year}-` } },
+          });
+          let seqMov = movCount + 1;
+          let numMov = `MOV-${year}-${String(seqMov).padStart(5, '0')}`;
+          while (await tx.movimientoInventario.findFirst({ where: { numero: numMov } })) {
+            seqMov++;
+            numMov = `MOV-${year}-${String(seqMov).padStart(5, '0')}`;
+          }
+
+          let varInfo = '';
+          if (varId) {
+            const v = await (tx as any).varianteProducto.findUnique({ where: { id: varId }, select: { nombre: true, sku: true } }).catch(() => null);
+            if (v) varInfo = ` [Variante: ${v.nombre} (${v.sku})]`;
+          }
+
+          await tx.movimientoInventario.create({
+            data: {
+              numero: numMov,
+              empresaId,
+              tipo: 'ENTRADA',
+              concepto: 'RECEPCION_COMPRA',
+              productoId,
+              bodegaDestinoId: dto.bodegaId,
+              cantidad: cantNueva,
+              costoUnitario,
+              costoTotal: cantNueva * costoUnitario,
+              saldoCantidad: cantTotal,
+              saldoCostoTotal: cantTotal * nuevoCPP,
+              saldoCpp: nuevoCPP,
+              usuarioId: usuarioId ? Number(usuarioId) : null,
+              referenciaId: numeroRec,
+              referenciaTipo: 'RP',
+              notas: `Recepción ${numeroRec} de FC ${fc.prefijoProveedor ?? ''} ${fc.consecutivoProveedor} [Bodega: ${bodega.nombre}]${varInfo}`,
+            },
           });
         }
 
-        // Generar número de movimiento de Kardex
-        const movCount = await tx.movimientoInventario.count({
-          where: { empresaId, numero: { startsWith: `MOV-${year}-` } },
+        // 3. Evaluar estado de recepción de la Factura de Compra
+        const allItemsFC = await tx.facturaCompraItem.findMany({
+          where: { facturaCompraId },
         });
-        let numMov = `MOV-${year}-${String(movCount + 1).padStart(5, '0')}`;
-        let movSeq = 1;
-        while (await tx.movimientoInventario.findFirst({ where: { empresaId, numero: numMov } })) {
-          numMov = `MOV-${year}-${String(movCount + 1 + movSeq).padStart(5, '0')}`;
-          movSeq++;
+
+        let totalFacturado = 0;
+        let totalRecibido = 0;
+
+        for (const fcItem of allItemsFC) {
+          totalFacturado += Number(fcItem.cantidad);
+          totalRecibido += Number(fcItem.cantidadRecibida);
         }
 
-        let varInfo = '';
-        if (varId) {
-          const v = await (tx as any).varianteProducto.findUnique({ where: { id: varId }, select: { nombre: true, sku: true } }).catch(() => null);
-          if (v) varInfo = ` [Variante: ${v.nombre} (${v.sku})]`;
+        let estadoRecepcion = 'PENDIENTE';
+        if (totalRecibido >= totalFacturado) {
+          estadoRecepcion = 'RECIBIDO';
+        } else if (totalRecibido > 0) {
+          estadoRecepcion = 'PARCIAL';
         }
 
-        await tx.movimientoInventario.create({
+        await tx.facturaCompra.update({
+          where: { id: facturaCompraId },
           data: {
-            numero: numMov,
-            empresaId,
-            tipo: 'ENTRADA',
-            concepto: 'RECEPCION_COMPRA',
-            productoId,
-            bodegaDestinoId: dto.bodegaId,
-            cantidad: cantNueva,
-            costoUnitario,
-            costoTotal: cantNueva * costoUnitario,
-            saldoCantidad: cantTotal,
-            saldoCostoTotal: cantTotal * nuevoCPP,
-            saldoCpp: nuevoCPP,
-            usuarioId,
-            referenciaId: numeroRec,
-            referenciaTipo: 'RP',
-            notas: `Recepción ${numeroRec} de FC ${fc.prefijoProveedor ?? ''} ${fc.consecutivoProveedor} [Bodega: ${bodega.nombre}]${varInfo}`,
+            estadoRecepcion,
+            recepcionId: numeroRec,
           },
         });
-      }
 
-      // 3. Evaluar estado de recepción de la Factura de Compra
-      const allItemsFC = await tx.facturaCompraItem.findMany({
-        where: { facturaCompraId },
+        return recepcion;
       });
-
-      let totalFacturado = 0;
-      let totalRecibido = 0;
-
-      for (const fcItem of allItemsFC) {
-        totalFacturado += Number(fcItem.cantidad);
-        totalRecibido += Number(fcItem.cantidadRecibida);
-      }
-
-      let estadoRecepcion = 'PENDIENTE';
-      if (totalRecibido >= totalFacturado) {
-        estadoRecepcion = 'RECIBIDO';
-      } else if (totalRecibido > 0) {
-        estadoRecepcion = 'PARCIAL';
-      }
-
-      await tx.facturaCompra.update({
-        where: { id: facturaCompraId },
-        data: {
-          estadoRecepcion,
-          recepcionId: numeroRec,
-        },
-      });
-
-      return recepcion;
-    });
+    } catch (err: any) {
+      console.error(`[FacturasCompraService.createRecepcion] Error al registrar recepción para FC ${facturaCompraId} (Empresa: ${empresaId}):`, err);
+      if (err instanceof HttpException) throw err;
+      throw new BadRequestException(err?.message || 'Error al procesar la recepción de mercancía');
+    }
   }
 
   async getRecepciones(empresaId: number) {

@@ -62,6 +62,12 @@ const OC_INCLUDE = {
               variante: { select: { id: true, nombre: true, sku: true, atributos: true } },
             },
           },
+          facturaCompraItem: {
+            include: {
+              producto: { select: { id: true, nombre: true, sku: true, tipoIva: true } },
+              variante: { select: { id: true, nombre: true, sku: true, atributos: true } },
+            },
+          },
           variante: { select: { id: true, nombre: true, sku: true, atributos: true } },
         },
       },
@@ -213,18 +219,30 @@ export class OrdenesCompraService implements OnModuleInit {
     const year = new Date().getFullYear();
     const db = tx || this.prisma;
     const count = await (db as any).ordenCompra.count({
-      where: { empresaId, numero: { startsWith: `OC-${year}-` } },
+      where: { numero: { startsWith: `OC-${year}-` } },
     });
-    return `OC-${year}-${String(count + 1).padStart(5, '0')}`;
+    let seq = count + 1;
+    let num = `OC-${year}-${String(seq).padStart(5, '0')}`;
+    while (await (db as any).ordenCompra.findFirst({ where: { numero: num } })) {
+      seq++;
+      num = `OC-${year}-${String(seq).padStart(5, '0')}`;
+    }
+    return num;
   }
 
   private async generarNumeroREC(empresaId: number, tx?: any): Promise<string> {
     const year = new Date().getFullYear();
     const db = tx || this.prisma;
     const count = await (db as any).recepcionMercancia.count({
-      where: { empresaId, numero: { startsWith: `REC-${year}-` } },
+      where: { numero: { startsWith: `REC-${year}-` } },
     });
-    return `REC-${year}-${String(count + 1).padStart(5, '0')}`;
+    let seq = count + 1;
+    let num = `REC-${year}-${String(seq).padStart(5, '0')}`;
+    while (await (db as any).recepcionMercancia.findFirst({ where: { numero: num } })) {
+      seq++;
+      num = `REC-${year}-${String(seq).padStart(5, '0')}`;
+    }
+    return num;
   }
 
   private calcularTotalesItem(
@@ -606,21 +624,34 @@ export class OrdenesCompraService implements OnModuleInit {
       let docConfig = null;
       if (dto.documentoConfigId) {
         docConfig = await tx.documentoConfig.findFirst({
-          where: { id: dto.documentoConfigId, empresaId, sigla: 'RP' },
+          where: { id: dto.documentoConfigId, empresaId },
         });
       }
       if (!docConfig) {
         docConfig = await tx.documentoConfig.findFirst({
-          where: { empresaId, sigla: 'RP', estado: 'ACTIVO' },
+          where: {
+            empresaId,
+            estado: 'ACTIVO',
+            OR: [
+              { sigla: { in: ['RP', 'REC', 'RCO'] } },
+              { prefijo: { in: ['RP', 'REC', 'RCO'] } },
+              { tipoOperacion: { in: ['RECEPCION', 'RECEPCION_COMPRA', 'ENTRADA'] } },
+            ],
+          },
           orderBy: { id: 'asc' },
         });
       }
 
       if (docConfig) {
-        numeroRec = `${docConfig.prefijo}-${docConfig.consecutivoSiguiente}`;
+        let consecutivo = docConfig.consecutivoSiguiente || 1;
+        numeroRec = `${docConfig.prefijo}-${consecutivo}`;
+        while (await tx.recepcionMercancia.findFirst({ where: { numero: numeroRec } })) {
+          consecutivo++;
+          numeroRec = `${docConfig.prefijo}-${consecutivo}`;
+        }
         await tx.documentoConfig.update({
           where: { id: docConfig.id },
-          data: { consecutivoSiguiente: { increment: 1 } },
+          data: { consecutivoSiguiente: consecutivo + 1 },
         });
       } else {
         numeroRec = await this.generarNumeroREC(empresaId, tx);
@@ -639,7 +670,7 @@ export class OrdenesCompraService implements OnModuleInit {
         data: {
           numero: numeroRec,
           empresaId,
-          documentoConfigId: docConfig ? docConfig.id : dto.documentoConfigId,
+          documentoConfigId: docConfig ? docConfig.id : null,
           ordenCompraId: id,
           bodegaId: oc.bodegaId ?? undefined,
           usuarioId,
@@ -794,11 +825,16 @@ export class OrdenesCompraService implements OnModuleInit {
             loteId = lote.id;
           }
 
-          // Generar número de movimiento
+          // Generar número de movimiento de Kardex (único globalmente)
           const movCount = await tx.movimientoInventario.count({
-            where: { empresaId, numero: { startsWith: `MOV-${year}-` } },
+            where: { numero: { startsWith: `MOV-${year}-` } },
           });
-          const numMov = `MOV-${year}-${String(movCount + 1).padStart(5, '0')}`;
+          let seqMov = movCount + 1;
+          let numMov = `MOV-${year}-${String(seqMov).padStart(5, '0')}`;
+          while (await tx.movimientoInventario.findFirst({ where: { numero: numMov } })) {
+            seqMov++;
+            numMov = `MOV-${year}-${String(seqMov).padStart(5, '0')}`;
+          }
 
           // Notas para registrar el lote si existe
           const loteNotas = ri.loteNumero ? ` [Lote: ${ri.loteNumero}]` : '';
