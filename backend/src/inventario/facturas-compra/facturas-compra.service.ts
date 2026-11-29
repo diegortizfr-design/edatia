@@ -35,6 +35,13 @@ export class FacturasCompraService implements OnModuleInit {
       `ALTER TABLE "RecepcionItem" ADD COLUMN IF NOT EXISTS "varianteId" INTEGER`,
       `ALTER TABLE "RecepcionItem" ADD COLUMN IF NOT EXISTS "facturaCompraItemId" INTEGER`,
       `ALTER TABLE "RecepcionItem" ALTER COLUMN "ordenCompraItemId" DROP NOT NULL`,
+      // Multitenant: aislar consecutivo único por cada cliente/empresa (@@unique([empresaId, numero]))
+      `ALTER TABLE "RecepcionMercancia" DROP CONSTRAINT IF EXISTS "RecepcionMercancia_numero_key"`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "RecepcionMercancia_empresaId_numero_key" ON "RecepcionMercancia"("empresaId", "numero")`,
+      `ALTER TABLE "MovimientoInventario" DROP CONSTRAINT IF EXISTS "MovimientoInventario_numero_key"`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "MovimientoInventario_empresaId_numero_key" ON "MovimientoInventario"("empresaId", "numero")`,
+      `ALTER TABLE "OrdenCompra" DROP CONSTRAINT IF EXISTS "OrdenCompra_numero_key"`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "OrdenCompra_empresaId_numero_key" ON "OrdenCompra"("empresaId", "numero")`,
     ];
 
     for (const sql of statements) {
@@ -1011,8 +1018,8 @@ export class FacturasCompraService implements OnModuleInit {
         if (docConfig) {
           let consecutivo = docConfig.consecutivoSiguiente || 1;
           numeroRec = `${docConfig.prefijo}-${consecutivo}`;
-          // Comprobar colisión global en toda la tabla RecepcionMercancia
-          while (await tx.recepcionMercancia.findFirst({ where: { numero: numeroRec } })) {
+          // Consecutivo único por cliente/empresa (aislamiento multitenant)
+          while (await tx.recepcionMercancia.findFirst({ where: { empresaId, numero: numeroRec } })) {
             consecutivo++;
             numeroRec = `${docConfig.prefijo}-${consecutivo}`;
           }
@@ -1021,13 +1028,13 @@ export class FacturasCompraService implements OnModuleInit {
             data: { consecutivoSiguiente: consecutivo + 1 },
           });
         } else {
-          // Conteo y verificación global para evitar colisiones multitenant en campo @unique
+          // Conteo aislado estrictamente por empresaId
           const recCount = await tx.recepcionMercancia.count({
-            where: { numero: { startsWith: `RP-${year}-` } },
+            where: { empresaId, numero: { startsWith: `RP-${year}-` } },
           });
           let seq = recCount + 1;
           numeroRec = `RP-${year}-${String(seq).padStart(5, '0')}`;
-          while (await tx.recepcionMercancia.findFirst({ where: { numero: numeroRec } })) {
+          while (await tx.recepcionMercancia.findFirst({ where: { empresaId, numero: numeroRec } })) {
             seq++;
             numeroRec = `RP-${year}-${String(seq).padStart(5, '0')}`;
           }
@@ -1150,13 +1157,13 @@ export class FacturasCompraService implements OnModuleInit {
             }
           }
 
-          // Generar número de movimiento de Kardex (único globalmente)
+          // Generar número de movimiento de Kardex aislado por empresa
           const movCount = await tx.movimientoInventario.count({
-            where: { numero: { startsWith: `MOV-${year}-` } },
+            where: { empresaId, numero: { startsWith: `MOV-${year}-` } },
           });
           let seqMov = movCount + 1;
           let numMov = `MOV-${year}-${String(seqMov).padStart(5, '0')}`;
-          while (await tx.movimientoInventario.findFirst({ where: { numero: numMov } })) {
+          while (await tx.movimientoInventario.findFirst({ where: { empresaId, numero: numMov } })) {
             seqMov++;
             numMov = `MOV-${year}-${String(seqMov).padStart(5, '0')}`;
           }
