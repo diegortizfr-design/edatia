@@ -36,10 +36,19 @@ export class FacturasCompraService implements OnModuleInit {
       `ALTER TABLE "RecepcionItem" ADD COLUMN IF NOT EXISTS "facturaCompraItemId" INTEGER`,
       `ALTER TABLE "RecepcionItem" ALTER COLUMN "ordenCompraItemId" DROP NOT NULL`,
       // Multitenant: aislar consecutivo único por cada cliente/empresa (@@unique([empresaId, numero]))
-      `ALTER TABLE "RecepcionMercancia" DROP CONSTRAINT IF EXISTS "RecepcionMercancia_numero_key"`,
-      `CREATE UNIQUE INDEX IF NOT EXISTS "RecepcionMercancia_empresaId_numero_key" ON "RecepcionMercancia"("empresaId", "numero")`,
+      // Dropear tanto si son INDEX (como los creó Prisma) como si son CONSTRAINT en PostgreSQL
+      `DROP INDEX IF EXISTS "MovimientoInventario_numero_key"`,
+      `DROP INDEX IF EXISTS "movimientoinventario_numero_key"`,
       `ALTER TABLE "MovimientoInventario" DROP CONSTRAINT IF EXISTS "MovimientoInventario_numero_key"`,
       `CREATE UNIQUE INDEX IF NOT EXISTS "MovimientoInventario_empresaId_numero_key" ON "MovimientoInventario"("empresaId", "numero")`,
+
+      `DROP INDEX IF EXISTS "RecepcionMercancia_numero_key"`,
+      `DROP INDEX IF EXISTS "recepcionmercancia_numero_key"`,
+      `ALTER TABLE "RecepcionMercancia" DROP CONSTRAINT IF EXISTS "RecepcionMercancia_numero_key"`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "RecepcionMercancia_empresaId_numero_key" ON "RecepcionMercancia"("empresaId", "numero")`,
+
+      `DROP INDEX IF EXISTS "OrdenCompra_numero_key"`,
+      `DROP INDEX IF EXISTS "ordencompra_numero_key"`,
       `ALTER TABLE "OrdenCompra" DROP CONSTRAINT IF EXISTS "OrdenCompra_numero_key"`,
       `CREATE UNIQUE INDEX IF NOT EXISTS "OrdenCompra_empresaId_numero_key" ON "OrdenCompra"("empresaId", "numero")`,
     ];
