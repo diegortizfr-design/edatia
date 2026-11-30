@@ -1,13 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react'
 import {
   Sparkles, Upload, Camera, X, Image as ImageIcon, Loader2,
-  Check, RefreshCw, AlertTriangle, ArrowRight, DollarSign, Layers,
-  ExternalLink, Edit2, RotateCcw
+  Check, RefreshCw, AlertTriangle, ArrowRight, DollarSign,
+  Edit2, RotateCcw, Download
 } from 'lucide-react'
 import api, { getMediaUrl } from '../services/api'
+import { descargarImagen } from '../utils/descargarImagen'
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
 import { CameraCaptureModal } from './CameraCaptureModal'
+import {
+  LogoEmpresaToggle,
+  EmpresaLogoInfo,
+  PosicionLogo,
+  loadLogoPref,
+  saveLogoPref,
+} from './LogoEmpresaToggle'
 
 interface ModalProductoIaProps {
   isOpen: boolean
@@ -30,6 +38,11 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
   const [notas, setNotas] = useState<string>('')
   const [isDragging, setIsDragging] = useState(false)
   const [mostrarCamara, setMostrarCamara] = useState(false)
+  const initialLogoPref = loadLogoPref()
+  const [incluirLogo, setIncluirLogo] = useState<boolean>(initialLogoPref.incluirLogo)
+  const [posicionLogo, setPosicionLogo] = useState<PosicionLogo>(initialLogoPref.posicionLogo)
+  const [logoInfo, setLogoInfo] = useState<EmpresaLogoInfo | null>(null)
+  const [cargandoLogo, setCargandoLogo] = useState<boolean>(false)
 
   // Estado del proceso
   const [progresoMensaje, setProgresoMensaje] = useState<string>('Iniciando...')
@@ -40,6 +53,7 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
   const [indiceFotoActiva, setIndiceFotoActiva] = useState<number>(0)
   const [viendoOriginal, setViendoOriginal] = useState<boolean>(false)
   const [regenerando, setRegenerando] = useState<boolean>(false)
+  const [descargandoImg, setDescargandoImg] = useState<boolean>(false)
   const [instruccionRegen, setInstruccionRegen] = useState<string>('')
   const [mostrarPromptRegen, setMostrarPromptRegen] = useState<boolean>(false)
 
@@ -51,6 +65,27 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const dropAreaRef = useRef<HTMLDivElement>(null)
+
+  // Cargar información del logo de la empresa autenticada al abrir el modal
+  useEffect(() => {
+    if (!isOpen) return
+    let cancelado = false
+    setCargandoLogo(true)
+    api
+      .get('/digital/ia/productos/logo-info')
+      .then((res) => {
+        if (!cancelado) setLogoInfo(res.data)
+      })
+      .catch(() => {
+        if (!cancelado) setLogoInfo({ tieneLogo: false, logoUrl: null, nombreEmpresa: 'Tu Empresa' })
+      })
+      .finally(() => {
+        if (!cancelado) setCargandoLogo(false)
+      })
+    return () => {
+      cancelado = true
+    }
+  }, [isOpen])
 
   // Manejo de Paste (Ctrl+V) de imágenes desde el portapapeles
   useEffect(() => {
@@ -147,15 +182,26 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
       setPaso('procesando')
       setProgresoMensaje('Analizando empaque con Gemini y catalogando...')
 
+      const usarLogo = incluirLogo && Boolean(logoInfo?.tieneLogo)
       const formData = new FormData()
       formData.append('precio', valorPrecio.toString())
+      formData.append('incluirLogo', String(usarLogo))
+      formData.append('posicionLogo', posicionLogo)
       if (notas.trim()) formData.append('notas', notas.trim())
       imagenes.forEach(img => {
         formData.append('archivos', img.file)
       })
 
       // Mensajes de avance amigables
-      const t1 = setTimeout(() => setProgresoMensaje('Generando fondo de estudio y posicionando logo Baby World...'), 4000)
+      const t1 = setTimeout(
+        () =>
+          setProgresoMensaje(
+            usarLogo
+              ? 'Generando fondo de estudio y aplicando logo de tu empresa...'
+              : 'Generando fondo de estudio blanco profesional...',
+          ),
+        4000,
+      )
       const t2 = setTimeout(() => setProgresoMensaje('Subiendo imágenes optimizadas a la nube...'), 9000)
 
       const res = await api.post('/digital/ia/productos', formData, {
@@ -187,9 +233,12 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
     if (!productoGenerado) return
     try {
       setRegenerando(true)
+      const usarLogo = incluirLogo && Boolean(logoInfo?.tieneLogo)
       const payload: any = {
         indice: indiceFotoActiva,
         modo,
+        incluirLogo: usarLogo,
+        posicionLogo,
       }
       if (modo === 'ia' && instruccionRegen.trim()) {
         payload.instruccion = instruccionRegen.trim()
@@ -200,7 +249,7 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
       setMostrarPromptRegen(false)
       setInstruccionRegen('')
       setViendoOriginal(false)
-      toast.success(modo === 'ia' ? 'Imagen regenerada con IA ✓' : 'Se aplicó la foto original con logo ✓')
+      toast.success(modo === 'ia' ? 'Imagen regenerada con IA ✓' : 'Foto original estandarizada ✓')
     } catch (err: any) {
       const msg = err?.response?.data?.message || 'No se pudo regenerar la imagen'
       toast.error(msg)
@@ -244,6 +293,38 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
     }
   }
 
+  const actualizarIncluirLogo = (val: boolean) => {
+    setIncluirLogo(val)
+    saveLogoPref(val, posicionLogo)
+  }
+
+  const actualizarPosicionLogo = (val: PosicionLogo) => {
+    setPosicionLogo(val)
+    saveLogoPref(incluirLogo, val)
+  }
+
+  const handleDescargarImagen = async () => {
+    if (!productoGenerado) return
+    const rawUrl = viendoOriginal
+      ? productoGenerado.metadataWeb?.imagenesOriginales?.[indiceFotoActiva]
+      : (productoGenerado.metadataWeb?.imagenes?.[indiceFotoActiva] || productoGenerado.imagen)
+    if (!rawUrl) {
+      toast.error('No hay imagen disponible para descargar')
+      return
+    }
+    try {
+      setDescargandoImg(true)
+      const sufijo = viendoOriginal ? '-original' : ''
+      const nombreArchivo = `${productoGenerado.sku || productoGenerado.nombre || 'producto'}-foto-${indiceFotoActiva + 1}${sufijo}`
+      await descargarImagen(getMediaUrl(rawUrl), nombreArchivo)
+      toast.success('Imagen descargada ✓')
+    } catch {
+      toast.error('No se pudo descargar la imagen')
+    } finally {
+      setDescargandoImg(false)
+    }
+  }
+
   const formatearCOP = (val: number | string) => {
     const num = typeof val === 'string' ? parseFloat(val.replace(/[^0-9]/g, '')) : val
     if (isNaN(num)) return '$0'
@@ -264,7 +345,7 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
               <h2 className="text-lg font-black text-slate-800 tracking-tight flex items-center gap-2">
                 Nuevo Producto con IA
                 <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-full tracking-wider">
-                  Baby World
+                  {logoInfo?.nombreEmpresa || 'Catálogo IA'}
                 </span>
               </h2>
               <p className="text-xs text-slate-500">
@@ -405,7 +486,7 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
                   </label>
                   <input
                     type="text"
-                    placeholder="Ej: Es etapa 4 para bebés de 9 a 12 kg"
+                    placeholder="Ej: Talla M, referencia pro, material impermeable..."
                     value={notas}
                     onChange={(e) => setNotas(e.target.value)}
                     className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-xs"
@@ -413,6 +494,16 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
                   <p className="text-[11px] text-slate-400 mt-1">Ayuda a la IA a precisar tallas o detalles específicos.</p>
                 </div>
               </div>
+
+              {/* Opción de incluir logo de la empresa */}
+              <LogoEmpresaToggle
+                incluirLogo={incluirLogo}
+                posicionLogo={posicionLogo}
+                onChangeIncluir={actualizarIncluirLogo}
+                onChangePosicion={actualizarPosicionLogo}
+                logoInfo={logoInfo}
+                loading={cargandoLogo}
+              />
 
               {/* Botón de acción */}
               <div className="pt-2">
@@ -438,7 +529,9 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
                 </div>
               </div>
               <div className="space-y-2">
-                <h3 className="text-lg font-black text-slate-800">Procesando con Gemini y Baby World</h3>
+                <h3 className="text-lg font-black text-slate-800">
+                  Procesando con Gemini{logoInfo?.nombreEmpresa ? ` para ${logoInfo.nombreEmpresa}` : ''}
+                </h3>
                 <p className="text-sm text-indigo-600 font-semibold animate-pulse">{progresoMensaje}</p>
                 <p className="text-xs text-slate-400 max-w-sm mx-auto">
                   Este proceso toma entre 10 y 25 segundos dependiendo del número de fotos. Por favor no cierres la ventana.
@@ -466,22 +559,32 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
 
               {/* Visor de Imágenes con selector */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
                     Imagen del producto ({indiceFotoActiva + 1} de {productoGenerado.metadataWeb?.imagenes?.length || 1})
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={descargandoImg}
+                      onClick={handleDescargarImagen}
+                      className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors disabled:opacity-50 cursor-pointer"
+                      title="Descargar esta imagen"
+                    >
+                      {descargandoImg ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
+                      Descargar
+                    </button>
                     <button
                       type="button"
                       onClick={() => setViendoOriginal(!viendoOriginal)}
-                      className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
+                      className="px-2.5 py-1 text-xs font-semibold rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
                     >
                       {viendoOriginal ? 'Ver Foto Estándar' : 'Ver Foto Original'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setMostrarPromptRegen(!mostrarPromptRegen)}
-                      className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors"
+                      className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer"
                     >
                       <RefreshCw size={12} className={regenerando ? 'animate-spin' : ''} />
                       Regenerar Foto
@@ -491,7 +594,7 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
 
                 {/* Prompt opcional para regenerar */}
                 {mostrarPromptRegen && (
-                  <div className="p-3 bg-indigo-50/60 rounded-2xl border border-indigo-200 space-y-2">
+                  <div className="p-3 bg-indigo-50/60 rounded-2xl border border-indigo-200 space-y-2.5">
                     <p className="text-xs font-bold text-indigo-900">¿Cómo quieres regenerar esta foto?</p>
                     <input
                       type="text"
@@ -499,6 +602,15 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
                       value={instruccionRegen}
                       onChange={(e) => setInstruccionRegen(e.target.value)}
                       className="w-full px-3 py-2 bg-white border border-indigo-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <LogoEmpresaToggle
+                      compact
+                      incluirLogo={incluirLogo}
+                      posicionLogo={posicionLogo}
+                      onChangeIncluir={actualizarIncluirLogo}
+                      onChangePosicion={actualizarPosicionLogo}
+                      logoInfo={logoInfo}
+                      loading={cargandoLogo}
                     />
                     <div className="flex gap-2">
                       <button

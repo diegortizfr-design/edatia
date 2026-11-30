@@ -12,9 +12,17 @@ import {
   BarChart3, Clock, Loader2, Share2, Sparkles, MessageCircle, Video, Wand2,
   Eye, ChevronLeft, ChevronRight, Download,
   Tag, ToggleLeft, ToggleRight, Edit2, Info, Check, AlertCircle,
-  Lock, EyeOff, Palette, Printer, Copy, FileSpreadsheet, Camera
+  Lock, EyeOff, Palette, Printer, Copy, FileSpreadsheet, Camera, Award
 } from 'lucide-react'
 import { CameraCaptureModal } from '../../components/CameraCaptureModal'
+import {
+  LogoEmpresaToggle,
+  EmpresaLogoInfo,
+  PosicionLogo,
+  loadLogoPref,
+  saveLogoPref,
+} from '../../components/LogoEmpresaToggle'
+import { descargarImagen } from '../../utils/descargarImagen'
 import {
   getProducto, getStockProducto, getOrdenesCompra, getFacturasCompra, getProveedores, updateProducto,
   getVariantes, createVariante, updateVariante, toggleVariante, deleteVariante,
@@ -98,7 +106,43 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
   const [generandoInfo, setGenerandoInfo] = useState(false)
   const [fondoEstudioIa, setFondoEstudioIa] = useState(true)
   const [procesandoThumb, setProcesandoThumb] = useState<string | null>(null)
+  const [aplicandoLogoThumb, setAplicandoLogoThumb] = useState<string | null>(null)
+  const [descargandoThumb, setDescargandoThumb] = useState<string | null>(null)
   const [previewImgIndex, setPreviewImgIndex] = useState<number | null>(null)
+  const initialLogoPref = loadLogoPref()
+  const [incluirLogo, setIncluirLogo] = useState<boolean>(initialLogoPref.incluirLogo)
+  const [posicionLogo, setPosicionLogo] = useState<PosicionLogo>(initialLogoPref.posicionLogo)
+  const [logoInfo, setLogoInfo] = useState<EmpresaLogoInfo | null>(null)
+  const [cargandoLogo, setCargandoLogo] = useState<boolean>(false)
+
+  useEffect(() => {
+    let cancelado = false
+    setCargandoLogo(true)
+    api
+      .get('/digital/ia/productos/logo-info')
+      .then((res) => {
+        if (!cancelado) setLogoInfo(res.data)
+      })
+      .catch(() => {
+        if (!cancelado) setLogoInfo({ tieneLogo: false, logoUrl: null, nombreEmpresa: 'Tu Empresa' })
+      })
+      .finally(() => {
+        if (!cancelado) setCargandoLogo(false)
+      })
+    return () => {
+      cancelado = true
+    }
+  }, [])
+
+  const actualizarIncluirLogo = (val: boolean) => {
+    setIncluirLogo(val)
+    saveLogoPref(val, posicionLogo)
+  }
+
+  const actualizarPosicionLogo = (val: PosicionLogo) => {
+    setPosicionLogo(val)
+    saveLogoPref(incluirLogo, val)
+  }
 
   useEffect(() => {
     if (previewImgIndex === null) return
@@ -211,8 +255,11 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
 
   const subirArchivo = async (file: File) => {
     setUploadingImg(true)
+    const usarLogo = incluirLogo && Boolean(logoInfo?.tieneLogo)
     const formData = new FormData()
     formData.append('file', file)
+    formData.append('incluirLogo', String(usarLogo))
+    formData.append('posicionLogo', posicionLogo)
 
     try {
       if (fondoEstudioIa) {
@@ -295,12 +342,17 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
     if (!newImagen.trim()) return
     const url = newImagen.trim()
     setNewImagen('')
+    const usarLogo = incluirLogo && Boolean(logoInfo?.tieneLogo)
 
     if (fondoEstudioIa) {
       try {
         setUploadingImg(true)
         toast.loading('Procesando imagen con fondo de estudio blanco...', { id: 'url-estudio-ia' })
-        const res = await api.post(`/digital/ia/productos/${producto.id}/procesar-imagen-estudio`, { imageUrl: url })
+        const res = await api.post(`/digital/ia/productos/${producto.id}/procesar-imagen-estudio`, {
+          imageUrl: url,
+          incluirLogo: usarLogo,
+          posicionLogo,
+        })
         const { url: urlSubida, imagenes } = res.data
         const nuevasImgs = imagenes || [...data.imagenes, urlSubida]
         setData(prev => ({ ...prev, imagenes: nuevasImgs }))
@@ -316,7 +368,11 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
       try {
         setUploadingImg(true)
         // Sin IA: se descarga la URL y se centra en lienzo cuadrado 1:1 (sin recortes en la tienda)
-        const res = await api.post(`/digital/ia/productos/${producto.id}/estandarizar-imagen`, { imageUrl: url })
+        const res = await api.post(`/digital/ia/productos/${producto.id}/estandarizar-imagen`, {
+          imageUrl: url,
+          incluirLogo: usarLogo,
+          posicionLogo,
+        })
         const { url: urlSubida, imagenes } = res.data
         const updatedImgs = imagenes || [...data.imagenes, urlSubida]
         setData(prev => ({ ...prev, imagenes: updatedImgs }))
@@ -334,8 +390,13 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
   const handleConvertirFondoEstudio = async (imgUrl: string) => {
     try {
       setProcesandoThumb(imgUrl)
+      const usarLogo = incluirLogo && Boolean(logoInfo?.tieneLogo)
       toast.loading('Convirtiendo a fondo de estudio blanco con IA...', { id: 'thumb-ia' })
-      const res = await api.post(`/digital/ia/productos/${producto.id}/procesar-imagen-estudio`, { imageUrl: imgUrl })
+      const res = await api.post(`/digital/ia/productos/${producto.id}/procesar-imagen-estudio`, {
+        imageUrl: imgUrl,
+        incluirLogo: usarLogo,
+        posicionLogo,
+      })
       const { imagenes } = res.data
       if (imagenes) {
         setData(prev => ({ ...prev, imagenes }))
@@ -347,6 +408,45 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
       toast.error(typeof msg === 'string' ? msg : 'Error al convertir imagen a estudio', { id: 'thumb-ia' })
     } finally {
       setProcesandoThumb(null)
+    }
+  }
+
+  const handleAplicarLogo = async (imgUrl: string) => {
+    if (!logoInfo?.tieneLogo) {
+      toast.error('Tu empresa aún no tiene un logo configurado.')
+      return
+    }
+    try {
+      setAplicandoLogoThumb(imgUrl)
+      toast.loading('Aplicando logo de la empresa...', { id: 'thumb-logo' })
+      const res = await api.post(`/digital/ia/productos/${producto.id}/aplicar-logo`, {
+        imageUrl: imgUrl,
+        posicionLogo,
+      })
+      const { imagenes } = res.data
+      if (imagenes) {
+        setData(prev => ({ ...prev, imagenes }))
+      }
+      refetch()
+      toast.success('¡Logo aplicado a la imagen! ✓', { id: 'thumb-logo' })
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Error al aplicar logo a la imagen'
+      toast.error(typeof msg === 'string' ? msg : 'Error al aplicar logo a la imagen', { id: 'thumb-logo' })
+    } finally {
+      setAplicandoLogoThumb(null)
+    }
+  }
+
+  const handleDescargarImagen = async (imgUrl: string, idx: number) => {
+    try {
+      setDescargandoThumb(imgUrl)
+      const nombreArchivo = `${producto?.sku || producto?.nombre || 'producto'}-foto-${idx + 1}`
+      await descargarImagen(getMediaUrl(imgUrl), nombreArchivo)
+      toast.success('Imagen descargada ✓')
+    } catch {
+      toast.error('No se pudo descargar la imagen')
+    } finally {
+      setDescargandoThumb(null)
     }
   }
 
@@ -559,17 +659,29 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
             </h4>
             <p className="text-[11px] text-slate-400">Puedes arrastrar fotos aquí o pegar enlaces web.</p>
           </div>
-          <label className="flex items-center gap-2 px-3 py-1.5 bg-indigo-50 border border-indigo-200 rounded-xl text-xs font-bold text-indigo-700 cursor-pointer select-none transition-colors hover:bg-indigo-100">
-            <input
-              type="checkbox"
-              checked={fondoEstudioIa}
-              onChange={(e) => setFondoEstudioIa(e.target.checked)}
-              className="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 cursor-pointer"
-            />
-            <Sparkles size={13} className="text-indigo-600" />
-            <span>Fondo de estudio IA (Blanco puro 1:1)</span>
-          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2 px-3 py-1.5 bg-indigo-50 border border-indigo-200 rounded-xl text-xs font-bold text-indigo-700 cursor-pointer select-none transition-colors hover:bg-indigo-100">
+              <input
+                type="checkbox"
+                checked={fondoEstudioIa}
+                onChange={(e) => setFondoEstudioIa(e.target.checked)}
+                className="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 cursor-pointer"
+              />
+              <Sparkles size={13} className="text-indigo-600" />
+              <span>Fondo de estudio IA (Blanco puro 1:1)</span>
+            </label>
+          </div>
         </div>
+
+        <LogoEmpresaToggle
+          compact
+          incluirLogo={incluirLogo}
+          posicionLogo={posicionLogo}
+          onChangeIncluir={actualizarIncluirLogo}
+          onChangePosicion={actualizarPosicionLogo}
+          logoInfo={logoInfo}
+          loading={cargandoLogo}
+        />
         
         <div className="flex flex-col sm:flex-row gap-2 relative">
           {/* Si está arrastrando, muestra una capa superpuesta */}
@@ -660,12 +772,34 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
                   </button>
                   <button
                     type="button"
-                    disabled={procesandoThumb === img}
+                    disabled={descargandoThumb === img}
+                    onClick={() => handleDescargarImagen(img, i)}
+                    className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                    title="Descargar esta imagen"
+                  >
+                    {descargandoThumb === img ? <Loader2 size={13} className="animate-spin text-emerald-600" /> : <Download size={13} />}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={procesandoThumb === img || aplicandoLogoThumb === img}
                     onClick={() => handleConvertirFondoEstudio(img)}
-                    className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
+                    className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
                     title="Transformar esta foto a fondo blanco estudio con IA"
                   >
                     {procesandoThumb === img ? <Loader2 size={13} className="animate-spin text-indigo-600" /> : <Wand2 size={13} />}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!logoInfo?.tieneLogo || aplicandoLogoThumb === img || procesandoThumb === img}
+                    onClick={() => handleAplicarLogo(img)}
+                    className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    title={
+                      logoInfo?.tieneLogo
+                        ? 'Estampar logo de la empresa en esta foto (sin gastar IA)'
+                        : 'Carga primero el logo de tu empresa en Configuración'
+                    }
+                  >
+                    {aplicandoLogoThumb === img ? <Loader2 size={13} className="animate-spin text-emerald-600" /> : <Award size={13} />}
                   </button>
                   <button type="button" onClick={() => removeImagen(i)}
                     className="p-1.5 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer" 
@@ -894,7 +1028,7 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+              <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
                 {previewImgIndex !== 0 && (
                   <button
                     type="button"
@@ -905,6 +1039,38 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
                     <span>Hacer Principal</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  disabled={descargandoThumb === data.imagenes[previewImgIndex]}
+                  onClick={() => handleDescargarImagen(data.imagenes[previewImgIndex], previewImgIndex)}
+                  className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                  title="Descargar esta imagen"
+                >
+                  {descargandoThumb === data.imagenes[previewImgIndex] ? (
+                    <Loader2 size={13} className="animate-spin text-emerald-600" />
+                  ) : (
+                    <Download size={13} />
+                  )}
+                  <span>Descargar</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!logoInfo?.tieneLogo || aplicandoLogoThumb === data.imagenes[previewImgIndex] || procesandoThumb === data.imagenes[previewImgIndex]}
+                  onClick={() => handleAplicarLogo(data.imagenes[previewImgIndex])}
+                  className="px-3 py-2 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 text-slate-700 rounded-xl font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                  title={
+                    logoInfo?.tieneLogo
+                      ? 'Estampar logo de la empresa en esta imagen (sin gastar IA)'
+                      : 'Carga primero el logo de tu empresa en Configuración'
+                  }
+                >
+                  {aplicandoLogoThumb === data.imagenes[previewImgIndex] ? (
+                    <Loader2 size={13} className="animate-spin text-emerald-600" />
+                  ) : (
+                    <Award size={13} />
+                  )}
+                  <span>Estampar Logo</span>
+                </button>
                 <button
                   type="button"
                   disabled={procesandoThumb === data.imagenes[previewImgIndex]}

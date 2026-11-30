@@ -1,5 +1,6 @@
 import {
   Controller,
+  Get,
   Post,
   Patch,
   Param,
@@ -22,6 +23,7 @@ import {
   ActualizarBorradorIaDto,
   RegistrarCompartidoDto,
   ProcesarImagenEstudioDto,
+  AplicarLogoImagenDto,
   GenerarInfoPublicacionDto,
 } from './dto/ia-productos.dto';
 
@@ -29,6 +31,14 @@ import {
 @UseGuards(JwtAuthGuard)
 export class IaProductosController {
   constructor(private readonly iaProductosService: IaProductosService) {}
+
+  /**
+   * Retorna si la empresa autenticada tiene logo configurado y su URL para previsualización en UI.
+   */
+  @Get('logo-info')
+  async obtenerLogoInfo(@GetUser() user: JwtPayload) {
+    return this.iaProductosService.obtenerInfoLogoEmpresa(user.empresaId!);
+  }
 
   /**
    * Genera un producto borrador a partir de 1 a 3 fotos y el precio de venta.
@@ -155,6 +165,8 @@ export class IaProductosController {
       id,
       file?.buffer,
       dto?.imageUrl,
+      dto?.incluirLogo,
+      dto?.posicionLogo,
     );
   }
 
@@ -196,6 +208,25 @@ export class IaProductosController {
       id,
       file?.buffer,
       dto?.imageUrl,
+      dto?.incluirLogo,
+      dto?.posicionLogo,
+    );
+  }
+
+  /**
+   * Aplica el logo de la empresa sobre una imagen existente del producto sin volver a ejecutar Gemini IA.
+   */
+  @Post(':id/aplicar-logo')
+  async aplicarLogoImagen(
+    @GetUser() user: JwtPayload,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: AplicarLogoImagenDto,
+  ) {
+    return this.iaProductosService.aplicarLogoImagen(
+      user.empresaId!,
+      id,
+      dto.imageUrl,
+      dto.posicionLogo,
     );
   }
 }

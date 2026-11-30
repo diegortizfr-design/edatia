@@ -4,6 +4,7 @@ import {
   ExternalLink, X, Sparkles, Video, Send
 } from 'lucide-react'
 import api, { getMediaUrl } from '../services/api'
+import { descargarImagen as descargarImagenArchivo } from '../utils/descargarImagen'
 import toast from 'react-hot-toast'
 
 export type RedSocial = 'whatsapp' | 'instagram' | 'tiktok' | 'marketplace'
@@ -140,7 +141,7 @@ ${producto.descripcion || 'Producto 100% garantizado para el cuidado y comodidad
     }
   }
 
-  // Descarga una imagen vía blob asegurando formato JPG válido y limpio
+  // Descarga una imagen reutilizando el helper central con soporte cross-origin / Cloudinary
   const descargarImagen = async (url: string, nombreArchivo: string) => {
     if (!url) {
       toast.error('No hay imagen disponible para descargar')
@@ -148,28 +149,10 @@ ${producto.descripcion || 'Producto 100% garantizado para el cuidado y comodidad
     }
     try {
       toast.loading('Descargando imagen...', { id: 'descarga' })
-      const res = await fetch(url)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const blob = await res.blob()
-
-      // Limpia nombre para asegurar una única extensión .jpg sin duplicados (.jpg.jpeg)
-      const nombreLimpio = nombreArchivo.replace(/(\.jpg|\.jpeg|\.png|\.webp)+$/i, '') + '.jpg'
-      const jpgBlob = new Blob([blob], { type: 'image/jpeg' })
-      const blobUrl = URL.createObjectURL(jpgBlob)
-      
-      const a = document.createElement('a')
-      a.href = blobUrl
-      a.download = nombreLimpio
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      
-      // Esperamos 4s antes de revocar el blob para que el navegador complete la escritura del archivo en disco
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 4000)
+      await descargarImagenArchivo(url, nombreArchivo)
       toast.success('Imagen descargada con éxito ✓', { id: 'descarga' })
-    } catch (err) {
-      toast.error('Abriendo imagen en nueva pestaña...', { id: 'descarga' })
-      window.open(url, '_blank')
+    } catch {
+      toast.error('No se pudo descargar la imagen', { id: 'descarga' })
     }
   }
 
