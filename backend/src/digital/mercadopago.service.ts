@@ -51,9 +51,25 @@ export class MercadoPagoService {
     return `https://${slug}.edatia.com`;
   }
 
+  private buildStatementDescriptor(slug: string, nombreTienda?: string | null): string {
+    if (slug === 'distribuidorababyworld') return 'BABYWORLD';
+    const raw = (nombreTienda && nombreTienda !== 'Edatia Demo SAS' ? nombreTienda : slug) || 'EDATIA TIENDA';
+    const limpio = raw
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9 ]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase()
+      .slice(0, 22)
+      .trim();
+    return limpio || 'EDATIA TIENDA';
+  }
+
   async createPreference(params: {
     slug: string;
     dominioPropio?: string | null;
+    nombreTienda?: string | null;
     orderId: number;
     orderNumero: string;
     items: MpPreferenceItem[];
@@ -77,7 +93,7 @@ export class MercadoPagoService {
         failure: `${storeUrl}/?pago=fallido&pedido=${ref}`,
       },
       auto_return: 'approved',
-      statement_descriptor: 'BABYWORLD',
+      statement_descriptor: this.buildStatementDescriptor(params.slug, params.nombreTienda),
       // Expira en 48h para no dejar links de pago eternos
       expires: true,
       expiration_date_to: new Date(Date.now() + 48 * 3600 * 1000).toISOString(),

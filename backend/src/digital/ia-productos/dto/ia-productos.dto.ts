@@ -1,5 +1,24 @@
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, Max } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, Max } from 'class-validator';
+
+export const POSICIONES_LOGO = [
+  'auto',
+  'arriba-derecha',
+  'arriba-izquierda',
+  'abajo-derecha',
+  'abajo-izquierda',
+] as const;
+
+export type PosicionLogoDto = (typeof POSICIONES_LOGO)[number];
+
+const toOptionalBoolean = ({ value }: { value: unknown }) => {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value === 'boolean') return value;
+  const str = String(value).trim().toLowerCase();
+  if (str === 'true' || str === '1') return true;
+  if (str === 'false' || str === '0') return false;
+  return value;
+};
 
 export class CrearProductoIaDto {
   @Type(() => Number)
@@ -11,6 +30,15 @@ export class CrearProductoIaDto {
   @IsString()
   @MaxLength(300)
   notas?: string;
+
+  @IsOptional()
+  @Transform(toOptionalBoolean)
+  @IsBoolean()
+  incluirLogo?: boolean;
+
+  @IsOptional()
+  @IsIn(POSICIONES_LOGO)
+  posicionLogo?: PosicionLogoDto;
 }
 
 export class RegenerarImagenIaDto {
@@ -27,6 +55,15 @@ export class RegenerarImagenIaDto {
   @IsString()
   @MaxLength(300)
   instruccion?: string;
+
+  @IsOptional()
+  @Transform(toOptionalBoolean)
+  @IsBoolean()
+  incluirLogo?: boolean;
+
+  @IsOptional()
+  @IsIn(POSICIONES_LOGO)
+  posicionLogo?: PosicionLogoDto;
 }
 
 export class ActualizarBorradorIaDto {
@@ -61,6 +98,24 @@ export class ProcesarImagenEstudioDto {
   @IsOptional()
   @IsString()
   imageUrl?: string;
+
+  @IsOptional()
+  @Transform(toOptionalBoolean)
+  @IsBoolean()
+  incluirLogo?: boolean;
+
+  @IsOptional()
+  @IsIn(POSICIONES_LOGO)
+  posicionLogo?: PosicionLogoDto;
+}
+
+export class AplicarLogoImagenDto {
+  @IsString()
+  imageUrl: string;
+
+  @IsOptional()
+  @IsIn(POSICIONES_LOGO)
+  posicionLogo?: PosicionLogoDto;
 }
 
 export class GenerarInfoPublicacionDto {

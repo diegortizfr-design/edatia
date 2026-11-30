@@ -9,6 +9,7 @@ export interface ConfigAliadosPrograma {
   stockMinimoCatalogo: number;
   redondeoComision: number;
   videoGuiaUrl: string;
+  prefijoCodigo: string;
 }
 
 export const DEFAULT_CONFIG_ALIADOS: ConfigAliadosPrograma = {
@@ -22,6 +23,7 @@ export const DEFAULT_CONFIG_ALIADOS: ConfigAliadosPrograma = {
   stockMinimoCatalogo: 1,
   redondeoComision: 100,
   videoGuiaUrl: '',
+  prefijoCodigo: '',
 };
 
 export function mergeConfigAliados(raw: any): ConfigAliadosPrograma {
@@ -32,6 +34,15 @@ export function mergeConfigAliados(raw: any): ConfigAliadosPrograma {
   const redondeo = Number(src.redondeoComision);
   const rawVideo = typeof src.videoGuiaUrl === 'string' ? src.videoGuiaUrl.trim().slice(0, 600) : '';
   const videoGuiaUrl = /^https?:\/\/.+/i.test(rawVideo) ? rawVideo : '';
+  const rawPrefijo = typeof src.prefijoCodigo === 'string'
+    ? src.prefijoCodigo
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9]/g, '')
+      .toUpperCase()
+      .slice(0, 4)
+    : '';
+  const prefijoCodigo = rawPrefijo.length >= 2 ? rawPrefijo : '';
 
   return {
     activo: src.activo !== undefined ? Boolean(src.activo) : DEFAULT_CONFIG_ALIADOS.activo,
@@ -46,6 +57,7 @@ export function mergeConfigAliados(raw: any): ConfigAliadosPrograma {
     stockMinimoCatalogo: !isNaN(stockMin) && stockMin >= 1 ? Math.floor(stockMin) : DEFAULT_CONFIG_ALIADOS.stockMinimoCatalogo,
     redondeoComision: [1, 10, 100, 500, 1000].includes(redondeo) ? redondeo : DEFAULT_CONFIG_ALIADOS.redondeoComision,
     videoGuiaUrl,
+    prefijoCodigo,
   };
 }
 

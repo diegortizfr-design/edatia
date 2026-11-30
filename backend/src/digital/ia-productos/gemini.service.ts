@@ -19,6 +19,13 @@ export interface CategoriaContexto {
   padre?: string | null;
 }
 
+export interface EmpresaContextoIa {
+  nombreTienda: string;
+  giro?: string | null;
+  ciudad?: string | null;
+  slugTienda?: string | null;
+}
+
 export interface AnalisisProducto {
   nombre: string;
   descripcion: string;
@@ -88,23 +95,36 @@ export class GeminiService {
     categorias: CategoriaContexto[],
     marcas: string[],
     notas?: string,
+    empresa?: EmpresaContextoIa,
   ): Promise<AnalisisProducto> {
     const listaCategorias = categorias.length
       ? categorias.map((c) => `${c.id} | ${c.padre ? `${c.padre} > ` : ''}${c.nombre}`).join('\n')
       : '(no hay categorías creadas)';
 
-    const prompt = `Eres el catalogador de "Pañalera Baby World", una tienda colombiana de productos para bebé (pañales, fórmulas, aseo, juguetes, ropa, calzado, accesorios).
-Analiza las fotos (todas son del MISMO producto) y genera su ficha en español de Colombia.
+    const nombreTienda = empresa?.nombreTienda?.trim() || 'la tienda';
+    const categoriasEjemplo = Array.from(
+      new Set(categorias.map((c) => (c.padre ? c.padre : c.nombre)).filter(Boolean)),
+    ).slice(0, 8);
+    const detalleGiro = [
+      empresa?.giro?.trim() ? `Actividad/enfoque: ${empresa.giro.trim()}` : null,
+      categoriasEjemplo.length ? `Líneas principales del catálogo: ${categoriasEjemplo.join(', ')}` : null,
+      empresa?.ciudad?.trim() ? `Ciudad base: ${empresa.ciudad.trim()}, Colombia` : null,
+    ]
+      .filter(Boolean)
+      .join('. ');
+
+    const prompt = `Eres el catalogador experto de "${nombreTienda}", una tienda de comercio electrónico en Colombia.${detalleGiro ? `\nContexto de la tienda: ${detalleGiro}.` : ''}
+Analiza las fotos (todas son del MISMO producto) y genera su ficha comercial en español de Colombia.
 
 Reglas:
-- Lee con atención el empaque: marca, línea, talla/etapa, cantidad de unidades o peso neto.
-- "nombre": comercial y completo, máximo 70 caracteres. Ej: "Pañales Winny Pants Etapa 5 XXG x 50 Und".
+- Lee con atención el empaque, etiqueta o producto: marca, modelo/línea, talla/etapa/calibre, capacidad, peso neto o cantidad de unidades.
+- "nombre": comercial y completo, máximo 70 caracteres (Marca + Producto + Variante/Capacidad/Talla).
 - "descripcion": corta para inventario, máximo 130 caracteres.
-- "descripcionWeb": persuasiva y clara (2 a 4 párrafos cortos) con beneficios reales. No inventes certificaciones ni datos que no se vean o no sean de conocimiento común de la marca.
-- "detalles": 3 a 5 viñetas cortas con beneficios o características.
+- "descripcionWeb": persuasiva y clara (2 a 4 párrafos cortos) con beneficios reales para el comprador. No inventes certificaciones ni datos que no se vean o no sean de conocimiento común de la marca.
+- "detalles": 3 a 5 viñetas cortas con beneficios, materiales o especificaciones.
 - Categoría: elige el "categoriaId" de la lista si alguna encaja bien. Si ninguna encaja, deja "categoriaId" en null y propone "nuevaCategoria" (nombre corto en plural, y "padreId" si debe ir dentro de una categoría existente).
-- "prefijoSku": 3 letras mayúsculas según el tipo (PAN pañales, LEC leches/fórmulas, ASE aseo, JUG juguetes, ROP ropa, CAL calzado, ACC accesorios, etc.).
-- "sufijoSku": 1 a 4 caracteres de talla/variante (ej: M, XXG, E1, 800G). Si no aplica usa "U".
+- "prefijoSku": 3 letras mayúsculas representativas del tipo o categoría del producto (ej: RAQ raquetas, PEL pelotas, ROP ropa, CAL calzado, JUG juguetes, ACC accesorios, PRD producto).
+- "sufijoSku": 1 a 4 caracteres de talla/variante/presentación (ej: M, XL, 300G, U). Si no aplica usa "U".
 - "advertencia": texto breve si la foto es borrosa, el producto no se distingue o hay datos que no pudiste confirmar; si todo está bien, cadena vacía.
 ${marcas.length ? `\nMarcas ya registradas (usa el mismo nombre si coincide): ${marcas.join(', ')}` : ''}
 ${notas ? `\nNotas del vendedor (tienen prioridad): ${notas}` : ''}
@@ -247,11 +267,15 @@ ${listaCategorias}`;
     sku?: string | null;
     precio?: number | null;
     imagen?: ImagenEntrada | null;
+    empresa?: EmpresaContextoIa;
   }): Promise<InfoPublicacionWeb> {
     const tieneImagen = Boolean(producto.imagen?.data && producto.imagen.data.length > 0);
+    const nombreTienda = producto.empresa?.nombreTienda?.trim() || 'la tienda';
+    const ciudadTienda = producto.empresa?.ciudad?.trim();
 
-    const prompt = `Eres un copywriter y especialista en SEO e-commerce para la tienda "Distribuidora Baby World" en Colombia.
-Tu tarea es generar la información de publicación web optimizada para vender el siguiente producto:
+    const prompt = `Eres un copywriter y especialista en SEO e-commerce para la tienda "${nombreTienda}" en ${ciudadTienda ? `${ciudadTienda}, Colombia` : 'Colombia'}.
+Tu tarea es generar la información de publicación web optimizada para vender el siguiente producto según su categoría y características reales:
+- Tienda: ${nombreTienda}${producto.empresa?.giro ? ` (${producto.empresa.giro})` : ''}
 - Nombre actual: ${producto.nombre}
 - SKU: ${producto.sku || 'N/A'}
 - Categoría: ${producto.categoria || 'General'}
@@ -259,17 +283,17 @@ Tu tarea es generar la información de publicación web optimizada para vender e
 - Descripción actual: ${producto.descripcion || producto.descripcionAlterna || 'N/A'}
 - Precio de venta aproximado: $${producto.precio || 0} COP${tieneImagen ? `
 - FOTO REAL DEL PRODUCTO ADJUNTA:
-  * Analiza con máxima atención la foto y su empaque (caja, bolsa o etiqueta física).
-  * Lee minuciosamente cualquier texto impreso en el empaque: marca, línea, capacidad en ml u onzas, talla, etapa, cantidad de unidades, sellos (ej: "Libre de BPA", "Hipoalergénico", "Tetina flujo lento", "0% alcohol"), ingredientes o componentes.
-  * Identifica los colores reales, estampados, diseño y presentación física.
-  * Si el nombre actual en el ERP es muy genérico, corto o está en mayúsculas sin detalles (ej: "BIBERON" o un código numérico), CORRÍGELO Y COMPLETA "nombreWeb" con lo que lees y ves directamente en la foto (ej: Marca + Tipo de producto + Capacidad/Talla + Color/Estilo).` : ''}
+  * Analiza con máxima atención la foto y su empaque (caja, etiqueta, prenda, equipo o producto físico).
+  * Lee minuciosamente cualquier texto impreso visible: marca, modelo, referencia, capacidad, talla, peso, dimensiones, cantidad de unidades, especificaciones técnicas o sellos reales.
+  * Identifica los colores reales, materiales, acabados, diseño y presentación física.
+  * Si el nombre actual en el ERP es muy genérico, corto o está en mayúsculas sin detalles, CORRÍGELO Y COMPLETA "nombreWeb" con lo que lees y ves directamente en la foto (ej: Marca + Tipo de producto + Referencia/Capacidad/Talla + Color/Estilo).` : ''}
 
 Reglas:
-1. "nombreWeb": Nombre comercial claro, atractivo y completo para el catálogo online (máx 70 caracteres). Ejemplo: "Aceite Corporal Arrurú con Jojoba y Manzanilla 200ml"${tieneImagen ? ' o "Biberón Anticólico Philips Avent 260ml Azul"' : ''}.
-2. "slug": URL amigable en minúsculas separada por guiones (ej: "aceite-corporal-arruru-200ml").
-3. "etiquetaSeo": Título SEO optimizado para buscadores de Google (máx 60 caracteres). Ej: "Aceite Corporal Arrurú 200ml | Baby World Colombia".
+1. "nombreWeb": Nombre comercial claro, atractivo y completo para el catálogo online (máx 70 caracteres).
+2. "slug": URL amigable en minúsculas separada por guiones sin tildes ni caracteres especiales.
+3. "etiquetaSeo": Título SEO optimizado para buscadores de Google (máx 60 caracteres), cerrando con " | ${nombreTienda}" cuando el largo lo permita.
 4. "metaDescripcion": Resumen atractivo de venta para resultados de búsqueda de Google, con beneficios clave y llamado a la acción (máx 155 caracteres).
-5. "descripcionWeb": Redacción comercial persuasiva y detallada (2 a 4 párrafos o secciones cortas con viñetas) que destaque beneficios para el bebé y la madre, ingredientes/materiales, modo de uso y confianza de marca. Redactado en español colombiano natural.${tieneImagen ? ' Incorpora de forma precisa las características, sellos y beneficios reales que se observan en la foto del empaque.' : ''}`;
+5. "descripcionWeb": Redacción comercial persuasiva y detallada (2 a 4 párrafos o secciones cortas con viñetas) que destaque beneficios concretos para el cliente, materiales o especificaciones técnicas, modo de uso/recomendación y respaldo de la marca. Redactado en español colombiano natural.${tieneImagen ? ' Incorpora de forma precisa las características, sellos y beneficios reales que se observan en la foto.' : ''}`;
 
     const parts: any[] = [{ text: prompt }];
 
@@ -347,6 +371,31 @@ Reglas:
     };
   }
 
+  private construirHashtagsFallback(
+    tienda: string,
+    categoria?: string | null,
+    esBabyWorld = false,
+  ): string[] {
+    if (esBabyWorld) {
+      return ['#JuguetesColombia', '#BabyWorld', '#RegalosParaNiños'];
+    }
+    const toTag = (raw?: string | null) => {
+      const cleaned = String(raw || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-zA-Z0-9\s]/g, ' ')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join('');
+      return cleaned.length >= 2 ? `#${cleaned.slice(0, 24)}` : null;
+    };
+    return Array.from(
+      new Set([toTag(tienda), toTag(categoria), '#ComprasColombia'].filter((t): t is string => Boolean(t))),
+    );
+  }
+
   // ── Generar Copy de Redes Sociales para Aliados Comerciales ──────────────────
   async generarCopyRedesAliado(
     producto: {
@@ -357,43 +406,60 @@ Reglas:
       categoria?: string | null;
       marca?: string | null;
       tiendaNombre?: string | null;
+      ciudad?: string | null;
+      esTiendaBabyWorld?: boolean;
+      facilidadesPagoTexto?: string | null;
     },
     estilo: 'whatsapp' | 'marketplace' | 'instagram',
   ): Promise<CopyRedesAliado> {
     const precioNum = Math.round(Number(producto.precio || 0));
     const precioFmt = `$${precioNum.toLocaleString('es-CO')}`;
     const cuotaAddiFmt = `$${Math.round(precioNum / 3).toLocaleString('es-CO')}`;
-    const tienda = producto.tiendaNombre || 'Distribuidora Baby World';
+    const tienda = producto.tiendaNombre?.trim() || 'la tienda';
+    const esBabyWorld = Boolean(producto.esTiendaBabyWorld);
+    const tipoItem = esBabyWorld ? 'juguete' : 'producto';
+    const iconoItem = esBabyWorld ? '🧸' : '✨';
 
-    const facilidadesPago =
-      precioNum >= 50000
+    const facilidadesPago = producto.facilidadesPagoTexto?.trim()
+      ? producto.facilidadesPagoTexto.trim()
+      : esBabyWorld
+      ? precioNum >= 50000
         ? `cuotas sin tarjeta con Addi (hasta 3 cuotas de ${cuotaAddiFmt} sin interés) o Sistecrédito, Nequi/transferencia o pago contra entrega en Cali y alrededores (envíos a toda Colombia)`
-        : 'cuotas con Sistecrédito, Addi (en compras desde $50.000), Nequi/transferencia o pago contra entrega en Cali y alrededores (envíos a toda Colombia)';
+        : 'cuotas con Sistecrédito, Addi (en compras desde $50.000), Nequi/transferencia o pago contra entrega en Cali y alrededores (envíos a toda Colombia)'
+      : `transferencia, pago en línea y envíos a toda Colombia${producto.ciudad?.trim() ? ` (domicilio en ${producto.ciudad.trim()})` : ''}`;
 
     const buildFallback = (): CopyRedesAliado => {
-      const desc = (producto.descripcionWeb || producto.descripcion || 'Ideal para regalar y sorprender en casa.')
+      const desc = (
+        producto.descripcionWeb ||
+        producto.descripcion ||
+        (esBabyWorld ? 'Ideal para regalar y sorprender en casa.' : 'Excelente calidad y entrega garantizada.')
+      )
         .replace(/\s+/g, ' ')
         .trim()
         .slice(0, 180);
 
+      const hashtagsBase = this.construirHashtagsFallback(tienda, producto.categoria, esBabyWorld);
+
       if (estilo === 'marketplace') {
         return {
           titulo: producto.nombre.slice(0, 85),
-          texto: `🎁 ${producto.nombre} — ${precioFmt} COP\n👉 Míralo, fotos y pedido directo aquí: {{URL}}\n\n✨ ${desc}\n\n✅ Producto nuevo y garantizado.\n💳 Paga fácil con ${facilidadesPago} 🚚.`,
-          hashtags: ['#JuguetesColombia', '#BabyWorld', '#RegalosParaNiños'],
+          texto: `🛍️ ${producto.nombre} — ${precioFmt} COP\n👉 Míralo, fotos y pedido directo aquí: {{URL}}\n\n✨ ${desc}\n\n✅ Producto nuevo y garantizado.\n💳 Paga fácil con ${facilidadesPago} 🚚.`,
+          hashtags: hashtagsBase,
         };
       }
       if (estilo === 'instagram') {
         return {
           titulo: producto.nombre.slice(0, 85),
-          texto: `✨ *${producto.nombre}* — Solo ${precioFmt} COP 🧸\n👉 Pídelo aquí: {{URL}}\n\n${desc}\n\n💳 Paga fácil con ${facilidadesPago}.`,
-          hashtags: ['#JuguetesColombia', '#RegalosInfantiles', '#MamasColombia', '#BabyWorld'],
+          texto: `✨ *${producto.nombre}* — Solo ${precioFmt} COP ${iconoItem}\n👉 Pídelo aquí: {{URL}}\n\n${desc}\n\n💳 Paga fácil con ${facilidadesPago}.`,
+          hashtags: esBabyWorld
+            ? ['#JuguetesColombia', '#RegalosInfantiles', '#MamasColombia', '#BabyWorld']
+            : hashtagsBase,
         };
       }
       return {
         titulo: producto.nombre.slice(0, 85),
-        texto: `🧸 *${producto.nombre}* — *${precioFmt} COP*\n👉 Míralo o pídelo aquí: {{URL}}\n\n✨ ${desc}\n💳 Disponible con ${facilidadesPago} (${tienda}).`,
-        hashtags: ['#BabyWorld', '#Juguetes'],
+        texto: `${iconoItem} *${producto.nombre}* — *${precioFmt} COP*\n👉 Míralo o pídelo aquí: {{URL}}\n\n✨ ${desc}\n💳 Disponible con ${facilidadesPago} (${tienda}).`,
+        hashtags: hashtagsBase,
       };
     };
 
@@ -405,19 +471,19 @@ Reglas:
       estilo === 'marketplace'
         ? 'Anuncio directo para Facebook Marketplace / grupos de ventas: Línea 1 gancho corto con el nombre del producto y precio en COP; Línea 2 llamado a la acción con {{URL}}; luego beneficios concretos, producto nuevo y las facilidades de pago disponibles.'
         : estilo === 'instagram'
-        ? 'Caption cercano para Instagram / TikTok / Reels: Línea 1 gancho atractivo con nombre del juguete y precio en COP; Línea 2 {{URL}} visible (útil para copiar a Facebook o sticker de enlace en Historias); luego tono entusiasta de recomendador, facilidades de pago disponibles y 3-5 hashtags relevantes.'
+        ? `Caption cercano para Instagram / TikTok / Reels: Línea 1 gancho atractivo con nombre del ${tipoItem} y precio en COP; Línea 2 {{URL}} visible (útil para copiar a Facebook o sticker de enlace en Historias); luego tono entusiasta de recomendador, facilidades de pago disponibles y 3-5 hashtags relevantes.`
         : 'Mensaje breve, cálido y persuasivo para Estados de WhatsApp o chat directo: Línea 1 nombre/gancho + precio en COP; Línea 2 {{URL}} visible sin tener que abrir "Leer más"; luego 2-3 líneas con beneficios clave y facilidades de pago disponibles.';
 
-    const prompt = `Eres un experto en Social Selling en Colombia ayudando a un aliado independiente que recomienda juguetes de "${tienda}".
+    const prompt = `Eres un experto en Social Selling en Colombia ayudando a un aliado independiente que recomienda productos de "${tienda}".
 Escribe un texto en español de Colombia listo para copiar y publicar, desde la voz de un recomendador/vendedor cercano (no suenes como robot).
 
-Datos del juguete:
+Datos del ${tipoItem}:
 - Nombre: ${producto.nombre}
-- Categoría: ${producto.categoria || 'Juguetería'}
+- Categoría: ${producto.categoria || 'General'}
 - Marca: ${producto.marca || 'N/A'}
 - Precio al público: ${precioFmt} COP
 - Medios de pago disponibles: ${facilidadesPago}
-- Descripción: ${(producto.descripcionWeb || producto.descripcion || '').slice(0, 450) || 'Juguete de excelente calidad'}
+- Descripción: ${(producto.descripcionWeb || producto.descripcion || '').slice(0, 450) || 'Producto de excelente calidad'}
 
 Formato solicitado (${estilo}):
 ${guiaEstilo}
@@ -434,7 +500,7 @@ Reglas estrictas:
 - No inventes garantías ni promociones falsas que no estén en la descripción.
 - "titulo": título atractivo máximo 80 caracteres (útil para Marketplace).
 - "texto": el mensaje completo respetando el orden Gancho+Precio (línea 1) -> {{URL}} (línea 2) -> beneficios y medios de pago.
-- "hashtags": 3 a 5 hashtags en español.`;
+- "hashtags": 3 a 5 hashtags en español relevantes para "${tienda}" y la categoría del producto.`;
 
     const body = {
       contents: [{ parts: [{ text: prompt }] }],

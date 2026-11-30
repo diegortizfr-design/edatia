@@ -13,6 +13,23 @@ const sharp = ((sharpNamespace as any).default || sharpNamespace) as typeof shar
 
 const LADO = 1200;
 const MARGEN_UTIL = 1080; // 90% de 1200 px para encuadre en primer plano uniforme sin márgenes vacíos excesivos
+const MARGEN_LOGO = 36;
+const LOGO_MAX_ANCHO = 200;
+const LOGO_MAX_ALTO = 140;
+
+export type PosicionLogo =
+  | 'auto'
+  | 'arriba-derecha'
+  | 'arriba-izquierda'
+  | 'abajo-derecha'
+  | 'abajo-izquierda';
+
+export type EsquinaLogo = Exclude<PosicionLogo, 'auto'>;
+
+export interface OpcionesLogo {
+  logoBuffer: Buffer;
+  posicion?: PosicionLogo;
+}
 
 interface Rgb {
   r: number;
@@ -100,9 +117,24 @@ export class ImagenEstandarService {
    *  - Fondo uniforme y claro (fotos de catálogo/estudio): se rellena con ese mismo color.
    *  - Fondo no uniforme (fotos tomadas en tienda, degradados): se rellena con una versión
    *    desenfocada de la misma foto, evitando franjas blancas artificiales.
-   * Sin superponer logos.
+   * Opcionalmente superpone el logo de la empresa en la mejor esquina libre o en una fija.
    */
-  async componer(buffer: Buffer): Promise<{ imagen: Buffer }> {
+  async componer(
+    buffer: Buffer,
+    opcionesLogo?: OpcionesLogo,
+  ): Promise<{ imagen: Buffer; esquinaLogo?: EsquinaLogo }> {
+    const imagenBase = await this.componerLienzoBase(buffer);
+    if (!opcionesLogo?.logoBuffer || opcionesLogo.logoBuffer.length === 0) {
+      return { imagen: imagenBase };
+    }
+    return this.aplicarLogo(
+      imagenBase,
+      opcionesLogo.logoBuffer,
+      opcionesLogo.posicion || 'auto',
+    );
+  }
+
+  private async componerLienzoBase(buffer: Buffer): Promise<Buffer> {
     try {
       const fondo = await this.detectarFondo(buffer);
 
@@ -138,18 +170,16 @@ export class ImagenEstandarService {
               .jpeg()
               .toBuffer();
 
-            const imagen = await sharp(canvas)
+            return await sharp(canvas)
               .composite([{ input: productoEscalado, gravity: 'center' }])
               .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
               .toBuffer();
-
-            return { imagen };
           }
         } catch {
           // Fallback a resize directo si trim no aplica
         }
 
-        const imagen = await sharp(buffer)
+        return await sharp(buffer)
           .rotate()
           .flatten({ background: fondo })
           .resize(LADO, LADO, {
@@ -158,7 +188,6 @@ export class ImagenEstandarService {
           })
           .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
           .toBuffer();
-        return { imagen };
       }
 
       const base = await sharp(buffer).rotate().flatten({ background: '#ffffff' }).toBuffer();
@@ -171,14 +200,146 @@ export class ImagenEstandarService {
         .resize(LADO, LADO, { fit: 'inside' })
         .toBuffer();
 
-      const imagen = await sharp(desenfocado)
+      return await sharp(desenfocado)
         .composite([{ input: frente, gravity: 'center' }])
         .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
         .toBuffer();
-      return { imagen };
     } catch (err: any) {
       this.logger.error('Error al estandarizar imagen:', err?.stack || err?.message || err);
       throw new BadRequestException('Error al procesar la imagen estándar.');
+    }
+  }
+
+  private async aplicarLogo(
+    imagenBase: Buffer,
+    logoBuffer: Buffer,
+    posicion: PosicionLogo,
+  ): Promise<{ imagen: Buffer; esquinaLogo: EsquinaLogo }> {
+    let preparado = await sharp(logoBuffer).rotate().toBuffer();
+    try {
+      preparado = await sharp(preparado).trim({ threshold: 10 }).toBuffer();
+    } catch {
+      // Si el recorte falla (p. ej. logo uniforme), conserva dimensiones originales
+    }
+
+    const { data: logoPng, info } = await sharp(preparado)
+      .resize({
+        width: LOGO_MAX_ANCHO,
+        height: LOGO_MAX_ALTO,
+        fit: 'inside',
+        withoutEnlargement: false,
+      })
+      .png()
+      .toBuffer({ resolveWithObject: true });
+
+    const logoW = Math.max(1, info.width || LOGO_MAX_ANCHO);
+    const logoH = Math.max(1, info.height || LOGO_MAX_ALTO);
+
+    const esquinaLogo: EsquinaLogo =
+      posicion === 'auto'
+        ? await this.elegirMejorEsquina(imagenBase, logoW, logoH, MARGEN_LOGO)
+        : posicion;
+
+    const coords: Record<EsquinaLogo, { left: number; top: number }> = {
+      'arriba-izquierda': { left: MARGEN_LOGO, top: MARGEN_LOGO },
+      'arriba-derecha': { left: Math.max(0, LADO - MARGEN_LOGO - logoW), top: MARGEN_LOGO },
+      'abajo-izquierda': { left: MARGEN_LOGO, top: Math.max(0, LADO - MARGEN_LOGO - logoH) },
+      'abajo-derecha': {
+        left: Math.max(0, LADO - MARGEN_LOGO - logoW),
+        top: Math.max(0, LADO - MARGEN_LOGO - logoH),
+      },
+    };
+
+    const { left, top } = coords[esquinaLogo];
+    const imagen = await sharp(imagenBase)
+      .composite([{ input: logoPng, left, top }])
+      .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
+      .toBuffer();
+
+    return { imagen, esquinaLogo };
+  }
+
+  /**
+   * Evalúa las 4 esquinas del lienzo 1200x1200 sobre una grilla 64x64 y elige
+   * la esquina con fondo más limpio/uniforme para no tapar el producto.
+   */
+  private async elegirMejorEsquina(
+    imagenBase: Buffer,
+    logoW: number,
+    logoH: number,
+    margen: number,
+  ): Promise<EsquinaLogo> {
+    const orden: EsquinaLogo[] = [
+      'arriba-derecha',
+      'arriba-izquierda',
+      'abajo-derecha',
+      'abajo-izquierda',
+    ];
+    try {
+      const N = 64;
+      const raw = await sharp(imagenBase)
+        .resize(N, N, { fit: 'fill' })
+        .removeAlpha()
+        .raw()
+        .toBuffer();
+
+      const scale = N / LADO;
+      const box = (x0Px: number, y0Px: number) => {
+        const x1 = Math.max(0, Math.min(N - 1, Math.floor(x0Px * scale)));
+        const y1 = Math.max(0, Math.min(N - 1, Math.floor(y0Px * scale)));
+        const x2 = Math.max(x1 + 1, Math.min(N, Math.ceil((x0Px + logoW) * scale)));
+        const y2 = Math.max(y1 + 1, Math.min(N, Math.ceil((y0Px + logoH) * scale)));
+
+        let count = 0;
+        let sumDist = 0;
+        let sumR = 0;
+        let sumG = 0;
+        let sumB = 0;
+        const pixels: Rgb[] = [];
+
+        for (let y = y1; y < y2; y++) {
+          for (let x = x1; x < x2; x++) {
+            const idx = (y * N + x) * 3;
+            const r = raw[idx];
+            const g = raw[idx + 1];
+            const b = raw[idx + 2];
+            pixels.push({ r, g, b });
+            sumR += r;
+            sumG += g;
+            sumB += b;
+            sumDist += (255 - r) + (255 - g) + (255 - b);
+            count++;
+          }
+        }
+        if (count === 0) return Number.MAX_SAFE_INTEGER;
+        const mR = sumR / count;
+        const mG = sumG / count;
+        const mB = sumB / count;
+        let variance = 0;
+        for (const p of pixels) {
+          variance += Math.abs(p.r - mR) + Math.abs(p.g - mG) + Math.abs(p.b - mB);
+        }
+        return (variance / count) * 2 + (sumDist / count);
+      };
+
+      const regiones: Record<EsquinaLogo, number> = {
+        'arriba-derecha': box(LADO - margen - logoW, margen),
+        'arriba-izquierda': box(margen, margen),
+        'abajo-derecha': box(LADO - margen - logoW, LADO - margen - logoH),
+        'abajo-izquierda': box(margen, LADO - margen - logoH),
+      };
+
+      let mejor: EsquinaLogo = 'arriba-derecha';
+      let mejorScore = Number.MAX_SAFE_INTEGER;
+      for (const esq of orden) {
+        if (regiones[esq] < mejorScore) {
+          mejorScore = regiones[esq];
+          mejor = esq;
+        }
+      }
+      return mejor;
+    } catch {
+      return 'arriba-derecha';
     }
   }
 

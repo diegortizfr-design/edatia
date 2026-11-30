@@ -102,6 +102,9 @@ export class AliadosService {
       where: {
         OR: [{ slugTienda: slug }, { dominioPropio: slug }],
       },
+      include: {
+        empresa: { select: { nombre: true, nombreComercial: true, municipio: true } },
+      },
     });
     if (!config || !config.activo) {
       throw new NotFoundException('Tienda no encontrada o inactiva');
@@ -110,18 +113,45 @@ export class AliadosService {
     return { config, configAliados };
   }
 
+  private resolverNombreTienda(config: any): string {
+    const raw = config?.nombreTienda && config.nombreTienda !== 'Edatia Demo SAS'
+      ? String(config.nombreTienda).trim()
+      : '';
+    if (raw) return raw;
+    const emp = config?.empresa?.nombreComercial?.trim() || config?.empresa?.nombre?.trim();
+    if (emp) return emp;
+    if (config?.slugTienda === 'distribuidorababyworld') return 'Distribuidora Baby World';
+    return config?.slugTienda || 'Tienda Virtual';
+  }
+
+  private resolverPrefijoCodigo(config: any, configAliados: ConfigAliadosPrograma): string {
+    if (configAliados.prefijoCodigo) return configAliados.prefijoCodigo;
+    if (config?.slugTienda === 'distribuidorababyworld') return 'BW';
+    const nombre = this.resolverNombreTienda(config)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^A-Za-z0-9\s]/g, ' ')
+      .trim();
+    const palabras = nombre.split(/\s+/).filter(Boolean);
+    if (palabras.length >= 2) {
+      return palabras.slice(0, 3).map((w: string) => w[0]).join('').toUpperCase();
+    }
+    const slugClean = String(config?.slugTienda || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 3);
+    return slugClean.length >= 2 ? slugClean : 'AL';
+  }
+
   private obtenerBaseUrlTienda(config: any): string {
     if (config.dominioPropio) {
       const dom = String(config.dominioPropio).replace(/^https?:\/\//, '').replace(/\/$/, '');
       return `https://${dom}`;
     }
-    if (config.slugTienda && config.slugTienda !== 'distribuidorababyworld') {
-      return `https://${config.slugTienda}.edatia.com`;
+    if (config.slugTienda === 'distribuidorababyworld') {
+      return 'https://distribuidorababyworld.com';
     }
-    return 'https://distribuidorababyworld.com';
+    return `https://${config.slugTienda}.edatia.com`;
   }
 
-  private async generarCodigoReferidoUnico(empresaId: number, nombre: string): Promise<string> {
+  private async generarCodigoReferidoUnico(empresaId: number, nombre: string, prefijo = 'AL'): Promise<string> {
     const primeraPalabra = nombre
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -131,14 +161,14 @@ export class AliadosService {
 
     for (let i = 0; i < 8; i++) {
       const sufijo = Math.floor(10 + Math.random() * 89);
-      const codigo = `BW-${primeraPalabra}${sufijo}`;
+      const codigo = `${prefijo}-${primeraPalabra}${sufijo}`;
       const existe = await (this.prisma as any).aliadoComercial.findFirst({
         where: { empresaId, codigoReferido: codigo },
         select: { id: true },
       });
       if (!existe) return codigo;
     }
-    return `BW-${primeraPalabra}${Date.now().toString().slice(-4)}`;
+    return `${prefijo}-${primeraPalabra}${Date.now().toString().slice(-4)}`;
   }
 
   private sanitizarAliadoPublico(
@@ -181,10 +211,7 @@ export class AliadosService {
       requiereAprobacion: configAliados.requiereAprobacion,
       montoMinimoRetiro: configAliados.montoMinimoRetiro,
       videoGuiaUrl: configAliados.videoGuiaUrl || '',
-      nombreTienda:
-        config.nombreTienda && config.nombreTienda !== 'Edatia Demo SAS'
-          ? config.nombreTienda
-          : 'Distribuidora Baby World',
+      nombreTienda: this.resolverNombreTienda(config),
     };
   }
 
@@ -245,7 +272,8 @@ export class AliadosService {
     }
 
     const pinHash = await bcrypt.hash(pin, 10);
-    const codigoReferido = await this.generarCodigoReferidoUnico(empresaId, nombre);
+    const prefijo = this.resolverPrefijoCodigo(config, configAliados);
+    const codigoReferido = await this.generarCodigoReferidoUnico(empresaId, nombre, prefijo);
     const estadoInicial = configAliados.requiereAprobacion ? 'PENDIENTE' : 'ACTIVO';
 
     const aliado = await (this.prisma as any).aliadoComercial.create({
@@ -528,7 +556,7 @@ export class AliadosService {
         nombre: nombreVisible,
         slug: String(prodSlug),
         descripcion: p.descripcionWeb || p.descripcion || '',
-        categoria: p.categoria?.parent?.nombre || p.categoria?.nombre || 'Juguetería',
+        categoria: p.categoria?.parent?.nombre || p.categoria?.nombre || 'General',
         subcategoria: p.categoria?.parent ? p.categoria.nombre : null,
         marca: p.marca?.nombre || meta.marca || null,
         imagen: p.imagen || (Array.isArray(meta.imagenes) ? meta.imagenes[0] : null) || null,
@@ -651,7 +679,9 @@ export class AliadosService {
           precio: pricing.precioTotal,
           categoria: producto.categoria?.parent?.nombre || producto.categoria?.nombre,
           marca: producto.marca?.nombre || meta.marca,
-          tiendaNombre: config.nombreTienda && config.nombreTienda !== 'Edatia Demo SAS' ? config.nombreTienda : 'Distribuidora Baby World',
+          tiendaNombre: this.resolverNombreTienda(config),
+          ciudad: (config as any)?.empresa?.municipio || null,
+          esTiendaBabyWorld: config.slugTienda === 'distribuidorababyworld',
         },
         estilo,
       );

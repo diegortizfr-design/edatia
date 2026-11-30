@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
-import { extname, join } from 'path';
+import { basename, extname, join } from 'path';
 import * as fs from 'fs';
 import { v2 as cloudinary } from 'cloudinary';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -42,6 +42,14 @@ function getDirSize(dirPath: string): number {
 
 @Controller('configuracion/archivo')
 export class ConfiguracionArchivoController {
+
+  private configureCloudinary() {
+    cloudinary.config({
+      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+      api_key: process.env.CLOUDINARY_API_KEY,
+      api_secret: process.env.CLOUDINARY_API_SECRET,
+    });
+  }
 
   @UseGuards(JwtAuthGuard)
   @Post('upload')
@@ -73,11 +81,7 @@ export class ConfiguracionArchivoController {
     }
     const empresaId = u.empresaId!;
 
-    cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
-    });
+    this.configureCloudinary();
 
     try {
       const result = await cloudinary.uploader.upload(file.path, {
@@ -109,7 +113,11 @@ export class ConfiguracionArchivoController {
     @Param('filename') filename: string,
     @Res() res: Response,
   ) {
-    const filePath = join(__dirname, '..', '..', 'uploads', `empresa_${empresaId}`, filename);
+    if (!/^\d+$/.test(empresaId)) {
+      return res.status(400).json({ message: 'Empresa inválida' });
+    }
+    const safeName = basename(filename);
+    const filePath = join(__dirname, '..', '..', 'uploads', `empresa_${empresaId}`, safeName);
     if (!fs.existsSync(filePath)) {
       return res.status(404).json({ message: 'Archivo no encontrado' });
     }
@@ -209,8 +217,9 @@ export class ConfiguracionArchivoController {
   @Delete('general/:filename')
   deleteGeneralFile(@Param('filename') filename: string, @GetUser() u: JwtPayload) {
     const empresaId = u.empresaId!;
+    const safeName = basename(filename);
     const dirPath = join(__dirname, '..', '..', 'uploads', `empresa_${empresaId}`);
-    const filePath = join(dirPath, filename);
+    const filePath = join(dirPath, safeName);
     const metaPath = join(dirPath, 'general_metadata.json');
 
     if (fs.existsSync(filePath)) {
@@ -224,7 +233,7 @@ export class ConfiguracionArchivoController {
     if (fs.existsSync(metaPath)) {
       try {
         let metadataList = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-        metadataList = metadataList.filter((item: any) => item.filename !== filename);
+        metadataList = metadataList.filter((item: any) => item.filename !== safeName);
         fs.writeFileSync(metaPath, JSON.stringify(metadataList, null, 2), 'utf8');
       } catch (err) {
         // ignore
@@ -239,6 +248,9 @@ export class ConfiguracionArchivoController {
     if (!url || !url.includes('res.cloudinary.com')) {
       return { success: false, message: 'URL no válida o no pertenece a Cloudinary' };
     }
+    if (!u.empresaId) {
+      throw new BadRequestException('Empresa no identificada en la sesión.');
+    }
     try {
       const parts = url.split('/upload/');
       if (parts.length > 1) {
@@ -251,9 +263,11 @@ export class ConfiguracionArchivoController {
         // Quitar la extensión del archivo para obtener el public_id real
         const lastDot = pathPart.lastIndexOf('.');
         const publicId = lastDot !== -1 ? pathPart.substring(0, lastDot) : pathPart;
-        
-        // Seguridad: Verificar que solo borren fotos de su propia empresa
-        if (publicId.includes(`empresa_${u.empresaId}`)) {
+
+        // Seguridad: verificar prefijo exacto edatia_erp/empresa_<id>/ (evita que empresa_1 coincida con empresa_10)
+        const expectedPrefix = `edatia_erp/empresa_${u.empresaId}/`;
+        if (publicId.startsWith(expectedPrefix)) {
+          this.configureCloudinary();
           await cloudinary.uploader.destroy(publicId);
           return { success: true, message: 'Imagen eliminada de la nube' };
         } else {
@@ -262,6 +276,9 @@ export class ConfiguracionArchivoController {
       }
       return { success: false, message: 'No se pudo parsear el public_id' };
     } catch (error) {
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
       console.error('Error al eliminar de Cloudinary:', error);
       throw new BadRequestException('Error al intentar eliminar el archivo de la nube');
     }

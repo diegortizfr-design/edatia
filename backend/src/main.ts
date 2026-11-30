@@ -5,8 +5,25 @@ import helmet from 'helmet';
 import * as cookieParser from 'cookie-parser';
 import { json, urlencoded } from 'express';
 import { AppModule } from './app.module';
+import { PrismaService } from './prisma/prisma.service';
 import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+
+const STATIC_ORIGINS = new Set([
+  'https://erp.edatia.com',
+  'https://manager.edatia.com',
+  'https://herramientas.edatia.com',
+  'https://distribuidorababyworld.com',
+  'https://www.distribuidorababyworld.com',
+  'http://localhost:5173',
+  'http://localhost:5174',
+  'http://localhost:5175',
+  'http://localhost:3000',
+  'http://localhost:3005',
+]);
+
+const EDATIA_SUBDOMAIN_RE = /^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.edatia\.com$/i;
+const CORS_CACHE_TTL_MS = 5 * 60 * 1000;
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -42,22 +59,54 @@ async function bootstrap() {
     }),
   );
 
-  // ── CORS ──────────────────────────────────────────────────────────────────
+  // ── CORS dinámico (*.edatia.com + dominioPropio cacheados 5 min) ──────────
+  const prisma = app.get(PrismaService);
+  let dynamicOrigins = new Set<string>();
+  let dynamicCacheExpiresAt = 0;
+
+  const getDynamicOrigins = async (): Promise<Set<string>> => {
+    const now = Date.now();
+    if (now < dynamicCacheExpiresAt) {
+      return dynamicOrigins;
+    }
+    try {
+      const tiendas = await prisma.configuracionTienda.findMany({
+        where: { activo: true, dominioPropio: { not: null } },
+        select: { dominioPropio: true },
+      });
+      const updated = new Set<string>();
+      for (const t of tiendas) {
+        const dom = String(t.dominioPropio || '')
+          .trim()
+          .toLowerCase()
+          .replace(/^https?:\/\//, '')
+          .replace(/\/.*$/, '')
+          .replace(/^www\./, '');
+        if (dom) {
+          updated.add(`https://${dom}`);
+          updated.add(`https://www.${dom}`);
+        }
+      }
+      dynamicOrigins = updated;
+      dynamicCacheExpiresAt = now + CORS_CACHE_TTL_MS;
+    } catch (err: any) {
+      logger.warn(`No se pudo refrescar CORS dinámico desde BD: ${err?.message || err}`);
+      dynamicCacheExpiresAt = now + 30_000; // evita golpear la BD si está ocupada
+    }
+    return dynamicOrigins;
+  };
+
   app.enableCors({
-    origin: [
-      'https://erp.edatia.com',
-      'https://manager.edatia.com',
-      'https://herramientas.edatia.com',
-      'https://distribuidorababyworld.com',
-      'https://www.distribuidorababyworld.com',
-      'https://distribuidorababyworld.edatia.com',
-      'https://glowxir.edatia.com',
-      'http://localhost:5173',
-      'http://localhost:5174',
-      'http://localhost:5175',
-      'http://localhost:3000',
-      'http://localhost:3005',
-    ],
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      const norm = origin.toLowerCase().replace(/\/$/, '');
+      if (STATIC_ORIGINS.has(norm) || EDATIA_SUBDOMAIN_RE.test(norm)) {
+        return callback(null, true);
+      }
+      getDynamicOrigins()
+        .then((set) => callback(null, set.has(norm)))
+        .catch(() => callback(null, false));
+    },
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
   });

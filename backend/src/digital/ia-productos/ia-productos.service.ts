@@ -4,9 +4,11 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
+import * as fs from 'fs';
+import { basename, join } from 'path';
 import { PrismaService } from '../../prisma/prisma.service';
-import { GeminiService, ImagenEntrada } from './gemini.service';
-import { ImagenEstandarService } from './imagen-estandar.service';
+import { GeminiService, ImagenEntrada, EmpresaContextoIa } from './gemini.service';
+import { ImagenEstandarService, OpcionesLogo, PosicionLogo } from './imagen-estandar.service';
 import {
   CrearProductoIaDto,
   RegenerarImagenIaDto,
@@ -28,6 +30,9 @@ function slugify(text: string): string {
 @Injectable()
 export class IaProductosService {
   private readonly logger = new Logger(IaProductosService.name);
+  private readonly logoCache = new Map<string, { buffer: Buffer; expiresAt: number }>();
+  private readonly LOGO_CACHE_TTL_MS = 10 * 60 * 1000;
+  private readonly LOGO_CACHE_MAX_SIZE = 50;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -39,6 +44,177 @@ export class IaProductosService {
       api_key: process.env.CLOUDINARY_API_KEY,
       api_secret: process.env.CLOUDINARY_API_SECRET,
     });
+  }
+
+  private async obtenerContextoEmpresaIa(empresaId: number): Promise<EmpresaContextoIa> {
+    const [empresa, config] = await Promise.all([
+      (this.prisma as any).empresa.findUnique({
+        where: { id: empresaId },
+        select: {
+          nombre: true,
+          nombreComercial: true,
+          municipio: true,
+          actividadEconomica: true,
+          slogan: true,
+        },
+      }),
+      (this.prisma as any).configuracionTienda.findUnique({
+        where: { empresaId },
+        select: {
+          nombreTienda: true,
+          slugTienda: true,
+        },
+      }),
+    ]);
+
+    const nombreConfig = config?.nombreTienda && config.nombreTienda !== 'Edatia Demo SAS'
+      ? String(config.nombreTienda).trim()
+      : '';
+    const nombreTienda =
+      nombreConfig ||
+      empresa?.nombreComercial?.trim() ||
+      empresa?.nombre?.trim() ||
+      'Tienda Virtual';
+
+    return {
+      nombreTienda,
+      giro: empresa?.slogan?.trim() || empresa?.actividadEconomica?.trim() || null,
+      ciudad: empresa?.municipio?.trim() || null,
+      slugTienda: config?.slugTienda || null,
+    };
+  }
+
+  /**
+   * Retorna si la empresa cuenta con logo configurado (tienda virtual o perfil ERP) y su URL.
+   */
+  async obtenerInfoLogoEmpresa(empresaId: number): Promise<{
+    tieneLogo: boolean;
+    logoUrl: string | null;
+    nombreEmpresa: string;
+  }> {
+    const [empresa, config] = await Promise.all([
+      (this.prisma as any).empresa.findUnique({
+        where: { id: empresaId },
+        select: { nombre: true, nombreComercial: true, logo: true },
+      }),
+      (this.prisma as any).configuracionTienda.findUnique({
+        where: { empresaId },
+        select: { nombreTienda: true, logoUrl: true },
+      }),
+    ]);
+
+    const logoUrl = config?.logoUrl?.trim() || empresa?.logo?.trim() || null;
+    const nombreConfig =
+      config?.nombreTienda && config.nombreTienda !== 'Edatia Demo SAS'
+        ? String(config.nombreTienda).trim()
+        : '';
+    const nombreEmpresa =
+      nombreConfig ||
+      empresa?.nombreComercial?.trim() ||
+      empresa?.nombre?.trim() ||
+      'Tu Empresa';
+
+    return {
+      tieneLogo: Boolean(logoUrl),
+      logoUrl,
+      nombreEmpresa,
+    };
+  }
+
+  private async obtenerBufferLogoEmpresa(empresaId: number): Promise<Buffer | null> {
+    const { logoUrl } = await this.obtenerInfoLogoEmpresa(empresaId);
+    if (!logoUrl) return null;
+
+    const cacheKey = `${empresaId}:${logoUrl}`;
+    const ahora = Date.now();
+    const cached = this.logoCache.get(cacheKey);
+    if (cached && cached.expiresAt > ahora) {
+      return cached.buffer;
+    }
+
+    let buffer: Buffer | null = null;
+
+    try {
+      if (logoUrl.startsWith('data:image/')) {
+        const commaIdx = logoUrl.indexOf(',');
+        if (commaIdx !== -1) {
+          buffer = Buffer.from(logoUrl.slice(commaIdx + 1), 'base64');
+        }
+      } else if (/^https?:\/\//i.test(logoUrl)) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8000);
+        try {
+          const resp = await fetch(logoUrl, { signal: controller.signal });
+          if (resp.ok) {
+            const ab = await resp.arrayBuffer();
+            if (ab.byteLength > 0 && ab.byteLength <= 10 * 1024 * 1024) {
+              buffer = Buffer.from(ab as any);
+            }
+          }
+        } finally {
+          clearTimeout(timer);
+        }
+      } else {
+        const safeFile = basename(logoUrl.split('?')[0]);
+        const localPath = join(
+          __dirname,
+          '..',
+          '..',
+          '..',
+          'uploads',
+          `empresa_${empresaId}`,
+          safeFile,
+        );
+        if (fs.existsSync(localPath)) {
+          buffer = fs.readFileSync(localPath);
+        }
+      }
+    } catch (err: any) {
+      this.logger.warn(
+        `No se pudo cargar el logo de empresaId ${empresaId}: ${err?.message || err}`,
+      );
+      return null;
+    }
+
+    if (!buffer || buffer.length === 0) return null;
+
+    if (this.logoCache.size >= this.LOGO_CACHE_MAX_SIZE) {
+      const oldestKey = this.logoCache.keys().next().value;
+      if (oldestKey) this.logoCache.delete(oldestKey);
+    }
+    this.logoCache.set(cacheKey, {
+      buffer,
+      expiresAt: ahora + this.LOGO_CACHE_TTL_MS,
+    });
+
+    return buffer;
+  }
+
+  private async resolverOpcionesLogo(
+    empresaId: number,
+    incluirLogo?: boolean,
+    posicionLogo?: PosicionLogo,
+    obligatorio = false,
+  ): Promise<OpcionesLogo | undefined> {
+    if (!incluirLogo && !obligatorio) return undefined;
+
+    const logoBuffer = await this.obtenerBufferLogoEmpresa(empresaId);
+    if (!logoBuffer) {
+      if (obligatorio) {
+        throw new BadRequestException(
+          'Tu empresa aún no tiene un logo configurado. Súbelo primero en Configuración de Empresa o Tienda Virtual.',
+        );
+      }
+      this.logger.warn(
+        `Se solicitó incluir logo para empresaId ${empresaId}, pero no se encontró un logo válido. Se generará la imagen limpia.`,
+      );
+      return undefined;
+    }
+
+    return {
+      logoBuffer,
+      posicion: posicionLogo || 'auto',
+    };
   }
 
   /**
@@ -73,8 +249,8 @@ export class IaProductosService {
       fotosNormalizadas.push({ buffer, mimeType: 'image/jpeg' });
     }
 
-    // 2. Obtener categorías y marcas de la empresa
-    const [categoriasRaw, marcasRaw] = await Promise.all([
+    // 2. Obtener categorías, marcas y contexto de la empresa
+    const [categoriasRaw, marcasRaw, contextoEmpresa] = await Promise.all([
       (this.prisma as any).categoria.findMany({
         where: { empresaId, activo: true },
         include: { parent: { select: { nombre: true } } },
@@ -83,6 +259,7 @@ export class IaProductosService {
         where: { empresaId, activo: true },
         select: { id: true, nombre: true },
       }),
+      this.obtenerContextoEmpresaIa(empresaId),
     ]);
 
     const categoriasContexto = categoriasRaw.map((c: any) => ({
@@ -102,6 +279,7 @@ export class IaProductosService {
       categoriasContexto,
       marcasLista,
       dto.notas,
+      contextoEmpresa,
     );
 
     // 4. Resolver Categoría
@@ -127,7 +305,13 @@ export class IaProductosService {
       aiData.sufijoSku,
     );
 
-    // 7. Procesar imágenes: Formato 1:1 estándar centrado (sin logos)
+    // 7. Procesar imágenes: Formato 1:1 estándar centrado (con logo opcional de la empresa)
+    const opcionesLogo = await this.resolverOpcionesLogo(
+      empresaId,
+      dto.incluirLogo,
+      dto.posicionLogo,
+      false,
+    );
     const imagenesFinalesUrls: string[] = [];
     const imagenesOriginalesUrls: string[] = [];
 
@@ -149,9 +333,11 @@ export class IaProductosService {
         );
       }
 
-      // Estandarizar imagen (cuadrada 1:1, centrada, fondo blanco limpio, sin logo)
-      const { imagen: bufferEstandar } =
-        await this.imagenEstandar.componer(bufferBaseEstudio);
+      // Estandarizar imagen (cuadrada 1:1, centrada, fondo blanco limpio y logo opcional)
+      const { imagen: bufferEstandar } = await this.imagenEstandar.componer(
+        bufferBaseEstudio,
+        opcionesLogo,
+      );
 
       // Subir a Cloudinary (estándar)
       const sufijo = fotosNormalizadas.length > 1 ? `-${i + 1}` : '';
@@ -288,8 +474,16 @@ export class IaProductosService {
       );
     }
 
-    const { imagen: bufferEstandar } =
-      await this.imagenEstandar.componer(bufferProcesar);
+    const opcionesLogo = await this.resolverOpcionesLogo(
+      empresaId,
+      dto.incluirLogo,
+      dto.posicionLogo,
+      false,
+    );
+    const { imagen: bufferEstandar } = await this.imagenEstandar.componer(
+      bufferProcesar,
+      opcionesLogo,
+    );
 
     const sufijo =
       originales.length > 1 ? `-${dto.indice + 1}` : '';
@@ -459,7 +653,9 @@ export class IaProductosService {
       }
     }
 
-    const info = await this.gemini.generarInfoPublicacion({
+    const contextoEmpresa = await this.obtenerContextoEmpresaIa(empresaId);
+
+    return this.gemini.generarInfoPublicacion({
       nombre: producto.nombre,
       descripcion: producto.descripcion,
       descripcionAlterna: producto.descripcionAlterna,
@@ -468,14 +664,13 @@ export class IaProductosService {
       sku: producto.sku,
       precio,
       imagen: imagenEntrada,
+      empresa: contextoEmpresa,
     });
-
-    return info;
   }
 
   /**
    * Procesa una foto de producto (archivo cargado o URL) para generarle un fondo
-   * de estudio blanco puro (#FFFFFF), centrado 1:1 (1200x1200 px), sin marcas ni logos,
+   * de estudio blanco puro (#FFFFFF), centrado 1:1 (1200x1200 px), con logo opcional,
    * y la guarda en Cloudinary y en el producto.
    */
   async procesarImagenEstudio(
@@ -483,9 +678,14 @@ export class IaProductosService {
     productoId: number,
     bufferEntrada?: Buffer,
     imageUrl?: string,
+    incluirLogo?: boolean,
+    posicionLogo?: PosicionLogo,
   ) {
     const producto = await this.obtenerProducto(empresaId, productoId);
-    const bufferOriginal = await this.obtenerBufferEntrada(bufferEntrada, imageUrl);
+    const [bufferOriginal, opcionesLogo] = await Promise.all([
+      this.obtenerBufferEntrada(empresaId, bufferEntrada, imageUrl),
+      this.resolverOpcionesLogo(empresaId, incluirLogo, posicionLogo, false),
+    ]);
 
     // 1. Normalizar entrada (HEIC, orientación EXIF, max 1536px, JPEG)
     const bufferNormalizado = await this.imagenEstandar.normalizarEntrada(bufferOriginal);
@@ -496,8 +696,8 @@ export class IaProductosService {
       mimeType: 'image/jpeg',
     });
 
-    // 3. Componer a 1200x1200 cuadrado centrado con fondo blanco puro (#FFFFFF) y SIN logo
-    const { imagen: bufferFinal } = await this.imagenEstandar.componer(bufferIa);
+    // 3. Componer a 1200x1200 cuadrado centrado con fondo blanco puro (#FFFFFF) y logo opcional
+    const { imagen: bufferFinal } = await this.imagenEstandar.componer(bufferIa, opcionesLogo);
 
     // 4. Subir a Cloudinary y guardar en el producto
     return this.guardarImagenEnProducto(empresaId, producto, bufferFinal, 'estudio', imageUrl);
@@ -505,22 +705,45 @@ export class IaProductosService {
 
   /**
    * Estandariza una foto SIN IA: corrige orientación/HEIC y la centra en un lienzo
-   * cuadrado 1:1 (1200x1200 px) rellenando con el color de fondo detectado (o blanco).
-   * Evita que la tienda virtual recorte las fotos horizontales o verticales.
+   * cuadrado 1:1 (1200x1200 px) rellenando con el color de fondo detectado (o blanco),
+   * con logo opcional de la empresa.
    */
   async estandarizarImagen(
     empresaId: number,
     productoId: number,
     bufferEntrada?: Buffer,
     imageUrl?: string,
+    incluirLogo?: boolean,
+    posicionLogo?: PosicionLogo,
   ) {
     const producto = await this.obtenerProducto(empresaId, productoId);
-    const bufferOriginal = await this.obtenerBufferEntrada(bufferEntrada, imageUrl);
+    const [bufferOriginal, opcionesLogo] = await Promise.all([
+      this.obtenerBufferEntrada(empresaId, bufferEntrada, imageUrl),
+      this.resolverOpcionesLogo(empresaId, incluirLogo, posicionLogo, false),
+    ]);
 
     const bufferNormalizado = await this.imagenEstandar.normalizarEntrada(bufferOriginal);
-    const { imagen: bufferFinal } = await this.imagenEstandar.componer(bufferNormalizado);
+    const { imagen: bufferFinal } = await this.imagenEstandar.componer(bufferNormalizado, opcionesLogo);
 
     return this.guardarImagenEnProducto(empresaId, producto, bufferFinal, 'std', imageUrl);
+  }
+
+  /**
+   * Estampa el logo de la empresa sobre una imagen existente del producto sin consumir Gemini IA.
+   */
+  async aplicarLogoImagen(
+    empresaId: number,
+    productoId: number,
+    imageUrl: string,
+    posicionLogo?: PosicionLogo,
+  ) {
+    const producto = await this.obtenerProducto(empresaId, productoId);
+    const opcionesLogo = await this.resolverOpcionesLogo(empresaId, true, posicionLogo, true);
+    const bufferOriginal = await this.obtenerBufferEntrada(empresaId, undefined, imageUrl);
+    const bufferNormalizado = await this.imagenEstandar.normalizarEntrada(bufferOriginal);
+    const { imagen: bufferFinal } = await this.imagenEstandar.componer(bufferNormalizado, opcionesLogo);
+
+    return this.guardarImagenEnProducto(empresaId, producto, bufferFinal, 'logo', imageUrl);
   }
 
   private async obtenerProducto(empresaId: number, productoId: number) {
@@ -531,25 +754,50 @@ export class IaProductosService {
     return producto;
   }
 
-  private async obtenerBufferEntrada(bufferEntrada?: Buffer, imageUrl?: string): Promise<Buffer> {
+  private async obtenerBufferEntrada(
+    empresaId: number,
+    bufferEntrada?: Buffer,
+    imageUrl?: string,
+  ): Promise<Buffer> {
     if (bufferEntrada && bufferEntrada.length > 0) {
       return bufferEntrada;
     }
     if (imageUrl && imageUrl.trim()) {
       const url = imageUrl.trim();
-      if (!/^https?:\/\//i.test(url)) {
-        throw new BadRequestException('La URL de la imagen debe comenzar por http:// o https://');
-      }
-      try {
-        const resp = await fetch(url);
-        if (!resp.ok) {
-          throw new BadRequestException('No se pudo descargar la imagen desde la URL');
+      if (/^https?:\/\//i.test(url)) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 12000);
+        try {
+          const resp = await fetch(url, { signal: controller.signal });
+          if (!resp.ok) {
+            throw new BadRequestException('No se pudo descargar la imagen desde la URL');
+          }
+          const ab = await resp.arrayBuffer();
+          return Buffer.from(ab as any);
+        } catch (e: any) {
+          if (e instanceof BadRequestException) throw e;
+          throw new BadRequestException('Error al descargar la imagen de la URL: ' + (e?.message || e));
+        } finally {
+          clearTimeout(timer);
         }
-        const ab = await resp.arrayBuffer();
-        return Buffer.from(ab as any);
-      } catch (e: any) {
-        throw new BadRequestException('Error al descargar la imagen de la URL: ' + (e?.message || e));
       }
+      if (url.startsWith('/')) {
+        const safeFile = basename(url.split('?')[0]);
+        const localPath = join(
+          __dirname,
+          '..',
+          '..',
+          '..',
+          'uploads',
+          `empresa_${empresaId}`,
+          safeFile,
+        );
+        if (fs.existsSync(localPath)) {
+          return fs.readFileSync(localPath);
+        }
+        throw new BadRequestException('No se encontró el archivo de imagen local para esta empresa');
+      }
+      throw new BadRequestException('La URL de la imagen debe comenzar por http:// o https://');
     }
     throw new BadRequestException('Debes proporcionar un archivo de imagen o una URL válida');
   }
