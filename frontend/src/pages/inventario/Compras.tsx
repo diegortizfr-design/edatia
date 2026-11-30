@@ -139,6 +139,10 @@ export function Compras() {
       setErrorRecepcion('Selecciona una bodega de destino para ingresar el inventario')
       return
     }
+    if (documentosFiltradosRP.length > 0 && !documentoConfigId) {
+      setErrorRecepcion('Selecciona una resolución/documento RP para registrar la recepción')
+      return
+    }
 
     const itemsToSend: any[] = []
     for (const fcItem of selectedFcForRecepcion.items || []) {
@@ -704,11 +708,16 @@ export function Compras() {
                       <select 
                         value={documentoConfigId} 
                         onChange={e => setDocumentoConfigId(e.target.value)} 
+                        required={documentosFiltradosRP.length > 0}
                         className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-transparent transition-all outline-none"
                       >
-                        <option value="">— Consecutivo Automático RP —</option>
+                        {documentosFiltradosRP.length === 0 && (
+                          <option value="">— Consecutivo Automático RP —</option>
+                        )}
                         {documentosFiltradosRP.map((d: any) => (
-                          <option key={d.id} value={d.id}>{d.nombre} ({d.prefijo})</option>
+                          <option key={d.id} value={d.id}>
+                            {d.nombre} ({d.prefijo}) — Sig. #{d.consecutivoSiguiente ?? 1}
+                          </option>
                         ))}
                       </select>
                     </div>

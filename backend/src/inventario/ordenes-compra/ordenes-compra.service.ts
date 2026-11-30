@@ -177,7 +177,12 @@ export class OrdenesCompraService implements OnModuleInit {
             const movCount = await tx.movimientoInventario.count({
               where: { empresaId: rec.empresaId, numero: { startsWith: `MOV-${year}-` } },
             });
-            const numMov = `MOV-${year}-${String(movCount + 1).padStart(5, '0')}`;
+            let seqMov = movCount + 1;
+            let numMov = `MOV-${year}-${String(seqMov).padStart(5, '0')}`;
+            while (await tx.movimientoInventario.findFirst({ where: { empresaId: rec.empresaId, numero: numMov } })) {
+              seqMov++;
+              numMov = `MOV-${year}-${String(seqMov).padStart(5, '0')}`;
+            }
 
             await tx.movimientoInventario.create({
               data: {
@@ -825,7 +830,7 @@ export class OrdenesCompraService implements OnModuleInit {
             loteId = lote.id;
           }
 
-          // Generar número de movimiento de Kardex (único por empresa)
+          // Generar número de movimiento de Kardex (aislado por empresa)
           const movCount = await tx.movimientoInventario.count({
             where: { empresaId, numero: { startsWith: `MOV-${year}-` } },
           });

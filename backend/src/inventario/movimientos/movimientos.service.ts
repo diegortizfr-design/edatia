@@ -368,6 +368,7 @@ export class MovimientosService {
   private async generarNumero(prefijo: string, empresaId: number, tx?: any): Promise<string> {
     const year = new Date().getFullYear();
     const db = tx || this.prisma;
+    // Contar movimientos de este año estrictamente por empresaId (aislamiento multitenant)
     const count = await (db as any).movimientoInventario.count({
       where: { empresaId, numero: { startsWith: `${prefijo}-${year}-` } },
     });

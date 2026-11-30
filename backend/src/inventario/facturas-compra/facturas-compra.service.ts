@@ -35,6 +35,22 @@ export class FacturasCompraService implements OnModuleInit {
       `ALTER TABLE "RecepcionItem" ADD COLUMN IF NOT EXISTS "varianteId" INTEGER`,
       `ALTER TABLE "RecepcionItem" ADD COLUMN IF NOT EXISTS "facturaCompraItemId" INTEGER`,
       `ALTER TABLE "RecepcionItem" ALTER COLUMN "ordenCompraItemId" DROP NOT NULL`,
+      // Multitenant: aislar consecutivo único por cada cliente/empresa (@@unique([empresaId, numero]))
+      // Dropear tanto si son INDEX (como los creó Prisma) como si son CONSTRAINT en PostgreSQL
+      `DROP INDEX IF EXISTS "MovimientoInventario_numero_key"`,
+      `DROP INDEX IF EXISTS "movimientoinventario_numero_key"`,
+      `ALTER TABLE "MovimientoInventario" DROP CONSTRAINT IF EXISTS "MovimientoInventario_numero_key"`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "MovimientoInventario_empresaId_numero_key" ON "MovimientoInventario"("empresaId", "numero")`,
+
+      `DROP INDEX IF EXISTS "RecepcionMercancia_numero_key"`,
+      `DROP INDEX IF EXISTS "recepcionmercancia_numero_key"`,
+      `ALTER TABLE "RecepcionMercancia" DROP CONSTRAINT IF EXISTS "RecepcionMercancia_numero_key"`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "RecepcionMercancia_empresaId_numero_key" ON "RecepcionMercancia"("empresaId", "numero")`,
+
+      `DROP INDEX IF EXISTS "OrdenCompra_numero_key"`,
+      `DROP INDEX IF EXISTS "ordencompra_numero_key"`,
+      `ALTER TABLE "OrdenCompra" DROP CONSTRAINT IF EXISTS "OrdenCompra_numero_key"`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS "OrdenCompra_empresaId_numero_key" ON "OrdenCompra"("empresaId", "numero")`,
     ];
 
     for (const sql of statements) {
@@ -1011,7 +1027,7 @@ export class FacturasCompraService implements OnModuleInit {
         if (docConfig) {
           let consecutivo = docConfig.consecutivoSiguiente || 1;
           numeroRec = `${docConfig.prefijo}-${consecutivo}`;
-          // Comprobar colisión por empresa en RecepcionMercancia
+          // Consecutivo único por cliente/empresa (aislamiento multitenant)
           while (await tx.recepcionMercancia.findFirst({ where: { empresaId, numero: numeroRec } })) {
             consecutivo++;
             numeroRec = `${docConfig.prefijo}-${consecutivo}`;
@@ -1021,6 +1037,7 @@ export class FacturasCompraService implements OnModuleInit {
             data: { consecutivoSiguiente: consecutivo + 1 },
           });
         } else {
+          // Conteo aislado estrictamente por empresaId
           const recCount = await tx.recepcionMercancia.count({
             where: { empresaId, numero: { startsWith: `RP-${year}-` } },
           });
@@ -1047,8 +1064,9 @@ export class FacturasCompraService implements OnModuleInit {
             items: {
               create: dto.items.map((it: any) => {
                 const fcItem = it.facturaCompraItemId ? fc.items?.find((fi: any) => fi.id === it.facturaCompraItemId) : null;
-                const prodId = it.productoId || fcItem?.productoId;
-                const varId = it.varianteId || fcItem?.varianteId || undefined;
+                const prodId = Number(it.productoId || fcItem?.productoId);
+                if (!prodId) throw new BadRequestException('Uno de los ítems a recibir no tiene producto asociado');
+                const varId = it.varianteId ? Number(it.varianteId) : (fcItem?.varianteId ? Number(fcItem.varianteId) : undefined);
                 return {
                   productoId: prodId,
                   varianteId: varId,
@@ -1064,9 +1082,9 @@ export class FacturasCompraService implements OnModuleInit {
         // 2. Incrementar stock, recalcular CPP y generar Kardex por cada ítem recibido
         for (const item of dto.items) {
           const fcItem = item.facturaCompraItemId ? fc.items?.find((fi: any) => fi.id === item.facturaCompraItemId) : null;
-          const productoId = item.productoId || fcItem?.productoId;
+          const productoId = Number(item.productoId || fcItem?.productoId);
           if (!productoId) {
-            throw new BadRequestException('Cada ítem recibido debe tener un producto válido.');
+            throw new BadRequestException('El ítem no cuenta con un producto válido asociado');
           }
           const cantNueva = Number(item.cantidadRecibida);
           const costoUnitario = Number(item.costoUnitario);
@@ -1152,7 +1170,7 @@ export class FacturasCompraService implements OnModuleInit {
             }
           }
 
-          // Generar número de movimiento de Kardex (único por empresa)
+          // Generar número de movimiento de Kardex aislado por empresa
           const movCount = await tx.movimientoInventario.count({
             where: { empresaId, numero: { startsWith: `MOV-${year}-` } },
           });

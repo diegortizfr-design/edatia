@@ -1160,6 +1160,7 @@ model OrdenCompra {
   updatedAt   DateTime @updatedAt
 
   @@unique([empresaId, numero])
+  @@index([empresaId])
   @@index([empresaId, estado])
   @@index([empresaId, proveedorId])
 }
