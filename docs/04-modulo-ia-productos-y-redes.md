@@ -1,7 +1,7 @@
 # Módulo de Creación Asistida por IA y Compartir en Redes — Documentación Técnica
 
 > ⚠️ **Este archivo es un documento vivo.**
-> Refleja la arquitectura, flujos y componentes implementados para la catalogación rápida con Inteligencia Artificial (Gemini) y publicación/difusión omnicanal en redes sociales (WhatsApp y Facebook Marketplace) para Edatia ERP y Distribuidora Baby World.
+> Refleja la arquitectura, flujos y componentes implementados para la catalogación rápida multi-empresa con Inteligencia Artificial (Gemini), estandarización con logo opcional por empresa y publicación/difusión omnicanal en redes sociales (WhatsApp, Instagram, TikTok y Facebook Marketplace) para Edatia ERP y sus tiendas virtuales.
 
 **Módulo:** Catálogo Digital / IA Productos & Redes  
 **Submódulo:** `ia-productos`  
@@ -38,34 +38,42 @@ flowchart TD
 
 | Servicio | Archivo | Responsabilidad |
 | :--- | :--- | :--- |
-| `IaProductosService` | `ia-productos.service.ts` | Orquestador del pipeline: valida archivos, consulta categorías existentes, invoca a Gemini, estandariza imágenes, sube a Cloudinary y guarda en Prisma. |
-| `GeminiService` | `gemini.service.ts` | Conexión con la API de Google AI Studio. Modelo primario de texto: `gemini-flash-lite-latest` (con failover automático). Modelo de imagen: `gemini-2.5-flash-image` con prompt de encuadre en primer plano (88-92% de ocupación del lienzo, sombra de contacto sutil y remoción de etiquetas comerciales). |
-| `ImagenEstandarService` | `imagen-estandar.service.ts` | Corrección EXIF, decodificación transparente de fotos Apple iPhone (`heic-convert`), auto-recorte inteligente de márgenes vacíos (`trim`) y encuadre centrado al **90% del lienzo** (1080 px en 1200×1200 px) para fotos de estudio/catálogo. Relleno automático con color de fondo detectado (o `#FFFFFF`), o versión desenfocada si la foto tiene fondo real de tienda. Sin superposición de logos ni distorsión. |
+| `IaProductosService` | `ia-productos.service.ts` | Orquestador multi-empresa del pipeline: inyecta contexto real de la empresa (`obtenerContextoEmpresaIa`), resuelve/cachea el logo de la empresa (`ConfiguracionTienda.logoUrl` o `Empresa.logo`), valida archivos, invoca a Gemini, estandariza con `Sharp`, sube a Cloudinary y limpia automáticamente versiones derivadas reemplazadas (`destruirEnCloudinarySiEsDeEmpresa`). |
+| `GeminiService` | `gemini.service.ts` | Conexión con la API de Google AI Studio. Prompts 100% dinámicos por empresa (`EmpresaContextoIa`). Modelo primario de texto: `gemini-flash-lite-latest` (con failover automático). Modelo de imagen: `gemini-2.5-flash-image` con prompt de encuadre en primer plano (88-92% de ocupación del lienzo, sombra de contacto sutil y remoción de etiquetas comerciales). |
+| `ImagenEstandarService` | `imagen-estandar.service.ts` | Corrección EXIF, decodificación HEIC (`heic-convert`), normalización optimizada (`1280px` / `mozjpeg q84`), auto-recorte de márgenes (`trim`), encuadre centrado al **90%** (1080 px en 1200×1200 px) con salida `mozjpeg q86` (~60% menos peso) y superposición opcional del logo de la empresa en esquina fija o **detección automática de esquina libre (`auto`)**. |
 
 ### 2.3 Endpoints REST
 
 ```http
+GET    /api/v1/digital/ia/productos/logo-info
+       Retorna { tieneLogo, logoUrl, nombreEmpresa } para la empresa autenticada
+
 POST   /api/v1/digital/ia/productos
        Content-Type: multipart/form-data
-       Campos: fotos (1-3 archivos), precio (COP), notas (opcional)
-       Respuesta: { borrador: Producto, advertenciaIa?: string }
+       Campos: archivos (1-3 fotos), precio (COP), notas?, incluirLogo?, posicionLogo?
+       Respuesta: { producto: Producto, advertencia?: string, imagenesGeneradas, imagenesOriginales }
 
 POST   /api/v1/digital/ia/productos/:id/generar-info-publicacion
-       Genera automáticamente los textos comerciales y SEO para e-commerce
+       Genera automáticamente los textos comerciales y SEO para e-commerce con contexto de la empresa
        Respuesta: { nombreWeb, slug, etiquetaSeo, metaDescripcion, descripcionWeb }
 
 POST   /api/v1/digital/ia/productos/:id/procesar-imagen-estudio
-       Content-Type: multipart/form-data (archivo en 'file') o application/json ({ imageUrl })
-       Genera fondo blanco estudio (#FFFFFF) 1:1 1200x1200 px con Gemini + Sharp sin logos
+       Content-Type: multipart/form-data ('file') o application/json ({ imageUrl, incluirLogo?, posicionLogo? })
+       Genera fondo blanco estudio (#FFFFFF) 1:1 1200x1200 px (mozjpeg) con logo opcional de la empresa
        Respuesta: { url: string, imagenes: string[], producto: Producto }
 
 POST   /api/v1/digital/ia/productos/:id/estandarizar-imagen
-       Content-Type: multipart/form-data (archivo en 'file') o application/json ({ imageUrl })
-       Cuadra la foto 1:1 1200x1200 px SIN IA (solo Sharp), conservándola completa
+       Content-Type: multipart/form-data ('file') o application/json ({ imageUrl, incluirLogo?, posicionLogo? })
+       Cuadra la foto 1:1 1200x1200 px SIN IA (solo Sharp) con logo opcional de la empresa
+       Respuesta: { url: string, imagenes: string[], producto: Producto }
+
+POST   /api/v1/digital/ia/productos/:id/aplicar-logo
+       Body: { imageUrl: string, posicionLogo?: 'auto' | 'arriba-derecha' | 'arriba-izquierda' | 'abajo-derecha' | 'abajo-izquierda' }
+       Estampa el logo de la empresa sobre una foto existente SIN consumir tokens de Gemini
        Respuesta: { url: string, imagenes: string[], producto: Producto }
 
 POST   /api/v1/digital/ia/productos/:id/regenerar-imagen
-       Body: { indice: number, modo: 'ia' | 'original', instruccion?: string }
+       Body: { indice: number, modo: 'ia' | 'original', instruccion?: string, incluirLogo?: boolean, posicionLogo?: string }
        Respuesta: { producto: Producto, nuevaImagenUrl: string, indice: number }
 
 PATCH  /api/v1/digital/ia/productos/:id
@@ -124,10 +132,12 @@ docker exec -w /app edatia-backend node /app/cuadrar.js --empresa 2 --revertir -
     - **Controles de Captura:** Alternancia fluida entre cámara trasera (`environment`) y delantera (`user`), soporte para linterna/flash (`torch`) en navegadores compatibles, y opción de previsualización ("Tomar otra" vs "Usar esta foto").
     - **Integración con Fondo de Estudio IA:** Al confirmar la captura, la imagen se envía directamente al pipeline de IA para remover el fondo y dejar el producto sobre blanco puro de estudio 1:1.
     - **Fallback de Emergencia:** Acceso directo para invocar la app de cámara nativa del sistema operativo (`capture="environment"`) en caso de restricciones de permisos en el navegador.
-  - `ModalProductoIa.tsx`: Modal responsivo con arrastrar y soltar, botón dedicado *"O tomar foto con la cámara"*, subida de fotos, atajo de pegado desde portapapeles (`Ctrl + V`), barra de progreso en tiempo real, visor de miniaturas con fallback amigable para iPhone (HEIC), y editor rápido en línea de títulos y precios.
+  - `LogoEmpresaToggle.tsx` y `utils/descargarImagen.ts`:
+    - **Selector Reutilizable de Logo por Empresa (`LogoEmpresaToggle.tsx`):** Muestra la miniatura real del logo de la empresa autenticada (`/logo-info`), switch *"Incluir logo de la empresa"*, selector de posición (`Auto (esquina libre)` o 4 esquinas manuales) y persistencia en `localStorage` (`edatia_ia_logo_pref`).
+    - **Descarga Universal Compatible (`utils/descargarImagen.ts`):** Normaliza URLs de Cloudinary eliminando `f_auto` (o forzando `f_jpg`) para entregar siempre JPEG/PNG reales compatibles con Windows Fotos y WhatsApp, con conversión cliente vía `<canvas>` si algún proveedor externo entrega AVIF/WebP y fallback `fl_attachment` de Cloudinary.
+  - `ModalProductoIa.tsx`: Modal responsivo multi-empresa con arrastrar y soltar, botón *"O tomar foto con la cámara"*, atajo `Ctrl + V`, selector `LogoEmpresaToggle` en creación y regeneración, visor con botón **"Descargar"** directo, fallback amigable para iPhone (HEIC) y editor rápido de títulos/precios.
   - `CompartirRedesModal.tsx`:
-    - **Transcodificación Forzada a JPEG Universal (`f_jpg`):** Utiliza la función helper `prepararUrlCloudinary` que inyecta `,f_jpg/` y reemplaza la extensión a `.jpg`, obligando a Cloudinary a servir siempre un estándar JPEG baseline (JFIF) con fondo blanco puro `#FFFFFF`, resolviendo problemas de incompatibilidad o archivos dañados en la aplicación Fotos de Windows y WhatsApp.
-    - **Descarga Asíncrona Robusta:** Limpieza de nombres de archivo para asegurar una única extensión `.jpg` (evitando extensiones duplicadas como `.jpg.jpeg`) y retardo en la revocación del Blob (`setTimeout`) para permitir que el sistema operativo y el navegador completen la escritura en disco sin truncamiento.
+    - **Descarga Unificada (DRY):** Delega la descarga al helper central `utils/descargarImagen.ts` (asegurando JPEG universal compatible con Windows Fotos y WhatsApp, sin extensiones duplicadas y con retardo de 4 s al revocar el `Blob`).
     - **Flujo Adaptativo Móvil vs. PC:**
       - En smartphones reales (Android / iOS): Invoca la Web Share API nativa (`navigator.share`) para compartir directamente en *"WhatsApp > Mi Estado"*.
       - En computadores de escritorio (Windows / Mac / Linux): Descarga automáticamente la foto nítida (1080×1920 para Estado o 1200×1200 para Feed), copia el texto con el enlace al portapapeles y abre WhatsApp Web de forma fluida.
@@ -143,12 +153,10 @@ docker exec -w /app edatia-backend node /app/cuadrar.js --empresa 2 --revertir -
     - **Banner Difusión Omnicanal:** Bloque interactivo con accesos directos a WhatsApp, Instagram, TikTok y Marketplace.
     - **Autogeneración con IA Multimodal (OCR Visual):** Botón `✨ Autogenerar con IA` en la tarjeta "Información de Publicación" que genera y puebla automáticamente `nombreWeb`, `slug`, `etiquetaSeo`, `metaDescripcion` y `descripcionWeb`. Envía la URL de la imagen principal procesada (`imageUrl`) para que `gemini-flash-lite` lea directamente marcas, textos del empaque, edades sugeridas y advertencias mediante OCR visual multimodal, con fallback automático a texto.
     - **Botón «Tomar Foto»:** Permite accionar la cámara en vivo del dispositivo directamente desde la tarjeta de imágenes, integrando automáticamente el visor con encuadre 1:1 y el procesamiento con fondo de estudio IA.
-    - **Fondo de Estudio IA en Imágenes:** Checkbox toggle activado por defecto para aplicar fondo blanco estudio puro (`#FFFFFF`) 1200×1200 px sin logos en cualquier foto nueva. Incluye botón de varita mágica `✨` en cada miniatura para convertir fotos existentes a demanda. Con el toggle apagado, las fotos (archivo o URL) pasan por `estandarizar-imagen` y quedan cuadradas 1:1, asegurando que la tienda virtual nunca las recorte.
+    - **Fondo de Estudio IA, Logo Opcional y Descarga:** Checkbox toggle para aplicar fondo blanco estudio (`#FFFFFF`) 1200×1200 px + control `LogoEmpresaToggle` (opcional por empresa). Cada miniatura incluye botones de **Descargar** (`Download`), **Fondo Blanco IA** (`Wand2`) y **Estampar logo sin gastar IA** (`Award`).
     - **Visor Lightbox Interactivo de Imágenes:**
       - Miniaturas ampliadas (48×48 px) con esquinas redondeadas, sombra suave e indicador interactivo de ojo (`👁️`).
-      - Modal Lightbox en pantalla completa con imagen en alta resolución sobre fondo de estudio blanco.
-      - Navegación táctil y por teclado con flechas izquierda/derecha (`←` y `→`) y cierre con tecla `Escape` o clic fuera del modal.
-      - Contador de imágenes (`X de N`), indicador de imagen principal y acciones integradas: *Hacer Principal* con 1 clic, *Fondo Blanco IA* directamente en el visor y *Abrir original en pestaña nueva*.
+      - Modal Lightbox en pantalla completa con navegación por teclado (`←`, `→`, `Esc`) y pie ordenado en dos filas: enlace del archivo a ancho completo arriba y acciones abajo (*Hacer Principal*, *Descargar*, *Estampar Logo*, *Fondo Blanco IA* y *Cerrar*).
   - `CatalogoDigital.tsx`: Integración de accesos directos de difusión omnicanal y creación asistida por IA.
 
 ---
@@ -252,7 +260,8 @@ Definidos en `backend/prisma/schema.prisma` y migraciones idempotentes `20261125
 ## 8. Verificación y Calidad
 
 - **Sin logs residuales:** Sin llamadas de depuración (`console.log`, `var_dump`) en el código de producción.
-- **Seguridad:** `.env` verificado en `.gitignore`; clave de API protegida exclusivamente en el backend.
+- **Seguridad:** `.env` verificado en `.gitignore`; clave de API protegida exclusivamente en el backend; borrado en Cloudinary validado estrictamente con prefijo `edatia_erp/empresa_<empresaId>/`.
+- **Optimización de almacenamiento:** Compresión `mozjpeg` en `Sharp`, limpieza automática en Cloudinary al reemplazar/regenerar imágenes derivadas y borrado post-`delete` (incluyendo `imagenesOriginales`) al eliminar un producto en `ProductosService`.
 - **Higiene:** Scripts de diagnóstico y binarios temporales eliminados del repositorio.
-- **Compatibilidad móvil:** Probado con fotos HEIC nativas de iOS y encuadres responsivos.
+- **Compatibilidad móvil y escritorio:** Probado con fotos HEIC nativas de iOS, descarga JPEG compatible con Windows Fotos y encuadres responsivos.
 

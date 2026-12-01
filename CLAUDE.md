@@ -202,7 +202,8 @@ docker system prune -f
 - `prisma/` excluido del tsconfig para evitar conflicto con rootDir
 - Variables de Docker Compose en `.env` de la RAÍZ del proyecto
 - Red Docker externa: `n8n_default` (debe existir antes del deploy)
-- CORS del backend incluye `https://manager.edatia.com` y `http://localhost:5174`
+- CORS dinámico en `backend/src/main.ts`: permite orígenes base, cualquier subdominio `https://*.edatia.com` y los `dominioPropio` activos en `ConfiguracionTienda` (cacheados 5 min en memoria)
+- Aislamiento multi-tenant sobre 1 sola PostgreSQL (`edatia_erp`) por `empresaId`: consecutivos compuestos `@@unique([empresaId, numero])`, prompts de Gemini dinámicos por empresa, borrado de Cloudinary validado por prefijo estricto `edatia_erp/empresa_<id>/`, logo opcional por empresa y limpieza automática de imágenes derivadas reemplazadas
 - Manager usa `(prisma as any).modelName` hasta que `prisma generate` corra (modelos no tipados antes de migración)
 - Manager JWT usa strategy name `'manager-jwt'` (diferente al ERP que usa `'jwt'`)
 
