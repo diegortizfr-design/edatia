@@ -165,7 +165,9 @@ edatia/
 - Cada empresa cliente tiene un registro en `Empresa`
 - Todos los usuarios ERP tienen `empresaId` en su JWT
 - **REGLA CRÍTICA:** todos los endpoints del ERP filtran por `empresaId` extraído del JWT — nunca aceptado del request body
-- Los módulos del ERP (inventario, ventas, etc.) siempre tienen índices con `empresaId`
+- Los módulos del ERP (inventario, ventas, etc.) siempre tienen índices con `empresaId` (incluyendo `@@unique([empresaId, numero])` en documentos y consecutivos)
+- Almacenamiento en Cloudinary aislado en carpetas `edatia_erp/empresa_<empresaId>/` con validación estricta `startsWith` al borrar y limpieza automática de imágenes reemplazadas
+- Prompts de IA (`GeminiService`), reglas de pagos/envíos, CORS (`*.edatia.com` + `dominioPropio`) y logo opcional en imágenes se resuelven dinámicamente por `empresaId`
 - El Manager es mononivel — gestiona a todas las empresas desde un solo portal
 
 ---

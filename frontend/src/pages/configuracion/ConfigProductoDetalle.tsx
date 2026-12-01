@@ -441,7 +441,7 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
     try {
       setDescargandoThumb(imgUrl)
       const nombreArchivo = `${producto?.sku || producto?.nombre || 'producto'}-foto-${idx + 1}`
-      await descargarImagen(getMediaUrl(imgUrl), nombreArchivo)
+      await descargarImagen(getMediaUrl(imgUrl, false), nombreArchivo)
       toast.success('Imagen descargada ✓')
     } catch {
       toast.error('No se pudo descargar la imagen')
@@ -1020,15 +1020,15 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
             </div>
 
             {/* Footer con URL y acciones rápidas */}
-            <div className="p-4 bg-white border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-              <div className="flex-1 min-w-0 w-full sm:w-auto">
+            <div className="p-4 bg-white border-t border-slate-100 flex flex-col gap-3 text-xs">
+              <div className="min-w-0 w-full">
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Enlace del archivo</p>
                 <p className="font-mono text-[11px] text-slate-600 truncate bg-slate-50 border border-slate-200 px-2.5 py-1.5 rounded-lg select-all">
                   {data.imagenes[previewImgIndex]}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+              <div className="flex flex-wrap items-center gap-2 w-full justify-end">
                 {previewImgIndex !== 0 && (
                   <button
                     type="button"

@@ -316,7 +316,7 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
       setDescargandoImg(true)
       const sufijo = viendoOriginal ? '-original' : ''
       const nombreArchivo = `${productoGenerado.sku || productoGenerado.nombre || 'producto'}-foto-${indiceFotoActiva + 1}${sufijo}`
-      await descargarImagen(getMediaUrl(rawUrl), nombreArchivo)
+      await descargarImagen(getMediaUrl(rawUrl, false), nombreArchivo)
       toast.success('Imagen descargada ✓')
     } catch {
       toast.error('No se pudo descargar la imagen')

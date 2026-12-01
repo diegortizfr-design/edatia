@@ -1,5 +1,5 @@
 # Edatia — Estado de Sesión
-> Última actualización: 2026-11-22 (sesión 30)
+> Última actualización: 2026-11-30 (sesión 31)
 
 ---
 
@@ -35,6 +35,27 @@ prestamos         → Control de Préstamos y Cobranza SaaS (Express + React 19)
 | ERP (Demo SAS) | 900000000 | admin (o admin@edatia.com) | Admin123! |
 | Préstamos | 1143875756 | admin@edatia.com | Admin123! |
 | Préstamos (Cliente) | 1033680464 | creditorapidos26@gmail.com | Creditosrapidos2026 |
+
+## Estado resuelto (sesión 31) — 2026-11-30
+
+✅ **Hardening Multi-Empresa (Fase 1), Logo Dinámico en Imágenes IA, Descarga Universal y Optimización de Almacenamiento:**
+  - **Aislamiento Multi-Empresa (`backend`):**
+    - Consecutivos de inventario migrados a índices compuestos `@@unique([empresaId, numero])` (`MovimientoInventario`, `OrdenCompra`, `RecepcionMercancia`) y consultas aisladas por `empresaId`.
+    - Prompts de `GeminiService` 100% dinámicos por empresa (`EmpresaContextoIa` desde `Empresa` + `ConfiguracionTienda`), eliminando textos fijos de Baby World para nuevas empresas.
+    - Reglas comerciales parametrizadas: `statement_descriptor` dinámico en `MercadoPagoService`, prefijo de referidos y dominio dinámicos en `AliadosService`, club/zonas/envíos/Open Graph dinámicos en `DigitalService` (conservando sin cambios la operación actual de Distribuidora Baby World).
+    - CORS dinámico en `main.ts` habilitando `*.edatia.com` + `ConfiguracionTienda.dominioPropio` con caché en memoria de 5 minutos.
+    - Seguridad de archivos en `ConfiguracionArchivoController`: borrado de Cloudinary validado por prefijo estricto `startsWith('edatia_erp/empresa_' + empresaId + '/')` y sanitización `basename()` contra path traversal.
+  - **Logo Dinámico por Empresa y Descarga Directa (`backend` & `frontend`):**
+    - `ImagenEstandarService`: superposición opcional del logo real de cada empresa (`ConfiguracionTienda.logoUrl` o `Empresa.logo`) mediante `Sharp`, con detección automática de esquina libre (`auto`) o 4 esquinas manuales.
+    - Nuevos endpoints `GET /api/v1/digital/ia/productos/logo-info` y `POST /api/v1/digital/ia/productos/:id/aplicar-logo` (estampa el logo sin consumir tokens de Gemini).
+    - Componente reutilizable `LogoEmpresaToggle.tsx` integrado en `ModalProductoIa.tsx` y `ConfigProductoDetalle.tsx`, con persistencia en `localStorage`.
+    - Helper central `frontend/src/utils/descargarImagen.ts` reutilizado en `ModalProductoIa.tsx`, `ConfigProductoDetalle.tsx` y `CompartirRedesModal.tsx`: elimina `f_auto` de Cloudinary (evitando archivos AVIF con extensión `.jpg` incompatibles con Windows Fotos) y convierte AVIF/WebP a JPEG real vía `<canvas>` cuando aplica. Pie del modal Lightbox reordenado para legibilidad completa del enlace.
+  - **Optimización de Almacenamiento en Cloudinary:**
+    - Compresión JPEG con `mozjpeg` en `ImagenEstandarService` (`quality: 86` catálogo `1200×1200`, `quality: 84` / `1280px` en entrada).
+    - Limpieza automática en Cloudinary de imágenes derivadas reemplazadas en `IaProductosService` (`guardarImagenEnProducto` y `regenerarImagen`) protegiendo `originales/`.
+    - En `ProductosService.remove()`, el borrado en Cloudinary ahora se ejecuta **después** de confirmar `producto.delete`, incluye `metadataWeb.imagenesOriginales`, deduplica URLs y valida prefijo estricto por `empresaId`.
+
+---
 
 ## Estado resuelto (sesión 30) — 2026-11-22
 

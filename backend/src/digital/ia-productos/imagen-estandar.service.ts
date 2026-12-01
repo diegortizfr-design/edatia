@@ -13,9 +13,12 @@ const sharp = ((sharpNamespace as any).default || sharpNamespace) as typeof shar
 
 const LADO = 1200;
 const MARGEN_UTIL = 1080; // 90% de 1200 px para encuadre en primer plano uniforme sin márgenes vacíos excesivos
+const MAX_ENTRADA = 1280;
 const MARGEN_LOGO = 36;
 const LOGO_MAX_ANCHO = 200;
 const LOGO_MAX_ALTO = 140;
+const JPEG_ENTRADA = { quality: 84, mozjpeg: true } as const;
+const JPEG_CATALOGO = { quality: 86, mozjpeg: true } as const;
 
 export type PosicionLogo =
   | 'auto'
@@ -85,9 +88,9 @@ export class ImagenEstandarService {
     try {
       return await sharp(bufferProcesar)
         .rotate()
-        .resize(1536, 1536, { fit: 'inside', withoutEnlargement: true })
+        .resize(MAX_ENTRADA, MAX_ENTRADA, { fit: 'inside', withoutEnlargement: true })
         .flatten({ background: '#ffffff' })
-        .jpeg({ quality: 90 })
+        .jpeg(JPEG_ENTRADA)
         .toBuffer();
     } catch (err: any) {
       // Si falló por HEIC no detectado inicialmente por los primeros 12 bytes
@@ -98,9 +101,9 @@ export class ImagenEstandarService {
           const jpeg = await this.convertirHeicAJpeg(buffer);
           return await sharp(jpeg)
             .rotate()
-            .resize(1536, 1536, { fit: 'inside', withoutEnlargement: true })
+            .resize(MAX_ENTRADA, MAX_ENTRADA, { fit: 'inside', withoutEnlargement: true })
             .flatten({ background: '#ffffff' })
-            .jpeg({ quality: 90 })
+            .jpeg(JPEG_ENTRADA)
             .toBuffer();
         } catch (errFallback: any) {
           this.logger.error('Fallo conversión de respaldo con heic-convert:', errFallback?.stack || errFallback?.message);
@@ -172,7 +175,7 @@ export class ImagenEstandarService {
 
             return await sharp(canvas)
               .composite([{ input: productoEscalado, gravity: 'center' }])
-              .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
+              .jpeg(JPEG_CATALOGO)
               .toBuffer();
           }
         } catch {
@@ -186,7 +189,7 @@ export class ImagenEstandarService {
             fit: 'contain',
             background: fondo,
           })
-          .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
+          .jpeg(JPEG_CATALOGO)
           .toBuffer();
       }
 
@@ -202,7 +205,7 @@ export class ImagenEstandarService {
 
       return await sharp(desenfocado)
         .composite([{ input: frente, gravity: 'center' }])
-        .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
+        .jpeg(JPEG_CATALOGO)
         .toBuffer();
     } catch (err: any) {
       this.logger.error('Error al estandarizar imagen:', err?.stack || err?.message || err);
@@ -253,7 +256,7 @@ export class ImagenEstandarService {
     const { left, top } = coords[esquinaLogo];
     const imagen = await sharp(imagenBase)
       .composite([{ input: logoPng, left, top }])
-      .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
+      .jpeg(JPEG_CATALOGO)
       .toBuffer();
 
     return { imagen, esquinaLogo };
