@@ -71,24 +71,38 @@ export const App: React.FC = () => {
             : data.items || data.productos || [];
 
           if (isMounted && remoteProducts.length > 0) {
-            // Map remote products
-            const mapped = remoteProducts.map((p: any) => ({
-              ...p,
-              id: p.id || p.sku || p.referencia,
-              code: p.referencia || p.sku || p.codigo || String(p.id),
-              name: p.nombre || p.name,
-              category:
-                typeof p.categoria === 'object'
-                  ? p.categoria?.nombre
-                  : p.categoria || 'General',
-              brand:
-                typeof p.marca === 'object' ? p.marca?.nombre : p.marca || 'Smash',
-              price: p.precioWeb || p.precioBase || p.precio || 0,
-              description: p.descripcionWeb || p.descripcion || '',
-              image: p.imagen || p.image || null,
-              stock: p.stock ?? 10,
-              badge: p.esDestacado ? 'Destacado 2026' : undefined,
-            }));
+            // Map remote products (including ERP variants -> sizes)
+            const mapped = remoteProducts.map((p: any) => {
+              const variantSizes: string[] = Array.isArray(p.variantes)
+                ? p.variantes
+                    .map((v: any) => {
+                      if (Array.isArray(v.atributos) && v.atributos.length > 0) {
+                        return v.atributos.map((a: any) => a.valor).filter(Boolean).join(' / ');
+                      }
+                      return v.nombre;
+                    })
+                    .filter(Boolean)
+                : [];
+
+              return {
+                ...p,
+                id: p.id || p.sku || p.referencia,
+                code: p.referencia || p.sku || p.codigo || String(p.id),
+                name: p.nombre || p.name,
+                category:
+                  typeof p.categoria === 'object'
+                    ? p.categoria?.nombre
+                    : p.categoria || 'General',
+                brand:
+                  typeof p.marca === 'object' ? p.marca?.nombre : p.marca || 'Smash',
+                price: Number(p.precio ?? p.precioTotal ?? p.precioWeb ?? p.precioBase ?? 0),
+                description: p.descripcionWeb || p.descripcion || '',
+                image: p.imagen || p.image || null,
+                stock: p.stockDisponible ?? p.stock ?? 10,
+                sizes: variantSizes.length > 0 ? variantSizes : undefined,
+                badge: p.esDestacado ? 'Destacado 2026' : undefined,
+              };
+            });
             setProducts(mapped);
           }
         }
@@ -104,6 +118,31 @@ export const App: React.FC = () => {
       isMounted = false;
     };
   }, []);
+
+  // Dynamic categories & brands derived from live ERP products
+  const availableCategories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of products) {
+      const c = getProductCategory(p);
+      if (c) counts.set(c, (counts.get(c) || 0) + 1);
+    }
+    const ordered = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([name]) => name);
+    return ['Todos', ...ordered];
+  }, [products]);
+
+  const availableBrands = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of products) {
+      const b = getProductBrand(p);
+      if (b) counts.set(b, (counts.get(b) || 0) + 1);
+    }
+    const ordered = [...counts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([name]) => name);
+    return ['Todas', ...ordered];
+  }, [products]);
 
   // Filter & sort products
   const filteredProducts = useMemo(() => {
@@ -228,6 +267,7 @@ export const App: React.FC = () => {
         cartTotal={cartTotal}
         searchQuery={filters.search}
         selectedCategory={filters.category}
+        categories={availableCategories}
         onOpenCart={() => setIsCartOpen(true)}
         onOpenEncordado={() => setIsEncordadoOpen(true)}
         onSearchChange={(search) => {
@@ -260,6 +300,8 @@ export const App: React.FC = () => {
           filters={filters}
           onFilterChange={(updates) => setFilters((prev) => ({ ...prev, ...updates }))}
           totalProducts={filteredProducts.length}
+          categories={availableCategories}
+          brands={availableBrands}
         />
       </div>
 

@@ -10,6 +10,7 @@ interface NavbarProps {
   searchQuery?: string;
   onSearchChange: (query: string) => void;
   selectedCategory?: string;
+  categories?: readonly string[];
   onSelectCategory?: (cat: string) => void;
   onCategorySelect?: (cat: string) => void;
   onOpenCart: () => void;
@@ -24,6 +25,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   searchQuery = '',
   onSearchChange,
   selectedCategory = 'Todos',
+  categories = CATEGORIES,
   onSelectCategory,
   onCategorySelect,
   onOpenCart,
@@ -69,13 +71,12 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center justify-between h-20 gap-4">
           
           {/* Logo */}
-          <div className="flex items-center gap-3 cursor-pointer" onClick={() => handleSelectCategory('Todos')}>
+          <div className="flex items-center gap-3 cursor-pointer shrink-0" onClick={() => handleSelectCategory('Todos')}>
             <img
-              src="/logo.jpeg"
-              alt="Smash Tenis y Pádel"
-              className="h-12 w-auto object-contain rounded-md"
+              src="/logo.jpeg?v=2"
+              alt="Smash Tienda de Tenis y Pádel"
+              className="h-14 w-14 sm:h-16 sm:w-16 object-contain rounded-full bg-white p-0.5 shadow-sm ring-1 ring-neutral-200/80"
               onError={(e) => {
-                // Fallback to svg or text if jpeg fails
                 (e.target as HTMLElement).style.display = 'none';
               }}
             />
@@ -191,7 +192,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Categories Bar */}
         <nav className="hidden md:flex items-center gap-1 overflow-x-auto py-2.5 border-t border-neutral-100 text-xs no-scrollbar">
-          {CATEGORIES.map((cat) => {
+          {categories.map((cat) => {
             const isSelected = selectedCategory === cat;
             return (
               <button
@@ -215,7 +216,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="md:hidden bg-white border-b border-neutral-200 px-4 py-3 space-y-2">
           <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider">Categorías</p>
           <div className="grid grid-cols-2 gap-1.5">
-            {CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <button
                 key={cat}
                 onClick={() => {

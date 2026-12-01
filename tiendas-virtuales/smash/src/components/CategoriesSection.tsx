@@ -7,19 +7,23 @@ interface CategoriesSectionProps {
   filters: FilterState;
   onFilterChange: (updates: Partial<FilterState>) => void;
   totalProducts: number;
+  categories?: readonly string[];
+  brands?: readonly string[];
 }
 
 export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
   filters,
   onFilterChange,
   totalProducts,
+  categories = CATEGORIES,
+  brands = BRANDS,
 }) => {
   return (
     <div className="bg-white border-b border-slate-200 sticky top-16 z-20 shadow-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
         {/* Category Pills (Horizontal scroll on mobile) */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          {CATEGORIES.map((cat) => {
+          {categories.map((cat) => {
             const isActive = filters.category === cat;
             return (
               <button
@@ -55,7 +59,7 @@ export const CategoriesSection: React.FC<CategoriesSectionProps> = ({
                 onChange={(e) => onFilterChange({ brand: e.target.value })}
                 className="bg-transparent font-semibold text-slate-900 focus:outline-hidden cursor-pointer"
               >
-                {BRANDS.map((brand) => (
+                {brands.map((brand) => (
                   <option key={brand} value={brand}>
                     {brand}
                   </option>

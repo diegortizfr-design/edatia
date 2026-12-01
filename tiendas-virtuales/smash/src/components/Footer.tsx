@@ -14,16 +14,25 @@ export const Footer: React.FC<FooterProps> = ({ onOpenEncordado }) => {
           
           {/* Col 1: Brand & Bio */}
           <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-lime-400 flex items-center justify-center font-heading font-black text-slate-950 text-sm">
-                S
+            <div className="flex items-center gap-3">
+              <img
+                src="/logo.jpeg?v=2"
+                alt="Smash Tienda de Tenis y Pádel"
+                className="w-14 h-14 object-contain rounded-full bg-white p-1 shadow-md ring-2 ring-lime-400/30"
+              />
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-heading font-black text-lg text-white tracking-wider">
+                    SMASH
+                  </span>
+                  <span className="text-[10px] text-lime-400 font-bold uppercase tracking-widest bg-lime-400/10 px-2 py-0.5 rounded border border-lime-400/20">
+                    2026
+                  </span>
+                </div>
+                <span className="text-[10px] text-slate-400 uppercase tracking-widest font-semibold">
+                  Tienda de Tenis y Pádel
+                </span>
               </div>
-              <span className="font-heading font-black text-lg text-white tracking-wider">
-                SMASH
-              </span>
-              <span className="text-[10px] text-lime-400 font-bold uppercase tracking-widest bg-lime-400/10 px-2 py-0.5 rounded border border-lime-400/20">
-                2026
-              </span>
             </div>
 
             <p className="text-xs text-slate-400 leading-relaxed">
