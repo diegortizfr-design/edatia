@@ -215,6 +215,7 @@ export const App: React.FC = () => {
   };
 
   const cartCount = cart.reduce((sum, it) => sum + it.quantity, 0);
+  const cartTotal = cart.reduce((sum, it) => sum + getProductPrice(it.product) * it.quantity, 0);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
@@ -223,10 +224,17 @@ export const App: React.FC = () => {
       {/* Main Navbar */}
       <Navbar
         cartCount={cartCount}
+        cartTotal={cartTotal}
+        searchQuery={filters.search}
+        selectedCategory={filters.category}
         onOpenCart={() => setIsCartOpen(true)}
         onOpenEncordado={() => setIsEncordadoOpen(true)}
         onSearchChange={(search) => setFilters((prev) => ({ ...prev, search }))}
-        onCategorySelect={(category) => setFilters((prev) => ({ ...prev, category }))}
+        onCategorySelect={(category) => {
+          setFilters((prev) => ({ ...prev, category }));
+          const el = document.getElementById('catalogo-section');
+          el?.scrollIntoView({ behavior: 'smooth' });
+        }}
       />
 
       {/* Hero Banner */}
