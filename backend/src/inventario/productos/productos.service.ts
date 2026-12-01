@@ -566,35 +566,51 @@ export class ProductosService {
   }
 
   async remove(id: number, empresaId: number) {
-    await this.findOne(id, empresaId);
+    const prod = await this.findOne(id, empresaId);
     try {
       // Delete stock, lotes, serials, and variants first
       await (this.prisma as any).stock.deleteMany({ where: { productoId: id } });
       await (this.prisma as any).lote.deleteMany({ where: { productoId: id } });
       await (this.prisma as any).numeroSerie.deleteMany({ where: { productoId: id } });
-      // Limpiar fotos físicas de Cloudinary para no dejar archivos huérfanos
+
+      // Primero confirmar eliminación en BD (si falla por P2003 no borramos fotos de un producto activo)
+      const deleted = await (this.prisma as any).producto.delete({ where: { id } });
+
+      // Limpiar fotos físicas y originales en Cloudinary para no dejar archivos huérfanos
       try {
-        const prod = await this.findOne(id, empresaId);
-        const urlsToDelete: string[] = [];
-        if (prod.imagen) urlsToDelete.push(prod.imagen);
-        
-        // Obtener las imagenes de la metadataWeb si existen
+        const urlsSet = new Set<string>();
+        if (prod.imagen) urlsSet.add(prod.imagen);
+
         const metaInfo = prod.metadataWeb as any;
-        if (metaInfo && metaInfo.imagenes && Array.isArray(metaInfo.imagenes)) {
-          urlsToDelete.push(...metaInfo.imagenes);
+        if (Array.isArray(metaInfo?.imagenes)) {
+          for (const u of metaInfo.imagenes) if (typeof u === 'string') urlsSet.add(u);
+        }
+        if (Array.isArray(metaInfo?.imagenesOriginales)) {
+          for (const u of metaInfo.imagenesOriginales) if (typeof u === 'string') urlsSet.add(u);
         }
 
-        for (const url of urlsToDelete) {
-          if (url && typeof url === 'string' && url.includes('res.cloudinary.com')) {
-            const parts = url.split('/upload/');
-            if (parts.length > 1) {
-              let pathPart = parts[1];
-              const folderIndex = pathPart.indexOf('edatia_erp/');
-              if (folderIndex !== -1) pathPart = pathPart.substring(folderIndex);
-              const lastDot = pathPart.lastIndexOf('.');
-              const publicId = lastDot !== -1 ? pathPart.substring(0, lastDot) : pathPart;
-              if (publicId.includes(`empresa_${empresaId}`)) {
-                await cloudinary.uploader.destroy(publicId).catch(() => {});
+        if (urlsSet.size > 0) {
+          cloudinary.config({
+            cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+            api_key: process.env.CLOUDINARY_API_KEY,
+            api_secret: process.env.CLOUDINARY_API_SECRET,
+          });
+          const expectedPrefix = `edatia_erp/empresa_${empresaId}/`;
+
+          for (const url of urlsSet) {
+            if (url && url.includes('res.cloudinary.com') && url.includes('/upload/')) {
+              const parts = url.split('/upload/');
+              if (parts.length > 1) {
+                let pathPart = parts[1].split('?')[0];
+                const folderIndex = pathPart.indexOf('edatia_erp/');
+                if (folderIndex !== -1) {
+                  pathPart = pathPart.substring(folderIndex);
+                  const lastDot = pathPart.lastIndexOf('.');
+                  const publicId = lastDot !== -1 ? pathPart.substring(0, lastDot) : pathPart;
+                  if (publicId.startsWith(expectedPrefix)) {
+                    await cloudinary.uploader.destroy(publicId).catch(() => {});
+                  }
+                }
               }
             }
           }
@@ -603,7 +619,7 @@ export class ProductosService {
         console.error('Error limpiando imágenes de Cloudinary al borrar el producto', id, err);
       }
 
-      return await (this.prisma as any).producto.delete({ where: { id } });
+      return deleted;
     } catch (e: any) {
       if (e.code === 'P2003') {
         throw new ConflictException(

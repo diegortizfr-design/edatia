@@ -494,6 +494,7 @@ export class IaProductosService {
       publicId,
     );
 
+    const urlAnterior = imagenesActuales[dto.indice];
     imagenesActuales[dto.indice] = nuevaUrl;
 
     const metadataActualizada = {
@@ -508,6 +509,16 @@ export class IaProductosService {
         metadataWeb: metadataActualizada,
       },
     });
+
+    // Limpiar en Cloudinary la versión reemplazada para no acumular archivos huérfanos
+    if (
+      urlAnterior &&
+      urlAnterior !== nuevaUrl &&
+      !imagenesActuales.includes(urlAnterior) &&
+      !originales.includes(urlAnterior)
+    ) {
+      await this.destruirEnCloudinarySiEsDeEmpresa(empresaId, urlAnterior);
+    }
 
     return {
       producto: productoActualizado,
@@ -827,8 +838,10 @@ export class IaProductosService {
       : (producto.imagen ? [producto.imagen] : []);
 
     let nuevasImagenes: string[];
+    let urlReemplazada: string | null = null;
     if (imageUrl && imagenesActuales.includes(imageUrl.trim())) {
       const idx = imagenesActuales.indexOf(imageUrl.trim());
+      urlReemplazada = imagenesActuales[idx];
       nuevasImagenes = [...imagenesActuales];
       nuevasImagenes[idx] = urlSubida;
     } else {
@@ -842,6 +855,16 @@ export class IaProductosService {
         metadataWeb: { ...meta, imagenes: nuevasImagenes },
       },
     });
+
+    const originales: string[] = Array.isArray(meta.imagenesOriginales) ? meta.imagenesOriginales : [];
+    if (
+      urlReemplazada &&
+      urlReemplazada !== urlSubida &&
+      !nuevasImagenes.includes(urlReemplazada) &&
+      !originales.includes(urlReemplazada)
+    ) {
+      await this.destruirEnCloudinarySiEsDeEmpresa(empresaId, urlReemplazada);
+    }
 
     return {
       url: urlSubida,
@@ -944,6 +967,39 @@ export class IaProductosService {
       );
       uploadStream.end(buffer);
     });
+  }
+
+  /**
+   * Elimina de Cloudinary una imagen derivada reemplazada perteneciente a esta empresa,
+   * protegiendo las fotos originales y las carpetas de otras empresas.
+   */
+  private async destruirEnCloudinarySiEsDeEmpresa(
+    empresaId: number,
+    url?: string | null,
+  ): Promise<void> {
+    if (!url || !url.includes('res.cloudinary.com') || !url.includes('/upload/')) {
+      return;
+    }
+    try {
+      const parts = url.split('/upload/');
+      if (parts.length < 2) return;
+      let pathPart = parts[1].split('?')[0];
+      const folderIndex = pathPart.indexOf('edatia_erp/');
+      if (folderIndex === -1) return;
+      pathPart = pathPart.substring(folderIndex);
+      const lastDot = pathPart.lastIndexOf('.');
+      const publicId = lastDot !== -1 ? pathPart.substring(0, lastDot) : pathPart;
+
+      const prefijoProductos = `edatia_erp/empresa_${empresaId}/productos/`;
+      const prefijoOriginales = `edatia_erp/empresa_${empresaId}/productos/originales/`;
+      if (publicId.startsWith(prefijoProductos) && !publicId.startsWith(prefijoOriginales)) {
+        await cloudinary.uploader.destroy(publicId);
+      }
+    } catch (err: any) {
+      this.logger.warn(
+        `No se pudo limpiar imagen reemplazada en Cloudinary (${empresaId}): ${err?.message || err}`,
+      );
+    }
   }
 }
 
