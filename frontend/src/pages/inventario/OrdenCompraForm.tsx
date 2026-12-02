@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getProveedores, getBodegas, buscarProductos,
@@ -11,7 +11,7 @@ import { getApiError } from '../../services/api'
 import { ModalCrearProductoRapido } from '../../components/ModalCrearProductoRapido'
 import { ModalSeleccionarVariantesCompra, SelectedVarianteItem } from '../../components/ModalSeleccionarVariantesCompra'
 import { CurrencyInput } from '../../components/CurrencyInput'
-import { ArrowLeft, Plus, Trash2, Search, Save, Layers } from 'lucide-react'
+import { ArrowLeft, Plus, Trash2, Search, Save, Layers, RotateCcw } from 'lucide-react'
 
 interface LineaItem {
   productoId: number
@@ -33,12 +33,56 @@ function fmt(n: number) {
 
 export function OrdenCompraForm() {
   const navigate = useNavigate()
+  const location = useLocation()
   const qc = useQueryClient()
   const [error, setError] = useState<string | null>(null)
 
-  const [header, setHeader] = useState({ proveedorId: '', bodegaId: '', fechaEsperada: '', notas: '' })
-  const [documentoConfigId, setDocumentoConfigId] = useState('')
-  const [items, setItems] = useState<LineaItem[]>([])
+  const regenerarOc: any = (location.state as any)?.regenerarDesdeOc || null
+
+  const [header, setHeader] = useState(() => {
+    if (!regenerarOc) return { proveedorId: '', bodegaId: '', fechaEsperada: '', notas: '' }
+    const hoyStr = getHoyLocal()
+    let fechaEsp = ''
+    if (regenerarOc.fechaEsperada) {
+      const parsed = String(regenerarOc.fechaEsperada).slice(0, 10)
+      if (parsed >= hoyStr) fechaEsp = parsed
+    }
+    return {
+      proveedorId: regenerarOc.proveedorId ? String(regenerarOc.proveedorId) : (regenerarOc.proveedor?.id ? String(regenerarOc.proveedor.id) : ''),
+      bodegaId: regenerarOc.bodegaId ? String(regenerarOc.bodegaId) : (regenerarOc.bodega?.id ? String(regenerarOc.bodega.id) : ''),
+      fechaEsperada: fechaEsp,
+      notas: regenerarOc.notas || `Regenerada desde OC anulada ${regenerarOc.numero}`,
+    }
+  })
+
+  const [documentoConfigId, setDocumentoConfigId] = useState(() => {
+    if (!regenerarOc) return ''
+    return regenerarOc.documentoConfigId
+      ? String(regenerarOc.documentoConfigId)
+      : (regenerarOc.documentoConfig?.id ? String(regenerarOc.documentoConfig.id) : '')
+  })
+
+  const [items, setItems] = useState<LineaItem[]>(() => {
+    if (!regenerarOc || !Array.isArray(regenerarOc.items)) return []
+    return regenerarOc.items.map((it: any) => {
+      const subtotalNum = Number(it.subtotal) || 0
+      const ivaValNum = Number(it.ivaValor) || 0
+      const ivaPctCalc = subtotalNum > 0 && ivaValNum > 0 ? Math.round((ivaValNum / subtotalNum) * 100) : 0
+      return {
+        productoId: Number(it.productoId || it.producto?.id),
+        varianteId: it.varianteId ? Number(it.varianteId) : (it.variante?.id ? Number(it.variante.id) : undefined),
+        varianteNombre: it.variante?.nombre || undefined,
+        varianteSku: it.variante?.sku || undefined,
+        productoNombre: it.producto?.nombre || `Producto #${it.productoId}`,
+        productoSku: it.producto?.sku || '',
+        cantidad: String(Number(it.cantidad) || 1),
+        costoUnitario: String(Math.round(Number(it.costoUnitario) || 0)),
+        descuentoPct: String(Number(it.descuentoPct) || 0),
+        ivaPct: ivaPctCalc,
+        tieneIvaOriginal: ivaPctCalc > 0,
+      }
+    })
+  })
   const [busqueda, setBusqueda] = useState('')
   const [showModalCrear, setShowModalCrear] = useState(false)
   const [productoParaVariantes, setProductoParaVariantes] = useState<any | null>(null)
@@ -120,6 +164,7 @@ export function OrdenCompraForm() {
     mutationFn: createOrdenCompra,
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: ['ordenes-compra'] })
+      qc.invalidateQueries({ queryKey: ['documentos-config'] })
       navigate(`/inventario/ordenes-compra/${data.id}`)
     },
     onError: (err: any) => {
@@ -269,10 +314,30 @@ function getHoyLocal() {
           <ArrowLeft size={18} className="text-slate-500" />
         </button>
         <div>
-          <h1 className="text-xl font-bold text-slate-800">Nueva Orden de Compra</h1>
-          <p className="text-xs text-slate-400">Se creará en estado BORRADOR</p>
+          <h1 className="text-xl font-bold text-slate-800">
+            {regenerarOc ? `Nueva Orden de Compra (Regenerada de ${regenerarOc.numero})` : 'Nueva Orden de Compra'}
+          </h1>
+          <p className="text-xs text-slate-400">
+            {regenerarOc
+              ? 'Se creará en estado BORRADOR con el siguiente consecutivo disponible'
+              : 'Se creará en estado BORRADOR'}
+          </p>
         </div>
       </div>
+
+      {regenerarOc && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl text-sm flex items-start gap-2.5">
+          <RotateCcw size={16} className="text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold text-amber-900">
+              Regenerando desde la OC anulada <span className="font-mono">{regenerarOc.numero}</span>
+            </p>
+            <p className="text-xs text-amber-800 mt-0.5">
+              Se cargaron todos los datos y productos originales. Modifica, agrega o elimina lo que necesites; al crear se asignará automáticamente el <strong>siguiente consecutivo disponible</strong>.
+            </p>
+          </div>
+        </div>
+      )}
 
       {error && <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">{error}</div>}
 
@@ -312,8 +377,10 @@ function getHoyLocal() {
               <label className="block text-xs font-semibold text-slate-500 uppercase mb-1">Documento OC (Prefijo) *</label>
               <select value={documentoConfigId} onChange={e => setDocumentoConfigId(e.target.value)} required className={inputCls}>
                 <option value="">— Seleccionar resolución OC —</option>
-                {documentosFiltrados.map(d => (
-                  <option key={d.id} value={d.id}>{d.nombre} ({d.prefijo})</option>
+                {documentosFiltrados.map((d: any) => (
+                  <option key={d.id} value={d.id}>
+                    {d.nombre} ({d.prefijo}) — Sig. #{d.consecutivoSiguiente ?? 1}
+                  </option>
                 ))}
               </select>
             </div>

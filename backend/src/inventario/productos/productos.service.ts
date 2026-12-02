@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateProductoDto, UpdateProductoDto } from './dto/producto.dto';
 import { normalizarVideosWeb } from './video-web.util';
@@ -39,8 +39,18 @@ const PRODUCTO_INCLUDE = {
 };
 
 @Injectable()
-export class ProductosService {
+export class ProductosService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService) {}
+
+  async onModuleInit() {
+    try {
+      await this.prisma.$executeRawUnsafe(
+        `ALTER TABLE "Producto" ADD COLUMN IF NOT EXISTS "valorMedida" DECIMAL(12, 3)`,
+      );
+    } catch {
+      // Ignorar si ya existe o durante inicialización temprana
+    }
+  }
 
   generarEan13Interno(productoId: number): string {
     const prefijo = '20';

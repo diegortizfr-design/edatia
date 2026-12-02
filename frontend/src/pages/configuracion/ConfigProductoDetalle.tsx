@@ -4463,7 +4463,11 @@ export function ConfigProductoDetalle() {
               <span className="font-bold text-slate-500">Marca:</span>
               <span>{producto.marca?.nombre || '—'}</span>
               <span className="font-bold text-slate-500">Unidad de Medida:</span>
-              <span>{producto.unidadMedida?.nombre || '—'}</span>
+              <span>
+                {producto.valorMedida && Number(producto.valorMedida) > 0
+                  ? `${Number(producto.valorMedida)} ${producto.unidadMedida?.abreviatura || ''} ${producto.unidadMedida?.nombre ? `(${producto.unidadMedida.nombre})` : ''}`.trim()
+                  : (producto.unidadMedida?.nombre || '—')}
+              </span>
               <span className="font-bold text-slate-500">Ubicación Bodega 1:</span>
               <span>{producto.ubicacion1 || '—'}</span>
               <span className="font-bold text-slate-500">Ubicación Bodega 2:</span>

@@ -30,6 +30,7 @@ export interface Producto {
   categoriaId?: number; categoria?: { id: number; nombre: string }
   marcaId?: number; marca?: { id: number; nombre: string }
   unidadMedidaId?: number; unidadMedida?: { id: number; nombre: string; abreviatura: string }
+  valorMedida?: number | null
   costoPromedio: number; precioBase: number
   tipoIva: string; manejaBodega: boolean; manejaLotes: boolean; manejaSerial: boolean
   stockMinimo: number; stockMaximo?: number; puntoReorden: number

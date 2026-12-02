@@ -5,7 +5,7 @@ import {
   getOrdenCompra, aprobarOrdenCompra, rechazarOrdenCompra, anularOrdenCompra, recibirOrdenCompra,
 } from '../../services/inventario.service'
 import { getDocumentosConfig, getEmpresaConfig } from '../../services/configuracion.service'
-import { ArrowLeft, CheckCircle, XCircle, Package, Clock, AlertTriangle, ChevronDown, ChevronUp, Printer, FileText, Download, Loader2 } from 'lucide-react'
+import { ArrowLeft, CheckCircle, XCircle, Package, Clock, AlertTriangle, ChevronDown, ChevronUp, Printer, FileText, Download, Loader2, RotateCcw } from 'lucide-react'
 import { getApiError } from '../../services/api'
 import { fmtCantidad } from '../../lib/utils'
 
@@ -71,6 +71,7 @@ export function OrdenCompraDetalle() {
   // Modals state
   const [showAprobarModal, setShowAprobarModal] = useState(false)
   const [showRechazarModal, setShowRechazarModal] = useState(false)
+  const [showAnularModificarModal, setShowAnularModificarModal] = useState(false)
   const [notasAprobacion, setNotasAprobacion] = useState('')
   const [notasRechazo, setNotasRechazo] = useState('')
   const [showPrintPreview, setShowPrintPreview] = useState(false)
@@ -151,6 +152,23 @@ export function OrdenCompraDetalle() {
     mutationFn: () => anularOrdenCompra(Number(id)),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['orden-compra', id] }); qc.invalidateQueries({ queryKey: ['ordenes-compra'] }); navigate('/inventario/ordenes-compra') },
     onError: (err: any) => setError(getApiError(err, 'Error al anular')),
+  })
+
+  const anularYModificar = useMutation({
+    mutationFn: () => anularOrdenCompra(Number(id)),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['orden-compra', id] })
+      qc.invalidateQueries({ queryKey: ['ordenes-compra'] })
+      qc.invalidateQueries({ queryKey: ['documentos-config'] })
+      setShowAnularModificarModal(false)
+      navigate('/inventario/ordenes-compra/nueva', {
+        state: { regenerarDesdeOc: oc },
+      })
+    },
+    onError: (err: any) => {
+      setShowAnularModificarModal(false)
+      setError(getApiError(err, 'Error al anular la orden para modificar'))
+    },
   })
 
   const recibir = useMutation({
@@ -234,6 +252,7 @@ export function OrdenCompraDetalle() {
   const tieneFactura = oc.facturas && oc.facturas.length > 0
   const puedeAprobar = oc.estado === 'BORRADOR'
   const puedeAnular = !['RECIBIDA', 'ANULADA'].includes(oc.estado)
+  const puedeAnularYModificar = puedeAnular && !tieneFactura && oc.estado !== 'RECIBIDA_PARCIAL'
   const puedeRecibir = ['APROBADA', 'RECIBIDA_PARCIAL'].includes(oc.estado) && tieneFactura
   const puedePasarFC = ['APROBADA', 'RECIBIDA_PARCIAL'].includes(oc.estado) && !tieneFactura
 
@@ -279,7 +298,7 @@ export function OrdenCompraDetalle() {
         </div>
 
         {/* Acciones */}
-        <div className="flex gap-2 shrink-0 animate-fade-in">
+        <div className="flex flex-wrap justify-end gap-2 shrink-0 animate-fade-in">
           {puedeAprobar && (
             <>
               <button onClick={() => setShowAprobarModal(true)}
@@ -302,6 +321,27 @@ export function OrdenCompraDetalle() {
             <button onClick={() => navigate(`/inventario/compras/nueva-fc?ordenCompraId=${oc.id}`)}
               className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-md shadow-indigo-100 transition-all active:scale-95">
               <FileText size={15} /> Pasar OC a FC
+            </button>
+          )}
+
+          {puedeAnularYModificar && (
+            <button
+              onClick={() => setShowAnularModificarModal(true)}
+              disabled={anularYModificar.isPending}
+              className="flex items-center gap-1.5 px-3.5 py-2 border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 rounded-xl text-sm font-bold transition-all active:scale-95 disabled:opacity-50"
+              title="Anula esta OC y abre una nueva precargada con todos sus productos para corregirla"
+            >
+              <RotateCcw size={15} /> Anular y Modificar
+            </button>
+          )}
+
+          {oc.estado === 'ANULADA' && (
+            <button
+              onClick={() => navigate('/inventario/ordenes-compra/nueva', { state: { regenerarDesdeOc: oc } })}
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-sm font-bold shadow-sm transition-all active:scale-95"
+              title="Crear una nueva OC precargada con todos los productos de esta OC anulada"
+            >
+              <RotateCcw size={15} /> Regenerar en Nueva OC
             </button>
           )}
 
@@ -549,6 +589,52 @@ export function OrdenCompraDetalle() {
                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50"
               >
                 {aprobar.isPending ? 'Aprobando...' : 'Confirmar Aprobación'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Anular y Modificar */}
+      {showAnularModificarModal && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4 animate-scale-in">
+            <div>
+              <h3 className="text-base font-bold text-amber-800 flex items-center gap-2">
+                <RotateCcw className="text-amber-600" size={18} />
+                Anular y Modificar Orden de Compra
+              </h3>
+              <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+                Esta acción <strong>anulará la orden {oc.numero}</strong> y te llevará inmediatamente al formulario de nueva OC precargado con el proveedor, bodega, resolución y los <strong>{oc.items.length} producto(s)</strong> para que los modifiques.
+              </p>
+              <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                Al guardar la nueva orden modificada, el sistema le asignará automáticamente el <strong>siguiente consecutivo disponible</strong>.
+              </div>
+            </div>
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowAnularModificarModal(false)}
+                disabled={anularYModificar.isPending}
+                className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-xl text-xs font-bold transition-all"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => anularYModificar.mutate()}
+                disabled={anularYModificar.isPending}
+                className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5"
+              >
+                {anularYModificar.isPending ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" /> Anulando...
+                  </>
+                ) : (
+                  <>
+                    <RotateCcw size={14} /> Confirmar: Anular y Modificar
+                  </>
+                )}
               </button>
             </div>
           </div>

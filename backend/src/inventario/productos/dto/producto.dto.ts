@@ -30,6 +30,9 @@ export class CreateProductoDto {
   @IsOptional() @IsInt()
   unidadMedidaId?: number;
 
+  @IsOptional() @IsNumber() @Min(0)
+  valorMedida?: number | null;
+
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0)
   precioBase?: number;
 
@@ -288,6 +291,9 @@ export class UpdateProductoDto {
 
   @IsOptional() @IsInt()
   unidadMedidaId?: number | null;
+
+  @IsOptional() @IsNumber() @Min(0)
+  valorMedida?: number | null;
 
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0)
   precioBase?: number;

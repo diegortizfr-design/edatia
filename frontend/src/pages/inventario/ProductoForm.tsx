@@ -62,7 +62,7 @@ export function ProductoForm() {
 
   const [form, setForm] = useState({
     sku: '', nombre: '', codigoBarras: '', descripcion: '', referencia: '',
-    categoriaId: '', subcategoriaId: '', marcaId: '', unidadMedidaId: '',
+    categoriaId: '', subcategoriaId: '', marcaId: '', unidadMedidaId: '', valorMedida: '',
     precioBase: '0', tipoIva: 'GRAVADO_19',
     manejaBodega: true, manejaLotes: false, manejaSerial: false,
     stockMinimo: '0', stockMaximo: '', puntoReorden: '0',
@@ -125,6 +125,7 @@ export function ProductoForm() {
         subcategoriaId: initSubcatId,
         marcaId: producto.marcaId ? String(producto.marcaId) : '',
         unidadMedidaId: producto.unidadMedidaId ? String(producto.unidadMedidaId) : '',
+        valorMedida: producto.valorMedida !== null && producto.valorMedida !== undefined ? String(Number(producto.valorMedida)) : '',
         precioBase: String(producto.precioBase),
         tipoIva: producto.tipoIva,
         manejaBodega: producto.manejaBodega,
@@ -207,6 +208,7 @@ export function ProductoForm() {
       categoriaId: form.subcategoriaId ? +form.subcategoriaId : (form.categoriaId ? +form.categoriaId : undefined),
       marcaId: form.marcaId ? +form.marcaId : undefined,
       unidadMedidaId: form.unidadMedidaId ? +form.unidadMedidaId : undefined,
+      valorMedida: form.valorMedida !== '' ? Number(form.valorMedida) : null,
       precioBase: +form.precioBase,
       precioWeb: +form.precioBase,
       tipoIva: form.tipoIva,
@@ -509,13 +511,29 @@ export function ProductoForm() {
                   ))}
                 </select>
               </Field>
-              <Field label="Unidad de medida">
-                <select value={form.unidadMedidaId} onChange={e => setForm(f => ({ ...f, unidadMedidaId: e.target.value }))} className={inputCls}>
-                  <option value="">— Seleccionar —</option>
-                  {unidades.filter((u: any) => u.activo).map((u: any) => (
-                    <option key={u.id} value={u.id}>{u.nombre} ({u.abreviatura})</option>
-                  ))}
-                </select>
+              <Field label="Unidad de medida y cantidad">
+                <div className="flex items-center gap-2">
+                  <select value={form.unidadMedidaId} onChange={e => setForm(f => ({ ...f, unidadMedidaId: e.target.value }))} className={inputCls}>
+                    <option value="">— Seleccionar —</option>
+                    {unidades.filter((u: any) => u.activo).map((u: any) => (
+                      <option key={u.id} value={u.id}>{u.nombre} ({u.abreviatura})</option>
+                    ))}
+                  </select>
+                  <div className="relative w-28 shrink-0">
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      placeholder="Ej: 100"
+                      value={form.valorMedida}
+                      onChange={e => setForm(f => ({ ...f, valorMedida: e.target.value }))}
+                      className={`${inputCls} pr-10`}
+                    />
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 uppercase pointer-events-none">
+                      {(unidades as any[]).find((u: any) => String(u.id) === String(form.unidadMedidaId))?.abreviatura || '—'}
+                    </span>
+                  </div>
+                </div>
               </Field>
             </div>
           </div>

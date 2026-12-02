@@ -744,6 +744,7 @@ model Producto {
   marca           Marca?        @relation(fields: [marcaId], references: [id])
   unidadMedidaId  Int?
   unidadMedida    UnidadMedida? @relation(fields: [unidadMedidaId], references: [id])
+  valorMedida     Decimal?      @db.Decimal(12, 3)
 
   costoPromedio   Decimal  @default(0) @db.Decimal(14, 4)
   precioBase      Decimal  @default(0) @db.Decimal(14, 2)

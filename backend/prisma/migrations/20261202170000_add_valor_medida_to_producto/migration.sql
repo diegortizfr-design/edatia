@@ -1,0 +1,1 @@
+ALTER TABLE "Producto" ADD COLUMN IF NOT EXISTS "valorMedida" DECIMAL(12, 3);

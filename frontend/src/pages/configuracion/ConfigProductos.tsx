@@ -188,6 +188,7 @@ const DEFAULT_FORM = {
   grupoId: '',
   subgrupoId: '',
   unidadMedidaId: '',
+  valorMedida: '',
   colorId: '',
   marcaId: '',
   clasificacionId: '',
@@ -367,6 +368,7 @@ export function ConfigProductos() {
         grupoId: p.grupoId ? String(p.grupoId) : '',
         subgrupoId: p.subgrupoId ? String(p.subgrupoId) : '',
         unidadMedidaId: p.unidadMedidaId ? String(p.unidadMedidaId) : '',
+        valorMedida: p.valorMedida !== null && p.valorMedida !== undefined && p.valorMedida !== '' ? String(Number(p.valorMedida)) : '',
         colorId: p.colorId ? String(p.colorId) : '',
         marcaId: p.marcaId ? String(p.marcaId) : '',
         clasificacionId: p.clasificacionId ? String(p.clasificacionId) : '',
@@ -561,7 +563,9 @@ export function ConfigProductos() {
       const marcaNombre = p.marca?.nombre || marcas.find(m => String(m.id) === String(p.extData?.marcaId || p.marcaId))?.nombre || ''
       const grupoNombre = p.grupo?.nombre || grupos.find(g => String(g.id) === String(p.extData?.grupoId || p.grupoId))?.nombre || ''
       const subgrupoNombre = p.subgrupo?.nombre || subgrupos.find(sg => String(sg.id) === String(p.extData?.subgrupoId || p.subgrupoId))?.nombre || ''
-      const unidadMedida = p.unidadMedida?.abreviatura || p.unidadMedida?.nombre || unidades.find(u => String(u.id) === String(p.extData?.unidadMedidaId || p.unidadMedidaId))?.extra || 'UND'
+      const unidadBase = p.unidadMedida?.abreviatura || p.unidadMedida?.nombre || unidades.find(u => String(u.id) === String(p.extData?.unidadMedidaId || p.unidadMedidaId))?.extra || 'UND'
+      const valorMedidaNum = p.valorMedida !== null && p.valorMedida !== undefined && p.valorMedida !== '' ? Number(p.valorMedida) : null
+      const unidadMedida = valorMedidaNum && valorMedidaNum > 0 ? `${valorMedidaNum} ${unidadBase}` : unidadBase
       const costo = Number(p.extData?.costo || p.costo || p.costoPromedio || 0)
       const precio1 = Number(p.extData?.precioBase || p.precioBase || (Array.isArray(p.precios) ? p.precios[0] : 0) || 0)
       const precio2 = Number(Array.isArray(p.precios) ? p.precios[1] : (Array.isArray(p.extData?.precios) ? p.extData.precios[1] : 0) || 0)
@@ -913,6 +917,7 @@ export function ConfigProductos() {
       grupoId: formData.grupoId ? Number(formData.grupoId) : null,
       subgrupoId: formData.subgrupoId ? Number(formData.subgrupoId) : null,
       unidadMedidaId: formData.unidadMedidaId ? Number(formData.unidadMedidaId) : null,
+      valorMedida: formData.valorMedida !== '' && formData.valorMedida !== null && formData.valorMedida !== undefined ? Number(formData.valorMedida) : null,
       colorId: formData.colorId ? Number(formData.colorId) : null,
       marcaId: formData.marcaId ? Number(formData.marcaId) : null,
       clasificacionId: formData.clasificacionId ? Number(formData.clasificacionId) : null,
@@ -1908,17 +1913,41 @@ export function ConfigProductos() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1.5">Unidad de Medida</label>
-                  <select
-                    value={formData.unidadMedidaId}
-                    onChange={e => setFormData(prev => ({ ...prev, unidadMedidaId: e.target.value }))}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 transition-all cursor-pointer"
-                  >
-                    <option value="">-- Seleccionar Unidad --</option>
-                    {unidades.filter(u => u.activo).map(u => (
-                      <option key={u.id} value={u.id}>{u.nombre} ({u.extra || 'und'})</option>
-                    ))}
-                  </select>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1.5 flex items-center justify-between">
+                    <span>Unidad de Medida y Cantidad</span>
+                    {formData.unidadMedidaId && formData.valorMedida && Number(formData.valorMedida) > 0 && (
+                      <span className="text-[10px] font-extrabold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded-md">
+                        {formData.valorMedida} {unidades.find(u => String(u.id) === String(formData.unidadMedidaId))?.extra || ''}
+                      </span>
+                    )}
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={formData.unidadMedidaId}
+                      onChange={e => setFormData(prev => ({ ...prev, unidadMedidaId: e.target.value }))}
+                      className="flex-1 min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 transition-all cursor-pointer"
+                    >
+                      <option value="">-- Seleccionar Unidad --</option>
+                      {unidades.filter(u => u.activo).map(u => (
+                        <option key={u.id} value={u.id}>{u.nombre} ({u.extra || 'und'})</option>
+                      ))}
+                    </select>
+                    <div className="relative w-28 shrink-0">
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        placeholder="Ej: 100"
+                        title="Valor numérico de la medida (Ej: 100 para 100 ML)"
+                        value={formData.valorMedida}
+                        onChange={e => setFormData(prev => ({ ...prev, valorMedida: e.target.value }))}
+                        className="w-full pl-2.5 pr-9 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 transition-all"
+                      />
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-slate-400 uppercase pointer-events-none">
+                        {unidades.find(u => String(u.id) === String(formData.unidadMedidaId))?.extra || '—'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 <div>
