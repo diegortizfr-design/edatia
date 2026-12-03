@@ -2159,6 +2159,22 @@ export class DigitalService {
 
       const isHighMargin = isHighMarginProduct(p);
       const customLabel = isHighMargin ? 'alto_margen' : 'rotacion_regular';
+      const customLabel1 =
+        googleCategory === 'Toys & Games'
+          ? 'jugueteria'
+          : googleCategory === 'Baby & Toddler > Diapering'
+            ? 'panales'
+            : googleCategory === 'Baby & Toddler > Baby Bathing'
+              ? 'bano_aseo'
+              : googleCategory === 'Baby & Toddler > Nursing & Feeding'
+                ? 'alimentacion'
+                : googleCategory === 'Baby & Toddler > Baby Transport'
+                  ? 'paseo'
+                  : googleCategory === 'Apparel & Accessories > Baby & Toddler Clothing'
+                    ? 'ropa_calzado'
+                    : googleCategory === 'Sporting Goods'
+                      ? 'deportes'
+                      : 'otros';
 
       return `    <item>
       <g:id>${xmlEscape(p.sku || String(p.id))}</g:id>
@@ -2174,6 +2190,7 @@ ${additionalImgs.map((img) => `      <g:additional_image_link>${xmlEscape(img)}<
       <g:product_type><![CDATA[${cleanCdata(categoryTree, 750)}]]></g:product_type>
       <g:google_product_category><![CDATA[${cleanCdata(googleCategory, 250)}]]></g:google_product_category>
       <g:custom_label_0>${customLabel}</g:custom_label_0>
+      <g:custom_label_1>${customLabel1}</g:custom_label_1>
 ${p.codigoBarras ? `      <g:gtin>${xmlEscape(p.codigoBarras)}</g:gtin>` : ''}
     </item>`;
     }).join('\n');
@@ -2232,6 +2249,16 @@ ${itemsXml}
           ...(isId ? [{ id: parseInt(cleanSlug, 10) }] : []),
         ],
       },
+      include: {
+        marca: { select: { nombre: true } },
+        stock: {
+          select: {
+            cantidad: true,
+            cantidadReservada: true,
+            bodega: { select: { activo: true } },
+          },
+        },
+      },
     });
 
     const escapeHtml = (str?: string | null) =>
@@ -2252,6 +2279,11 @@ ${itemsXml}
 <body><script>window.location.href = '${baseUrl}';</script></body>
 </html>`;
     }
+
+    const stockDisponible = this.calcularStockDisponible(producto);
+    const availability = stockDisponible > 0 ? 'in stock' : 'out of stock';
+    const brandName = producto.marca?.nombre || (producto.metadataWeb as any)?.marca || nombreTienda;
+    const retailerItemId = producto.sku || String(producto.id);
 
     const pricing = this.resolverPrecioYImpuesto(producto, (config as any)?.reglasPrecios);
     const precio = pricing.precioTotal;
@@ -2297,6 +2329,10 @@ ${itemsXml}
   <meta property="og:url" content="${canonicalUrl}">
   <meta property="product:price:amount" content="${precio}">
   <meta property="product:price:currency" content="COP">
+  <meta property="product:retailer_item_id" content="${escapeHtml(retailerItemId)}">
+  <meta property="product:availability" content="${availability}">
+  <meta property="product:condition" content="new">
+  <meta property="product:brand" content="${escapeHtml(brandName)}">
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
@@ -2304,7 +2340,7 @@ ${itemsXml}
   <meta name="twitter:description" content="${descripcion}">
   <meta name="twitter:image" content="${escapeHtml(imagenUrl)}">
 
-  // Redirección inmediata para usuarios en navegador
+  <!-- Redirección inmediata para usuarios en navegador -->
   <meta http-equiv="refresh" content="0;url=${canonicalUrl}">
 </head>
 <body style="font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;padding:2rem;text-align:center;">
