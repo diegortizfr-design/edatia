@@ -14,6 +14,7 @@ import { extraerAtributosVisuales, buscarHexColor } from '../lib/variantesColore
 import { VideoReelModal, VideoReelItem } from './VideoReelModal'
 import { ShareProductModal } from './ShareProductModal'
 import { appendRefToWhatsAppMessage } from '../lib/referral'
+import { analytics } from '../lib/analytics'
 
 interface ProductDetailPageProps {
   product: Product
@@ -614,6 +615,15 @@ export function ProductDetailPage({
                       href={`https://wa.me/573136546975?text=${whatsappMessage}`}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        analytics.contactoWhatsApp({
+                          id: product.id,
+                          sku: product.sku,
+                          nombre: product.nombre,
+                          precio: effectivePrice,
+                          agotado: isAgotado,
+                        })
+                      }
                       className={`flex-1 py-2.5 sm:py-3 px-3.5 text-white rounded-2xl font-bold text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 active:scale-95 transition-all ${
                         isAgotado
                           ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25 ring-2 ring-emerald-500/20'

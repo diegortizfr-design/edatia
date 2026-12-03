@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { Product, ProductVariant } from '../data/productos'
 import { getActiveReferralCode } from '../lib/referral'
+import { analytics } from '../lib/analytics'
 
 interface CartItem {
   product: Product
@@ -195,7 +196,6 @@ export function CheckoutModal({
 
   const handlePayWithMercadoPago = () => {
     if (!checkoutUrl || !isSafeMpUrl(checkoutUrl)) return
-    onSuccess() // vacía el carrito: el pedido ya quedó registrado
     window.location.href = checkoutUrl
   }
 
@@ -317,6 +317,27 @@ export function CheckoutModal({
       if (paymentMethod === 'mercadopago' && typeof data.checkoutUrl === 'string' && isSafeMpUrl(data.checkoutUrl)) {
         setCheckoutUrl(data.checkoutUrl)
       }
+      const itemsPayload = cartItems.map(item => ({
+        id: item.product.id,
+        sku: item.product.sku,
+        quantity: item.quantity,
+        price: item.variante?.precio ?? item.product.precio,
+      }))
+      if (paymentMethod === 'mercadopago') {
+        if (orderNum) {
+          try {
+            sessionStorage.setItem(
+              `bw_mp_pending_purchase_${orderNum}`,
+              JSON.stringify({ total: appliedTotal, items: itemsPayload }),
+            )
+          } catch {
+            /* ignora error de sessionStorage */
+          }
+        }
+        analytics.agregarInfoPago(appliedTotal, itemsPayload)
+      } else {
+        analytics.compra(appliedTotal, { orderId: orderNum, items: itemsPayload })
+      }
       setIsSuccess(true)
       onSuccess() // Vacía el carrito de compras
 
@@ -403,7 +424,6 @@ export function CheckoutModal({
     setServerEnvio(null)
     setServerTotal(null)
     setIsSuccess(false)
-    onSuccess()
     onClose()
   }
 

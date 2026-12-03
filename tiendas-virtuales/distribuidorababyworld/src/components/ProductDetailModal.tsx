@@ -5,6 +5,7 @@ import { BnplCreditSimulator } from './BnplCreditSimulator'
 import { getOptimizedImageUrl, FALLBACK_IMAGE } from '../lib/imageOptimizer'
 import { extraerAtributosVisuales, buscarHexColor } from '../lib/variantesColores'
 import { appendRefToWhatsAppMessage } from '../lib/referral'
+import { analytics } from '../lib/analytics'
 
 interface ProductDetailModalProps {
   product: Product | null
@@ -373,6 +374,17 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
                 href={`https://wa.me/573136546975?text=${whatsappMessage}`}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => {
+                  if (product) {
+                    analytics.contactoWhatsApp({
+                      id: product.id,
+                      sku: product.sku,
+                      nombre: product.nombre,
+                      precio: effectivePrice,
+                      agotado: isAgotado,
+                    })
+                  }
+                }}
                 className={`p-3 rounded-xl transition-all flex items-center justify-center gap-1.5 text-xs font-bold ${
                   isAgotado
                     ? 'px-4 bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm'

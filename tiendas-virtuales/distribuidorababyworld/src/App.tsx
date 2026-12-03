@@ -21,7 +21,7 @@ import { GoogleMapsIcon } from './components/GoogleMapsIcon'
 import { LocationPinIcon } from './components/LocationPinIcon'
 import { Product, ProductVariant, PRODUCTOS_BABY_WORLD } from './data/productos'
 import { normalizarVideos } from './lib/videoEmbed'
-import { analytics } from './lib/analytics'
+import { analytics, type AnalyticsCartItem } from './lib/analytics'
 import { toCategoryTitleCase, matchesCategoryName } from './lib/categoriaFormat'
 import { ACTIVE_CAMPAIGN } from './constants/seasonalCampaign'
 import { captureReferralFromUrl, getActiveReferralCode } from './lib/referral'
@@ -135,7 +135,9 @@ export function App() {
 
   // Analítica: producto visto al abrir su detalle
   useEffect(() => {
-    if (selectedProduct) analytics.verProducto(selectedProduct.id, selectedProduct.nombre, selectedProduct.precio)
+    if (selectedProduct) {
+      analytics.verProducto(selectedProduct.id, selectedProduct.nombre, selectedProduct.precio, selectedProduct.sku)
+    }
   }, [selectedProduct?.id])
 
   // Retorno desde Mercado Pago (?pago=exito|pendiente|fallido&pedido=PED-xxxx)
@@ -146,6 +148,21 @@ export function App() {
     const pedido = (params.get('pedido') || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 20)
     const ref = pedido ? ` #${pedido}` : ''
     if (estado === 'exito') {
+      if (pedido) {
+        try {
+          const storageKey = `bw_mp_pending_purchase_${pedido}`
+          const raw = sessionStorage.getItem(storageKey)
+          if (raw) {
+            const parsed = JSON.parse(raw) as { total?: number; items?: AnalyticsCartItem[] }
+            if (typeof parsed?.total === 'number' && parsed.total > 0) {
+              analytics.compra(parsed.total, { orderId: pedido, items: parsed.items })
+            }
+            sessionStorage.removeItem(storageKey)
+          }
+        } catch {
+          /* ignora error de sessionStorage */
+        }
+      }
       toast.success(`¡Pago recibido! Tu pedido${ref} está confirmado. Te contactaremos por WhatsApp para el envío.`, {
         duration: 8000, icon: '💳', style: { borderRadius: '1rem', background: '#047857', color: '#fff' }
       })
@@ -410,7 +427,7 @@ export function App() {
     }
     const allowedAdd = Math.min(quantity, effectiveStock - currentQty)
 
-    analytics.agregarCarrito(product.id, `${product.nombre}${varLabel}`, product.precio, allowedAdd)
+    analytics.agregarCarrito(product.id, `${product.nombre}${varLabel}`, selectedVariant?.precio ?? product.precio, allowedAdd, product.sku)
     setCart(prev => {
       const existing = prev.find(item => item.product.id === product.id && item.variante?.id === selectedVariant?.id)
       if (existing) {
@@ -439,6 +456,18 @@ export function App() {
 
   const handleBuyNow = (product: Product, quantity = 1, selectedVariant?: ProductVariant) => {
     handleAddToCart(product, quantity, selectedVariant)
+    const unitPrice = selectedVariant?.precio ?? product.precio
+    const buyItem: AnalyticsCartItem = { id: product.id, sku: product.sku, quantity, price: unitPrice }
+    const cartTotal = cart.reduce((sum, item) => sum + (item.variante?.precio ?? item.product.precio) * item.quantity, 0)
+    analytics.iniciarCheckout(cartTotal + unitPrice * quantity, [
+      ...cart.map(item => ({
+        id: item.product.id,
+        sku: item.product.sku,
+        quantity: item.quantity,
+        price: item.variante?.precio ?? item.product.precio,
+      })),
+      buyItem,
+    ])
     setIsCheckoutOpen(true)
   }
 
@@ -472,7 +501,6 @@ export function App() {
   }
 
   const handleCheckoutSuccess = () => {
-    analytics.compra(cart.reduce((sum, item) => sum + item.product.precio * item.quantity, 0))
     setCart([])
     toast.success('¡Pedido procesado con éxito en Baby-World!', {
       duration: 5000,
@@ -1134,7 +1162,14 @@ export function App() {
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
         onCheckout={() => {
-          analytics.iniciarCheckout(cart.reduce((sum, item) => sum + item.product.precio * item.quantity, 0))
+          const checkoutItems: AnalyticsCartItem[] = cart.map(item => ({
+            id: item.product.id,
+            sku: item.product.sku,
+            quantity: item.quantity,
+            price: item.variante?.precio ?? item.product.precio,
+          }))
+          const checkoutTotal = checkoutItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
+          analytics.iniciarCheckout(checkoutTotal, checkoutItems)
           setIsCartOpen(false)
           setIsCheckoutOpen(true)
         }}

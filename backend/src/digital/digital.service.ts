@@ -2034,6 +2034,72 @@ export class DigitalService {
         .replace(/'/g, '&apos;');
     };
 
+    const ACRONIMOS_META = new Set([
+      'LED', 'USB', 'UV', 'PVC', 'EVA', 'XXL', 'XL', 'RN', '3D', 'RC', 'SPF', 'BPA', 'HD', 'TV',
+    ]);
+    const CONECTORES_META = new Set([
+      'de', 'del', 'la', 'las', 'el', 'los', 'y', 'en', 'con', 'para', 'por', 'a', 'x', 'und',
+    ]);
+
+    const formatMetaTitle = (rawTitle: string | null | undefined, categoryLeaf?: string): string => {
+      let title = String(rawTitle || '').replace(/\s+/g, ' ').trim();
+      if (!title) return 'Producto';
+
+      const letters = title.replace(/[^a-zA-ZÁÉÍÓÚÜÑáéíóúüñ]/g, '');
+      const upperCount = (letters.match(/[A-ZÁÉÍÓÚÜÑ]/g) || []).length;
+      if (letters.length >= 4 && upperCount / letters.length > 0.75) {
+        const words = title.split(' ');
+        title = words
+          .map((w, idx) => {
+            const cleanAlpha = w.replace(/[^a-zA-ZÁÉÍÓÚÜÑáéíóúüñ0-9]/g, '');
+            const upper = cleanAlpha.toUpperCase();
+            if (ACRONIMOS_META.has(upper)) return w.toUpperCase();
+            const lower = w.toLocaleLowerCase('es-CO');
+            if (idx > 0 && CONECTORES_META.has(lower)) return lower;
+            return lower.replace(
+              /^([^a-záéíóúüñ0-9]*)([a-záéíóúüñ])/,
+              (_m, pre: string, ch: string) => `${pre}${ch.toLocaleUpperCase('es-CO')}`,
+            );
+          })
+          .join(' ');
+      }
+
+      if (title.length < 12 && categoryLeaf) {
+        const catTitle = formatMetaTitle(categoryLeaf);
+        if (catTitle && !title.toLowerCase().includes(catTitle.toLowerCase())) {
+          title = `${title} - ${catTitle}`;
+        }
+      }
+      return title;
+    };
+
+    const inferGoogleProductCategory = (categoryTree: string, nombre: string): string => {
+      const texto = `${categoryTree} ${nombre}`
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      if (/(panal|toallit|panit)/.test(texto)) return 'Baby & Toddler > Diapering';
+      if (/(banera|aseo|higiene|shampoo|crema|aceite|colonia|talco|jabon)/.test(texto)) {
+        return 'Baby & Toddler > Baby Bathing';
+      }
+      if (/(tetero|biberon|lactancia|leche|formula|alimenta|chupo|papilla)/.test(texto)) {
+        return 'Baby & Toddler > Nursing & Feeding';
+      }
+      if (/(coche|corral|silla|caminador|cargador|portabebe|cuna|mecedora)/.test(texto)) {
+        return 'Baby & Toddler > Baby Transport';
+      }
+      if (/(juguete|didactic|munec|carro|pista|peluche|burbuj|bloque|rompecabe|sonajero|gimnasio)/.test(texto)) {
+        return 'Toys & Games';
+      }
+      if (/(ropa|calzado|zapato|pijama|conjunto|vestido|media|gorro)/.test(texto)) {
+        return 'Apparel & Accessories > Baby & Toddler Clothing';
+      }
+      if (/(tenis|padel|raqueta|pelota|deport)/.test(texto)) {
+        return 'Sporting Goods';
+      }
+      return 'Baby & Toddler';
+    };
+
     const itemsXml = productosFiltrados.map((p) => {
       const pricing = this.resolverPrecioYImpuesto(p, (config as any)?.reglasPrecios);
       const precio = pricing.precioTotal;
@@ -2079,6 +2145,12 @@ export class DigitalService {
           : p.categoria.nombre;
       }
 
+      const metaTitle = formatMetaTitle(
+        (p.metadataWeb as any)?.tituloWeb || p.nombre,
+        p.categoria?.nombre,
+      );
+      const googleCategory = inferGoogleProductCategory(categoryTree, p.nombre);
+
       // Precios
       let priceTags = `<g:price>${precio.toFixed(2)} COP</g:price>`;
       if (precioAnterior && precioAnterior > precio) {
@@ -2090,8 +2162,8 @@ export class DigitalService {
 
       return `    <item>
       <g:id>${xmlEscape(p.sku || String(p.id))}</g:id>
-      <g:title><![CDATA[${cleanCdata(p.nombre, 150)}]]></g:title>
-      <g:description><![CDATA[${cleanCdata(p.descripcionWeb || p.descripcion || p.nombre, 5000)}]]></g:description>
+      <g:title><![CDATA[${cleanCdata(metaTitle, 150)}]]></g:title>
+      <g:description><![CDATA[${cleanCdata(p.descripcionWeb || p.descripcion || metaTitle, 5000)}]]></g:description>
       <g:link>${xmlEscape(productUrl)}</g:link>
       <g:image_link>${xmlEscape(mainImg)}</g:image_link>
 ${additionalImgs.map((img) => `      <g:additional_image_link>${xmlEscape(img)}</g:additional_image_link>`).join('\n')}
@@ -2100,6 +2172,7 @@ ${additionalImgs.map((img) => `      <g:additional_image_link>${xmlEscape(img)}<
       <g:availability>${availability}</g:availability>
       ${priceTags}
       <g:product_type><![CDATA[${cleanCdata(categoryTree, 750)}]]></g:product_type>
+      <g:google_product_category><![CDATA[${cleanCdata(googleCategory, 250)}]]></g:google_product_category>
       <g:custom_label_0>${customLabel}</g:custom_label_0>
 ${p.codigoBarras ? `      <g:gtin>${xmlEscape(p.codigoBarras)}</g:gtin>` : ''}
     </item>`;

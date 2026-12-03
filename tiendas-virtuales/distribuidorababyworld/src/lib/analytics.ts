@@ -13,6 +13,34 @@ declare global {
 
 type TipoEvento = 'VISITA' | 'VISITA_ALIADOS' | 'VER_PRODUCTO' | 'AGREGAR_CARRITO' | 'INICIO_CHECKOUT'
 
+export interface AnalyticsCartItem {
+  id: number
+  sku?: string
+  quantity: number
+  price: number
+}
+
+const normalizeContentId = (id: number, sku?: string): string => (sku && sku.trim()) || String(id)
+
+const buildFbItemsPayload = (items?: AnalyticsCartItem[]) => {
+  if (!items?.length) return {}
+  const contentIds: string[] = []
+  const contents: Array<{ id: string; quantity: number; item_price: number }> = []
+  let numItems = 0
+  for (const item of items) {
+    const cid = normalizeContentId(item.id, item.sku)
+    contentIds.push(cid)
+    contents.push({ id: cid, quantity: item.quantity, item_price: item.price })
+    numItems += item.quantity
+  }
+  return {
+    content_type: 'product',
+    content_ids: contentIds,
+    contents,
+    num_items: numItems,
+  }
+}
+
 // El ID de GA4 (G-XXXXXXXXXX) se define en el build: VITE_GA_MEASUREMENT_ID. Si no existe, GA4 queda desactivado.
 const GA_ID = (import.meta.env.VITE_GA_MEASUREMENT_ID as string | undefined) || ''
 const GA_ID_VALIDO = /^G-[A-Z0-9]{6,12}$/.test(GA_ID)
@@ -177,10 +205,11 @@ export const analytics = {
     enviarEventoPropio('VISITA_ALIADOS')
   },
   verProducto(id: number, nombre: string, precio: number, sku?: string) {
+    const cid = normalizeContentId(id, sku)
     enviarEventoPropio('VER_PRODUCTO', id)
-    enviarGA('view_item', { currency: 'COP', value: precio, items: [{ item_id: String(id), item_name: nombre, price: precio }] })
+    enviarGA('view_item', { currency: 'COP', value: precio, items: [{ item_id: cid, item_name: nombre, price: precio }] })
     enviarFB('ViewContent', {
-      content_ids: [sku || String(id)],
+      content_ids: [cid],
       content_name: nombre,
       content_type: 'product',
       value: precio,
@@ -188,36 +217,83 @@ export const analytics = {
     })
   },
   agregarCarrito(id: number, nombre: string, precio: number, cantidad: number, sku?: string) {
+    const cid = normalizeContentId(id, sku)
     enviarEventoPropio('AGREGAR_CARRITO', id)
-    enviarGA('add_to_cart', { currency: 'COP', value: precio * cantidad, items: [{ item_id: String(id), item_name: nombre, price: precio, quantity: cantidad }] })
+    enviarGA('add_to_cart', { currency: 'COP', value: precio * cantidad, items: [{ item_id: cid, item_name: nombre, price: precio, quantity: cantidad }] })
     enviarFB('AddToCart', {
-      content_ids: [sku || String(id)],
+      content_ids: [cid],
+      contents: [{ id: cid, quantity: cantidad, item_price: precio }],
+      num_items: cantidad,
       content_name: nombre,
       content_type: 'product',
       value: precio * cantidad,
       currency: 'COP',
     })
   },
-  iniciarCheckout(valor: number) {
+  iniciarCheckout(valor: number, items?: AnalyticsCartItem[]) {
     enviarEventoPropio('INICIO_CHECKOUT')
     enviarGA('begin_checkout', { currency: 'COP', value: valor })
     enviarFB('InitiateCheckout', {
+      ...buildFbItemsPayload(items),
       value: valor,
       currency: 'COP',
     })
   },
-  compra(valor: number) {
-    enviarGA('purchase', { currency: 'COP', value: valor, transaction_id: `bw-${Date.now()}` })
+  agregarInfoPago(valor: number, items?: AnalyticsCartItem[]) {
+    if (!valor || valor <= 0) return
+    enviarGA('add_payment_info', { currency: 'COP', value: valor })
+    enviarFB('AddPaymentInfo', {
+      ...buildFbItemsPayload(items),
+      value: valor,
+      currency: 'COP',
+    })
+  },
+  compra(valor: number, opts?: { orderId?: string; items?: AnalyticsCartItem[] }) {
+    if (!valor || valor <= 0) return
+    const orderId = opts?.orderId?.trim()
+    if (orderId) {
+      try {
+        const key = `bw_purchase_tracked_${orderId}`
+        if (sessionStorage.getItem(key)) return
+        sessionStorage.setItem(key, '1')
+      } catch {
+        /* sin sessionStorage: se envía igualmente */
+      }
+    }
+    enviarGA('purchase', { currency: 'COP', value: valor, transaction_id: orderId || `bw-${Date.now()}` })
     enviarFB('Purchase', {
+      ...buildFbItemsPayload(opts?.items),
       value: valor,
       currency: 'COP',
     })
   },
-  verVideo(id: number, nombre: string, plataforma: string) {
+  contactoWhatsApp(producto?: { id: number; sku?: string; nombre: string; precio: number; agotado?: boolean }) {
+    if (producto) {
+      const cid = normalizeContentId(producto.id, producto.sku)
+      enviarGA('generate_lead', {
+        currency: 'COP',
+        value: producto.precio,
+        lead_source: producto.agotado ? 'whatsapp_agotado' : 'whatsapp_producto',
+        items: [{ item_id: cid, item_name: producto.nombre, price: producto.precio }],
+      })
+      enviarFB('Contact', {
+        content_ids: [cid],
+        content_name: producto.nombre,
+        content_type: 'product',
+        value: producto.precio,
+        currency: 'COP',
+      })
+      return
+    }
+    enviarGA('generate_lead', { lead_source: 'whatsapp_general' })
+    enviarFB('Contact')
+  },
+  verVideo(id: number, nombre: string, plataforma: string, sku?: string) {
+    const cid = normalizeContentId(id, sku)
     enviarEventoPropio('VER_PRODUCTO', id)
-    enviarGA('view_video', { items: [{ item_id: String(id), item_name: nombre, video_platform: plataforma }] })
+    enviarGA('view_video', { items: [{ item_id: cid, item_name: nombre, video_platform: plataforma }] })
     enviarFB('ViewContent', {
-      content_ids: [String(id)],
+      content_ids: [cid],
       content_name: `${nombre} (Video ${plataforma})`,
       content_type: 'product',
     })

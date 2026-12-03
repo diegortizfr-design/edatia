@@ -79,7 +79,7 @@ export function VideoReelModal({
 
   useEffect(() => {
     if (item?.product) {
-      analytics.verVideo(item.product.id, item.product.nombre, item.video.plataforma)
+      analytics.verVideo(item.product.id, item.product.nombre, item.video.plataforma, item.product.sku)
     }
   }, [index]) // eslint-disable-line react-hooks/exhaustive-deps
 
