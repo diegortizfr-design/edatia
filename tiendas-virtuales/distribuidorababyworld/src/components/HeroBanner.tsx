@@ -29,13 +29,13 @@ export function HeroBanner({ onOpenFamiliaRegistro, onOpenLocation, onOpenBnplIn
 
   const slides: Slide[] = [
     {
-      id: 'black-friday',
-      src: '/banner-black-friday.webp?v=7',
-      alt: 'Black Friday en Baby World: ¡Hasta 60% de descuento en Juguetería! Aplica en referencias seleccionadas.',
-      ariaLabel: 'Black Friday Baby World: Hasta 60% de descuento en juguetería. Aplica en referencias seleccionadas.',
-      mobileText: '🔥 Black Friday: Hasta 60% OFF en Juguetes',
-      mobileCta: 'Ver juguetes',
-      mobileGradient: 'from-amber-500 via-rose-600 to-slate-950',
+      id: 'temporada',
+      src: '/banner-temporada.webp?v=1',
+      alt: 'Descuentos de Temporada en Baby World: ¡Hasta el 60% de descuento! Aplica en referencias seleccionadas.',
+      ariaLabel: 'Descuentos de Temporada Baby World: Hasta 60% de descuento en juguetería seleccionada.',
+      mobileText: '🎄 Descuentos de Temporada: Hasta 60% OFF',
+      mobileCta: 'Ver ofertas',
+      mobileGradient: 'from-rose-700 via-red-600 to-emerald-700',
       mobileIcon: 'sparkles' as const,
       onClick: () => {
         if (onSelectCategory) {

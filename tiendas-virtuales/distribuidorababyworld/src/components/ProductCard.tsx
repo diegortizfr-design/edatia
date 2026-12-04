@@ -79,9 +79,9 @@ export function ProductCard({ product, onAddToCart, onViewDetails, onShare, prio
               Agotado
             </span>
           ) : discountPercent ? (
-            <span className="bg-gradient-to-r from-slate-950 via-slate-900 to-amber-950 text-amber-300 border border-amber-400/40 font-black text-[8px] sm:text-[9px] px-2 py-0.5 rounded-full shadow-xs flex items-center gap-1 shrink-0">
-              <span>🔥</span>
-              <span className="tracking-tight">BLACK FRIDAY -{discountPercent}%</span>
+            <span className="bg-gradient-to-r from-rose-700 to-red-700 text-white border border-rose-300/40 font-black text-[8px] sm:text-[9px] px-2 py-0.5 rounded-full shadow-xs flex items-center gap-1 shrink-0">
+              <span>🎄</span>
+              <span className="tracking-tight">TEMPORADA -{discountPercent}%</span>
             </span>
           ) : <span />}
 

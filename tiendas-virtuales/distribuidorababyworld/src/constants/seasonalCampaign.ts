@@ -22,23 +22,24 @@ export interface SeasonalCampaign {
  * esta configuración o seleccionar uno de los preajustes de abajo.
  */
 export const ACTIVE_CAMPAIGN: SeasonalCampaign = {
-  id: 'black-friday',
+  id: 'temporada',
   active: true,
-  categoryName: '🔥 Black Friday',
-  badgeText: 'Black Friday',
-  icon: '🔥',
-  title: '🔥 Black Friday',
-  subtitle: 'Hasta 60% OFF en referencias seleccionadas',
+  categoryName: '🎄 Descuentos de Temporada',
+  badgeText: 'Temporada',
+  icon: '🎄',
+  title: '🎄 Descuentos de Temporada',
+  subtitle: 'Hasta 60% OFF en juguetería y referencias seleccionadas',
   actionText: 'Ver ofertas',
-  gradient: 'from-slate-950 via-slate-900 to-amber-950',
-  borderColor: 'border-amber-400/30 hover:border-amber-400',
-  accentColor: 'text-amber-300',
-  ringColor: 'hover:ring-amber-400',
+  gradient: 'from-rose-700 via-red-700 to-emerald-800',
+  borderColor: 'border-rose-300/40 hover:border-rose-400',
+  accentColor: 'text-amber-200',
+  ringColor: 'hover:ring-rose-400',
   isCampaignProduct: (p: Product) =>
     Boolean(
       (p.precioAnterior && p.precioAnterior > p.precio) ||
       p.categoria?.toLowerCase().includes('juguet') ||
-      p.categoria?.toLowerCase().includes('black')
+      p.categoria?.toLowerCase().includes('temporada') ||
+      p.categoria?.toLowerCase().includes('navidad')
     ),
 }
 
@@ -46,6 +47,20 @@ export const ACTIVE_CAMPAIGN: SeasonalCampaign = {
  * Plantillas listas para usar en futuras temporadas comerciales
  */
 export const SEASONAL_PRESETS: Record<string, Omit<SeasonalCampaign, 'isCampaignProduct'>> = {
+  'temporada': {
+    id: 'temporada',
+    active: true,
+    categoryName: '🎄 Descuentos de Temporada',
+    badgeText: 'Temporada',
+    icon: '🎄',
+    title: '🎄 Descuentos de Temporada',
+    subtitle: 'Hasta 60% OFF en juguetería y referencias seleccionadas',
+    actionText: 'Ver ofertas',
+    gradient: 'from-rose-700 via-red-700 to-emerald-800',
+    borderColor: 'border-rose-300/40 hover:border-rose-400',
+    accentColor: 'text-amber-200',
+    ringColor: 'hover:ring-rose-400',
+  },
   'black-friday': {
     id: 'black-friday',
     active: true,

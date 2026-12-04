@@ -91,20 +91,26 @@ export function App() {
   const [isCategoriesModalOpen, setIsCategoriesModalOpen] = useState(false)
   const [sharingProduct, setSharingProduct] = useState<Product | null>(null)
 
-  // Mostrar modal de anuncio Black Friday al abrir la tienda (1 vez por sesión)
+  // Mostrar modal de anuncio Descuentos de Temporada solo en el Home (1 vez por sesión; no interrumpe tráfico directo a producto)
   useEffect(() => {
     captureReferralFromUrl()
     const cleanPath = window.location.pathname.replace(/\/+$/, '')
-    const isDirectRoute = cleanPath === '/familia' || cleanPath === '/registro' || cleanPath === '/aliados' || cleanPath === '/vendedores' || window.location.search.includes('pago=')
+    const isDirectRoute =
+      cleanPath === '/familia' ||
+      cleanPath === '/registro' ||
+      cleanPath === '/aliados' ||
+      cleanPath === '/vendedores' ||
+      cleanPath.startsWith('/producto/') ||
+      window.location.search.includes('pago=')
     if (isDirectRoute) return
 
-    const hasShown = sessionStorage.getItem('babyworld_promo_black_friday_shown')
+    const hasShown = sessionStorage.getItem('babyworld_promo_temporada_shown')
     const forcePromo = new URLSearchParams(window.location.search).get('promo') === 'true'
 
     if (!hasShown || forcePromo) {
       const timer = setTimeout(() => {
         setIsPromoModalOpen(true)
-        sessionStorage.setItem('babyworld_promo_black_friday_shown', 'true')
+        sessionStorage.setItem('babyworld_promo_temporada_shown', 'true')
       }, 700)
       return () => clearTimeout(timer)
     }
@@ -1204,7 +1210,7 @@ export function App() {
           />
         )}
 
-        {/* Modal Anuncio Promocional (Black Friday Juguetería) */}
+        {/* Modal Anuncio Promocional (Descuentos de Temporada) */}
         {isPromoModalOpen && (
           <PromoAnnouncementModal
             isOpen={isPromoModalOpen}
