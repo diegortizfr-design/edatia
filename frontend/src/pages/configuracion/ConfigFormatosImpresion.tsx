@@ -407,6 +407,11 @@ export function ConfigFormatosImpresion() {
                   {current.piePagina}
                 </div>
               )}
+              <div className="mt-2 pt-1.5 border-t border-dotted border-slate-200 text-[5.5px] text-slate-400 text-center leading-tight space-y-0.5">
+                <div>Edatia ERP · www.edatia.com</div>
+                <div>3506659930 · contacto@edatia.com</div>
+                <div>¿Necesitas un software contable y de facturación? Contáctanos</div>
+              </div>
             </div>
           )}
 

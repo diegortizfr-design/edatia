@@ -311,6 +311,15 @@ export function imprimirTirillaVentaPos(opts: {
           font-size: ${Math.max(9, fontSizePx - 1)}px;
           white-space: pre-line;
         }
+        .software-credit {
+          margin-top: 8px;
+          padding-top: 4px;
+          border-top: 1px dotted #888;
+          text-align: center;
+          font-size: ${es58mm ? 7.5 : 8}px;
+          line-height: 1.25;
+          color: #444;
+        }
       </style>
     </head>
     <body>
@@ -361,6 +370,11 @@ export function imprimirTirillaVentaPos(opts: {
 
       <div class="line"></div>
       <div class="center pie-pagina">${escapeHtml(piePaginaTexto)}</div>
+      <div class="software-credit">
+        <div>Edatia ERP · www.edatia.com</div>
+        <div>3506659930 · contacto@edatia.com</div>
+        <div>¿Necesitas un software contable y de facturación? Contáctanos</div>
+      </div>
       <br/><br/>
     </body>
     </html>
