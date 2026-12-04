@@ -187,7 +187,17 @@ export function ProductDetailPage({
     )
   )
 
-  // Similar/Related products (excluding current product)
+  const whatsappHref = `https://wa.me/573136546975?text=${whatsappMessage}`
+
+  const handleWhatsAppClick = () => {
+    analytics.contactoWhatsApp({
+      id: product.id,
+      sku: product.sku,
+      nombre: product.nombre,
+      precio: effectivePrice,
+      agotado: isAgotado,
+    })
+  }
   const similarProducts = allProducts
     .filter(p => p.id !== product.id && (p.categoria === product.categoria || p.subcategoria === product.subcategoria))
     .slice(0, 6)
@@ -201,7 +211,7 @@ export function ProductDetailPage({
       ]
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] pb-24 md:pb-16 animate-in fade-in duration-200">
+    <div className="min-h-screen bg-[#F8FAFC] pb-24 lg:pb-16 animate-in fade-in duration-200">
       {/* Top Breadcrumb & Navigation Bar */}
       <div className="bg-white border-b border-slate-100 sticky top-14 sm:top-20 z-30 shadow-sm">
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between">
@@ -239,9 +249,9 @@ export function ProductDetailPage({
       </div>
 
       {/* Main Product Container */}
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-8">
-        <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-8 lg:p-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 items-start">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-5">
+        <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-6 lg:p-7">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-8 items-start">
             
             {/* Product Image Stage con Lupa Interactiva */}
             <div className="lg:col-span-7 lg:col-start-1 lg:row-start-1 space-y-4">
@@ -254,7 +264,7 @@ export function ProductDetailPage({
                 onMouseEnter={() => setIsHovering(true)}
                 onMouseLeave={() => setIsHovering(false)}
                 onMouseMove={handleMouseMove}
-                className="aspect-square bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200/90 shadow-xs flex items-center justify-center relative group cursor-crosshair select-none"
+                className="w-full h-[300px] sm:h-[420px] lg:h-auto lg:aspect-square bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200/90 shadow-xs flex items-center justify-center relative group cursor-crosshair select-none"
               >
                 <img
                   src={getOptimizedImageUrl(currentImage, 1000)}
@@ -396,8 +406,8 @@ export function ProductDetailPage({
             </div>
 
             {/* Product Info & Actions (Zona de Compra Sticky en Desktop) */}
-            <div className="lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24 space-y-4 sm:space-y-5">
-              <div className="space-y-3">
+            <div className="lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24 space-y-3 sm:space-y-3.5">
+              <div className="space-y-2.5">
                 {/* Category & Rating */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-[11px] sm:text-xs font-bold bg-sky-50 text-sky-700 border border-sky-100 px-3 py-1 rounded-full uppercase tracking-wider">
@@ -438,10 +448,10 @@ export function ProductDetailPage({
                   <span className="text-slate-400 font-medium">• Pago contra entrega</span>
                 </div>
 
-                {/* Price Breakdown: Subtotal + Impuesto (IVA) = Total */}
-                <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 space-y-2">
+                {/* Bloque de Precio Compacto */}
+                <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-3 sm:p-3.5 space-y-1.5">
                   {effectivePrecioAnterior && effectivePrecioAnterior > effectivePrice && (
-                    <div className="flex items-center justify-between gap-1.5 flex-wrap text-xs text-amber-950 bg-gradient-to-r from-amber-50 to-amber-100/60 border border-amber-200/80 px-3 py-1.5 rounded-xl font-bold">
+                    <div className="flex items-center justify-between gap-1.5 flex-wrap text-xs text-amber-950 bg-gradient-to-r from-amber-50 to-amber-100/60 border border-amber-200/80 px-2.5 py-1 rounded-xl font-bold">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-slate-400 line-through text-xs font-semibold">{fmtPrice(effectivePrecioAnterior)}</span>
                         <span className="bg-gradient-to-r from-slate-950 to-slate-900 text-amber-300 border border-amber-400/40 text-[10px] px-2 py-0.5 rounded-full font-black flex items-center gap-1 shadow-xs shrink-0">
@@ -454,33 +464,29 @@ export function ProductDetailPage({
                       </span>
                     </div>
                   )}
-                  <div className="flex items-center justify-between text-xs text-slate-600">
-                    <span>Subtotal producto:</span>
-                    <span className="font-bold text-slate-800">{fmtPrice(effectiveSubtotal)}</span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-slate-600">
-                    <span>
-                      {product.ivaPct > 0
-                        ? `Impuesto (IVA ${product.ivaPct}%):`
-                        : 'Impuesto (Exento / Excluido):'}
-                    </span>
-                    <span className="font-bold text-slate-800">{fmtPrice(effectiveImpuesto)}</span>
-                  </div>
-                  <div className="pt-2 border-t border-slate-200 flex items-baseline justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Total (Precio + Impuesto)
-                    </span>
+
+                  <div className="flex items-baseline justify-between gap-2 flex-wrap">
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                      <span className="text-2xl sm:text-[28px] font-black text-slate-900 tracking-tight leading-none">
                         {fmtPrice(effectivePrice)}
                       </span>
                       <span className="text-[10px] text-slate-400 font-bold uppercase">COP</span>
                     </div>
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {product.ivaPct > 0 ? `IVA ${product.ivaPct}% incluido` : 'Exento de IVA'}
+                    </span>
                   </div>
+
+                  {product.ivaPct > 0 && (
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200/70">
+                      <span>Subtotal: <strong className="text-slate-700">{fmtPrice(effectiveSubtotal)}</strong></span>
+                      <span>IVA ({product.ivaPct}%): <strong className="text-slate-700">{fmtPrice(effectiveImpuesto)}</strong></span>
+                    </div>
+                  )}
                 </div>
 
-                {/* Simulador de Cuotas Addi y Sistecrédito */}
-                <BnplCreditSimulator price={effectivePrice} className="my-2" />
+                {/* Resumen inline de cuotas Addi y Sistecrédito (abre modal informativo) */}
+                <BnplCreditSimulator price={effectivePrice} variant="pill" className="my-1" />
 
                 {/* Selector de Variantes (Colores y Tallas) */}
                 {product.variantes && product.variantes.length > 0 && (
@@ -547,7 +553,7 @@ export function ProductDetailPage({
                 )}
 
                 {/* Purchase Actions Container (Zona de Compra Inmediata) */}
-                <div className="space-y-2.5 pt-3 border-t border-slate-100">
+                <div className="space-y-2 pt-2 border-t border-slate-100">
                   {!isAgotado ? (
                     <div className="space-y-2">
                       {/* Botón Principal: Comprar Ahora (Express Checkout) */}
@@ -612,18 +618,10 @@ export function ProductDetailPage({
                   {/* Acciones Secundarias: WhatsApp + Compartir */}
                   <div className="flex items-center gap-2">
                     <a
-                      href={`https://wa.me/573136546975?text=${whatsappMessage}`}
+                      href={whatsappHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      onClick={() =>
-                        analytics.contactoWhatsApp({
-                          id: product.id,
-                          sku: product.sku,
-                          nombre: product.nombre,
-                          precio: effectivePrice,
-                          agotado: isAgotado,
-                        })
-                      }
+                      onClick={handleWhatsAppClick}
                       className={`flex-1 py-2.5 sm:py-3 px-3.5 text-white rounded-2xl font-bold text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 active:scale-95 transition-all ${
                         isAgotado
                           ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25 ring-2 ring-emerald-500/20'
@@ -672,6 +670,9 @@ export function ProductDetailPage({
                       <span>Pago Contra Entrega</span>
                     </div>
                   </div>
+
+                  {/* Simulador completo de Cuotas Addi y Sistecrédito */}
+                  <BnplCreditSimulator price={effectivePrice} className="pt-1" />
                 </div>
               </div>
             </div>
@@ -783,29 +784,6 @@ export function ProductDetailPage({
             ))}
           </div>
         </div>
-      </div>
-
-      {/* Floating Sticky Mobile Buy Bar */}
-      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.08)] flex items-center justify-between gap-3.5">
-        <div className="min-w-0">
-          <span className="text-[10px] text-slate-400 font-bold block uppercase leading-none">Total</span>
-          <span className="text-base font-black text-slate-900 truncate block mt-0.5">
-            {fmtPrice(effectivePrice * quantity)}
-          </span>
-        </div>
-
-        <button
-          onClick={handleAdd}
-          disabled={isAgotado}
-          className={`flex-1 py-3 px-4 active:scale-95 text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 transition-all ${
-            isAgotado
-              ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
-              : 'bg-slate-900 hover:bg-slate-800'
-          }`}
-        >
-          <ShoppingBag size={16} />
-          <span>{isAgotado ? 'Agotado' : 'Añadir a la Bolsa'}</span>
-        </button>
       </div>
 
       {/* ── MODAL LIGHTBOX / ZOOM EN PANTALLA COMPLETA ── */}
@@ -930,6 +908,60 @@ export function ProductDetailPage({
           setSharingRelatedProduct(null)
         }}
       />
+
+      {/* ── BARRA FIJA INFERIOR DE COMPRA RÁPIDA EN MÓVIL / TABLET ── */}
+      {!isLightboxOpen && videoModalIndex === null && (
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-3.5 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(15,23,42,0.08)]">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <div className="flex items-baseline gap-1">
+                <span className="text-base font-black text-slate-900 tracking-tight leading-none">
+                  {fmtPrice(effectivePrice * quantity)}
+                </span>
+                <span className="text-[9px] font-bold text-slate-400 uppercase">COP</span>
+              </div>
+              <p className={`text-[10px] font-semibold truncate mt-0.5 ${isAgotado ? 'text-rose-600' : 'text-emerald-600'}`}>
+                {isAgotado ? 'Agotado temporalmente' : 'Pago contra entrega'}
+              </p>
+            </div>
+
+            {!isAgotado ? (
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleWhatsAppClick}
+                  className="p-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl shadow-sm active:scale-95 transition-all"
+                  title="Asesoría o pedido por WhatsApp"
+                  aria-label="Asesoría o pedido por WhatsApp"
+                >
+                  <MessageCircle size={18} />
+                </a>
+                <button
+                  type="button"
+                  onClick={handleBuyNow}
+                  className="py-2.5 px-4 bg-gradient-to-r from-sky-500 to-sky-600 hover:from-sky-600 hover:to-sky-700 text-white rounded-xl font-extrabold text-xs uppercase tracking-wider shadow-md shadow-sky-500/20 flex items-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+                >
+                  <Zap size={14} className="fill-current text-amber-300" />
+                  <span>Comprar Ahora</span>
+                </button>
+              </div>
+            ) : (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleWhatsAppClick}
+                className="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5 active:scale-95 transition-all shrink-0"
+              >
+                <MessageCircle size={15} />
+                <span>Consultar por WhatsApp</span>
+              </a>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

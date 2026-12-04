@@ -1138,8 +1138,8 @@ export function App() {
       {/* Floating Social Media Dock (Oculto en el portal de Aliados para no pisar tarjetas) */}
       {!showAliadosPortal && <FloatingSocialDock />}
 
-      {/* Floating WhatsApp Button (Oculto en la vista de formulario o portal aliados para no estorbar en móvil) */}
-      {!showFamiliaForm && !showAliadosPortal && <FloatingWhatsAppButton phone="573136546975" />}
+      {/* Floating WhatsApp Button (Oculto en ficha de producto, formulario o portal aliados para no tapar los botones de compra) */}
+      {!selectedProduct && !showFamiliaForm && !showAliadosPortal && <FloatingWhatsAppButton phone="573136546975" />}
 
       {/* Sticky Mobile Bottom Navigation (Only visible on smartphones in catalog view) */}
       {!selectedProduct && !showFamiliaForm && !showAliadosPortal && (
