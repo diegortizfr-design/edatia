@@ -29,7 +29,7 @@ export function Navbar({
 }: NavbarProps) {
   return (
     <>
-      {/* Dynamic Black Friday Top Bar with Live Urgency Countdown & Rotating Promos */}
+      {/* Dynamic Seasonal Top Bar with Live Christmas Countdown & Rotating Promos */}
       <BlackDaysTopBar onPromoClick={onPromoClick} />
 
       {/* Encabezado Fijo de Navegación (Sticky) */}
