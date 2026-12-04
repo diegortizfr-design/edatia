@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { getFormatosImpresion, updateFormatoImpresion } from '../../services/erp.service'
-import { getEmpresaConfig } from '../../services/configuracion.service'
+import { getEmpresaConfig, getSucursales } from '../../services/configuracion.service'
 import { getMediaUrl } from '../../services/api'
 
 interface FormatoConfig {
@@ -73,6 +73,11 @@ export function ConfigFormatosImpresion() {
     queryFn: getEmpresaConfig,
   })
 
+  const { data: sucursales = [] } = useQuery({
+    queryKey: ['sucursales'],
+    queryFn: getSucursales,
+  })
+
   const logoEmpresaSrc = (() => {
     const raw = empresaConfig?.logo
     if (!raw || typeof raw !== 'string') return null
@@ -81,12 +86,19 @@ export function ConfigFormatosImpresion() {
     if (t.startsWith('data:') || t.startsWith('http://') || t.startsWith('https://')) return t
     return getMediaUrl(t)
   })()
-  const nombreEmpresaPreview = empresaConfig?.nombreComercial || empresaConfig?.nombre || 'MI EMPRESA S.A.S.'
+  const sucursalPreview = Array.isArray(sucursales) && sucursales.length > 0 ? sucursales[0] : null
+  const sucursalNombrePreview = sucursalPreview?.nombre || 'SUCURSAL PRINCIPAL'
+  const razonSocialPreview = empresaConfig?.nombre || empresaConfig?.nombreComercial || 'MI EMPRESA S.A.S.'
   const nitEmpresaPreview = empresaConfig?.nit
     ? (empresaConfig?.digitoVerificacion && !String(empresaConfig.nit).includes('-')
         ? `${empresaConfig.nit}-${empresaConfig.digitoVerificacion}`
         : empresaConfig.nit)
     : '900.123.456-7'
+  const correoPreview = sucursalPreview?.correo || empresaConfig?.correoFacturacion || empresaConfig?.email || 'contacto@empresa.com'
+  const dirPreview = [
+    sucursalPreview?.direccion || empresaConfig?.direccion || 'Calle Principal # 10-20',
+    [sucursalPreview?.municipio || empresaConfig?.municipio, sucursalPreview?.departamento || empresaConfig?.departamento].filter(Boolean).join(' - '),
+  ].filter(Boolean).join(' · ')
 
   // Sync BD data into local state
   useEffect(() => {
@@ -288,21 +300,24 @@ export function ConfigFormatosImpresion() {
           <div className="pt-4 border-t border-slate-100 space-y-4">
             <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest">Textos Personalizados</h4>
             <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wider">Encabezado Adicional</label>
+              <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wider">Encabezado Adicional (Opcional)</label>
+              <p className="text-[11px] text-slate-400">
+                Aparece después del logo, sucursal, razón social, NIT, correo y dirección. Déjalo vacío si no deseas texto extra arriba.
+              </p>
               <input
                 type="text"
                 value={current.encabezado}
                 onChange={e => handleChange('encabezado', e.target.value)}
-                placeholder="Ej. DOCUMENTO OFICIAL DE FACTURACIÓN"
+                placeholder="Ej. PUNTO DE VENTA AUTORIZADO"
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500"
               />
             </div>
             <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wider">Pie de Página</label>
+              <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wider">Pie de Página (Final de la tirilla / documento)</label>
               <textarea
                 value={current.piePagina}
                 onChange={e => handleChange('piePagina', e.target.value)}
-                placeholder="Términos comerciales o agradecimiento..."
+                placeholder="Términos comerciales, régimen o mensaje de agradecimiento..."
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 h-24 resize-none"
               />
             </div>
@@ -327,12 +342,12 @@ export function ConfigFormatosImpresion() {
                 <div>
                   {current.mostrarLogo && (
                     logoEmpresaSrc ? (
-                      <img src={logoEmpresaSrc} alt={nombreEmpresaPreview} className="h-9 max-w-[110px] object-contain mb-1.5" />
+                      <img src={logoEmpresaSrc} alt={razonSocialPreview} className="h-9 max-w-[110px] object-contain mb-1.5" />
                     ) : (
                       <div className="h-6 w-16 bg-slate-100 rounded flex items-center justify-center text-[7px] text-slate-400 font-bold border border-dashed border-slate-200 mb-1">LOGO</div>
                     )
                   )}
-                  <div className="font-extrabold text-xs text-slate-900 leading-tight">{nombreEmpresaPreview}</div>
+                  <div className="font-extrabold text-xs text-slate-900 leading-tight">{razonSocialPreview}</div>
                   <div className="text-[8px] text-slate-400 leading-tight">NIT: {nitEmpresaPreview}</div>
                 </div>
                 <div className="text-right">
@@ -359,23 +374,26 @@ export function ConfigFormatosImpresion() {
 
           {(activeFormat === 'TIRILLA_80' || activeFormat === 'TIRILLA_58') && (
             <div className={`bg-white text-slate-800 rounded-xl p-4 shadow-lg text-[9px] leading-relaxed mx-auto font-mono ${
-              activeFormat === 'TIRILLA_80' ? 'max-w-[200px]' : 'max-w-[160px]'
+              activeFormat === 'TIRILLA_80' ? 'max-w-[220px]' : 'max-w-[175px]'
             }`}>
               <div className="text-center space-y-0.5">
                 {current.mostrarLogo && (
                   logoEmpresaSrc ? (
                     <img
                       src={logoEmpresaSrc}
-                      alt={nombreEmpresaPreview}
+                      alt={razonSocialPreview}
                       className={`object-contain mx-auto mb-1.5 ${activeFormat === 'TIRILLA_80' ? 'max-h-12 max-w-[130px]' : 'max-h-10 max-w-[100px]'}`}
                     />
                   ) : (
                     <div className="h-6 w-12 bg-slate-100 rounded flex items-center justify-center text-[7px] text-slate-400 font-bold border border-dashed border-slate-200 mx-auto mb-1">LOGO</div>
                   )
                 )}
-                <div className="font-extrabold text-[10px] text-slate-950">{nombreEmpresaPreview}</div>
-                <div className="text-[7px] text-slate-500">NIT: {nitEmpresaPreview}</div>
-                {current.encabezado && <div className="text-[7px] font-semibold">{current.encabezado}</div>}
+                <div className="font-extrabold text-[10px] text-slate-950">{sucursalNombrePreview}</div>
+                <div className="font-bold text-[9px] text-slate-900">{razonSocialPreview}</div>
+                <div className="text-[7px] text-slate-600">NIT: {nitEmpresaPreview}</div>
+                <div className="text-[7px] text-slate-500 break-all">{correoPreview}</div>
+                <div className="text-[7px] text-slate-500">{dirPreview}</div>
+                {current.encabezado && <div className="text-[7px] font-bold text-slate-800 pt-0.5">{current.encabezado}</div>}
               </div>
               <div className="border-t border-b border-dashed border-slate-200 py-1.5 my-1.5 text-[7px] text-slate-500">
                 <div>DOC: POS-103</div>
@@ -385,7 +403,7 @@ export function ConfigFormatosImpresion() {
                 <div className="font-extrabold text-[9px]">TOTAL: $25.000</div>
               </div>
               {current.piePagina && (
-                <div className="pt-2 border-t border-dashed border-slate-200 text-[6px] text-slate-400 text-center leading-tight">
+                <div className="pt-2 border-t border-dashed border-slate-200 text-[6px] text-slate-400 text-center leading-tight whitespace-pre-line">
                   {current.piePagina}
                 </div>
               )}

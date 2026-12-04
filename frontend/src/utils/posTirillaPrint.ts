@@ -200,14 +200,18 @@ export function imprimirTirillaVentaPos(opts: {
   const mDer = Math.max(0, Number(formato.margenDer ?? 2))
 
   const logoSrc = formato.mostrarLogo ? resolveLogoSrc(empresa?.logo) : null
-  const nombreEmpresa = empresa?.nombreComercial || empresa?.nombre || 'EDATIA ERP'
+  const nombreSucursal = sucursal?.nombre || ''
+  const razonSocial = empresa?.nombre || empresa?.nombreComercial || 'EDATIA ERP'
   const nitStr = formatNitConDv(empresa?.nit, empresa?.digitoVerificacion)
-  const dirEmpresa = sucursal?.direccion || empresa?.direccion || ''
-  const ciudadEmpresa = [
+  const correoMostrar = sucursal?.correo || empresa?.correoFacturacion || empresa?.email || ''
+  const dirSucursal = sucursal?.direccion || empresa?.direccion || ''
+  const ciudadSucursal = [
     sucursal?.municipio || empresa?.municipio,
     sucursal?.departamento || empresa?.departamento,
   ].filter(Boolean).join(' - ')
-  const telEmpresa = sucursal?.telefono || empresa?.telefono || ''
+  const lineaDirCompleta = [dirSucursal, ciudadSucursal].filter(Boolean).join(' · ')
+  const encabezadoAdicional = String(formato.encabezado || '').trim()
+  const piePaginaTexto = String(formato.piePagina || '').trim() || '¡Gracias por su compra!'
 
   const pagosHtml =
     venta.pagosDetalle && typeof venta.pagosDetalle === 'object' && Object.keys(venta.pagosDetalle).length > 0
@@ -311,19 +315,18 @@ export function imprimirTirillaVentaPos(opts: {
     </head>
     <body>
       ${logoSrc ? `<div class="logo-wrap"><img class="logo-img" src="${escapeHtml(logoSrc)}" alt="Logo" /></div>` : ''}
-      <div class="center bold" style="font-size:${fontSizePx + 2}px">${escapeHtml(nombreEmpresa)}</div>
+      ${nombreSucursal ? `<div class="center bold" style="font-size:${fontSizePx + 2}px">${escapeHtml(nombreSucursal)}</div>` : ''}
+      <div class="center bold" style="font-size:${nombreSucursal ? fontSizePx + 1 : fontSizePx + 2}px">${escapeHtml(razonSocial)}</div>
       ${nitStr ? `<div class="center">NIT: ${escapeHtml(nitStr)}</div>` : ''}
-      ${sucursal?.nombre ? `<div class="center bold">${escapeHtml(sucursal.nombre)}</div>` : ''}
-      ${dirEmpresa ? `<div class="center small">${escapeHtml(dirEmpresa)}</div>` : ''}
-      ${ciudadEmpresa ? `<div class="center small">${escapeHtml(ciudadEmpresa)}</div>` : ''}
-      ${telEmpresa ? `<div class="center small">Tel: ${escapeHtml(telEmpresa)}</div>` : ''}
-      ${formato.encabezado ? `<div class="center encabezado-extra">${escapeHtml(formato.encabezado)}</div>` : ''}
-      ${caja?.nombre ? `<div class="center small" style="margin-top:2px">${escapeHtml(caja.nombre)}</div>` : ''}
+      ${correoMostrar ? `<div class="center small">${escapeHtml(correoMostrar)}</div>` : ''}
+      ${lineaDirCompleta ? `<div class="center small">${escapeHtml(lineaDirCompleta)}</div>` : ''}
+      ${encabezadoAdicional ? `<div class="center encabezado-extra">${escapeHtml(encabezadoAdicional)}</div>` : ''}
 
       <div class="line"></div>
 
       <div class="row"><span>Ticket:</span><span class="bold">${escapeHtml(venta.numero || '')}</span></div>
       ${venta.reciboCaja?.numero ? `<div class="row"><span>Recibo Caja:</span><span class="bold">${escapeHtml(venta.reciboCaja.numero)}</span></div>` : ''}
+      ${caja?.nombre ? `<div class="row"><span>Caja:</span><span>${escapeHtml(caja.nombre)}</span></div>` : ''}
       <div class="row"><span>Fecha:</span><span>${escapeHtml(new Date(venta.fecha ?? Date.now()).toLocaleString('es-CO'))}</span></div>
       <div class="row"><span>Cliente:</span><span>${escapeHtml(venta.clienteNombre || 'Consumidor Final')}</span></div>
       ${venta.clienteDoc ? `<div class="row"><span>Doc/NIT:</span><span>${escapeHtml(venta.clienteDoc)}</span></div>` : ''}
@@ -357,7 +360,7 @@ export function imprimirTirillaVentaPos(opts: {
       ` : ''}
 
       <div class="line"></div>
-      <div class="center pie-pagina">${escapeHtml(formato.piePagina || '¡Gracias por su compra!')}</div>
+      <div class="center pie-pagina">${escapeHtml(piePaginaTexto)}</div>
       <br/><br/>
     </body>
     </html>
@@ -391,8 +394,18 @@ export function imprimirTirillaCierrePos(opts: {
   const mDer = Math.max(0, Number(formato.margenDer ?? 2))
 
   const logoSrc = formato.mostrarLogo ? resolveLogoSrc(empresa?.logo) : null
-  const nombreEmpresa = empresa?.nombreComercial || empresa?.nombre || ''
+  const sucursal = cierre?.caja?.documentoConfig?.sucursal
+  const nombreSucursal = sucursal?.nombre || ''
+  const razonSocial = empresa?.nombre || empresa?.nombreComercial || ''
   const nitStr = formatNitConDv(empresa?.nit, empresa?.digitoVerificacion)
+  const correoMostrar = sucursal?.correo || empresa?.correoFacturacion || empresa?.email || ''
+  const dirSucursal = sucursal?.direccion || empresa?.direccion || ''
+  const ciudadSucursal = [
+    sucursal?.municipio || empresa?.municipio,
+    sucursal?.departamento || empresa?.departamento,
+  ].filter(Boolean).join(' - ')
+  const lineaDirCompleta = [dirSucursal, ciudadSucursal].filter(Boolean).join(' · ')
+  const encabezadoAdicional = String(formato.encabezado || '').trim()
   const numDoc = cierre.numeroCierre || 'CF-S/N'
   const diferencia = Number(cierre.diferencia || 0)
   const totalSistema = Number(cierre.montoInicial || 0) + Number(cierre.totalEfectivo || 0)
@@ -423,6 +436,7 @@ export function imprimirTirillaCierrePos(opts: {
         }
         .c { text-align: center; }
         .b { font-weight: bold; }
+        .s { font-size: ${Math.max(8, fontSizePx - 2)}px; }
         .l { border-top: 1px dashed #000; margin: 5px 0; }
         .r { display: flex; justify-content: space-between; gap: 6px; }
         .big { font-size: ${fontSizePx + 2}px; font-weight: bold; }
@@ -432,8 +446,12 @@ export function imprimirTirillaCierrePos(opts: {
     </head>
     <body>
       ${logoSrc ? `<div class="logo-wrap"><img class="logo-img" src="${escapeHtml(logoSrc)}" alt="Logo" /></div>` : ''}
-      ${nombreEmpresa ? `<div class="c b" style="font-size:${fontSizePx + 2}px">${escapeHtml(nombreEmpresa)}</div>` : ''}
+      ${nombreSucursal ? `<div class="c b" style="font-size:${fontSizePx + 2}px">${escapeHtml(nombreSucursal)}</div>` : ''}
+      ${razonSocial ? `<div class="c b" style="font-size:${nombreSucursal ? fontSizePx + 1 : fontSizePx + 2}px">${escapeHtml(razonSocial)}</div>` : ''}
       ${nitStr ? `<div class="c">NIT: ${escapeHtml(nitStr)}</div>` : ''}
+      ${correoMostrar ? `<div class="c s">${escapeHtml(correoMostrar)}</div>` : ''}
+      ${lineaDirCompleta ? `<div class="c s">${escapeHtml(lineaDirCompleta)}</div>` : ''}
+      ${encabezadoAdicional ? `<div class="c b s" style="margin-top:2px">${escapeHtml(encabezadoAdicional)}</div>` : ''}
       <div class="c b" style="font-size:${fontSizePx + 2}px; margin-top:4px">DOCUMENTO DE CIERRE DE CAJA</div>
       <div class="c b" style="font-size:${fontSizePx + 1}px; margin: 2px 0 4px">${escapeHtml(numDoc)}</div>
       <div class="c">${escapeHtml(cierre.caja?.nombre || 'Caja POS')}</div>

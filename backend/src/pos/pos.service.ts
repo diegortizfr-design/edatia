@@ -32,7 +32,7 @@ export class PosService implements OnModuleInit {
         cajaBanco: { select: { id: true, nombre: true, cuentaPUC: true } },
         documentoConfig: {
           include: {
-            sucursal: { select: { id: true, nombre: true } }
+            sucursal: { select: { id: true, nombre: true, correo: true, direccion: true, municipio: true, departamento: true } }
           }
         },
         documentoReciboConfig: {
@@ -96,7 +96,7 @@ export class PosService implements OnModuleInit {
         cajaBanco: { select: { id: true, nombre: true } },
         documentoConfig: {
           include: {
-            sucursal: { select: { id: true, nombre: true } }
+            sucursal: { select: { id: true, nombre: true, correo: true, direccion: true, municipio: true, departamento: true } }
           }
         },
         documentoReciboConfig: {
@@ -271,6 +271,7 @@ export class PosService implements OnModuleInit {
                   select: {
                     id: true,
                     nombre: true,
+                    correo: true,
                     direccion: true,
                     municipio: true,
                     departamento: true,
