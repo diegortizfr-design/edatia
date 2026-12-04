@@ -65,8 +65,8 @@ edatia/
 │   ├── Dockerfile
 │   └── Caddyfile
 ├── landing/               # HTML estático (edatia.com)
-├── tiendas-virtuales/     # Storefronts e-commerce (distribuidorababyworld conectado al ERP con geolocalización GPS y BNPL)
-├── docker-compose.yml     # 8 servicios: db, api, web, landing, manager, herramientas, glowxir, prestamos
+├── tiendas-virtuales/     # Storefronts e-commerce (distribuidorababyworld con GPS/BNPL y smash de calzado, aislados por empresa)
+├── docker-compose.yml     # 9 servicios: db, api, web, landing, manager, herramientas, glowxir, prestamos, smash
 ├── deploy.sh              # Script de despliegue con validaciones y backup preventivo
 ├── backup.sh              # Respaldo completo (PostgreSQL, uploads, .env) con retención de 14 días
 ├── restore.sh             # Script interactivo de restauración segura
@@ -99,7 +99,7 @@ edatia/
 | `PlanBase` | Planes de suscripción (Básico, Estándar, Premium) |
 | `ClienteManager` | Clientes del SaaS con estado (PROSPECTO/ACTIVO/SUSPENDIDO/CANCELADO) |
 | `PlanCliente` | Módulos activos por cliente con precio negociado opcional |
-| `AliadoComercial` | Aliados de Social Selling (código referido, Nequi/Daviplata, PIN) |
+| `AliadoComercial` | Aliados de Social Selling (código referido, Nequi/Bre-B, PIN) |
 | `ComisionAliado` | Comisiones congeladas sobre utilidad neta (`PENDIENTE`/`APROBADA`/`PAGADA`/`ANULADA`) |
 
 ---
@@ -158,7 +158,7 @@ docker compose exec api npx prisma migrate deploy
 ## Comandos útiles en el servidor
 
 ```bash
-# Estado de contenedores (8 servicios)
+# Estado de contenedores (9 servicios)
 docker compose ps
 
 # Logs del Manager

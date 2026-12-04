@@ -40,7 +40,20 @@ Storefront oficial de comercio electrónico para **Distribuidora Baby World (Pa�
 ### 4. Programa de Aliados Comerciales (`/aliados`)
 - **Portal de Aliados ([AliadosPortalPage.tsx](src/components/AliadosPortalPage.tsx)):** Ruta `/aliados` con acceso limpio desde el Footer y una tarjeta de invitación al final del Home (oculta automáticamente cuando el visitante llega con un `?ref=` activo, sin invadir los banners principales ni las fichas de producto), tarjeta Open Graph exclusiva (`/og-aliados` + `og-aliados.jpg`) y pieza vertical `estado-aliados.jpg` para Estados/Historias, además de soporte opcional de **Video Guía** (`videoGuiaUrl`) configurable desde el ERP. Permite registrarse con WhatsApp + PIN, recuperar PIN por WhatsApp (`¿Olvidaste tu PIN?`), filtrar el catálogo por categoría o elegibilidad **Addi (≥ $50.000)**, ordenar por mayor ganancia/precio y ver la ganancia fija en pesos por cada juguete habilitado (incluyendo ganancia por variante).
 - **Kit de Venta Paso a Paso (redacción bajo demanda con Gemini):** Flujo guiado con checks de completado (`✓`) para **WhatsApp / Estados**, **Facebook Marketplace** e **Instagram / Reels** (etiquetado simplemente como **Kit de Venta** para el usuario final). Carga una plantilla instantánea sin consumo de IA al abrir/cambiar de canal y ofrece **`¿Prefieres otra redacción? Probar otra versión`** de forma discreta debajo del texto (priorizando **`Copiar`** en el encabezado y caché persistente v3 en BD compartida entre aliados). Garantiza la URL rastreable (`?ref=CODIGO`) en la línea 2 junto a los medios de pago reales (Addi 3 cuotas 0% / desde $50.000, Sistecrédito, Nequi/Bre-B, contra entrega local y envíos nacionales; sin sistema de separado), incluye acceso directo a **`Abrir FB Marketplace`** / **`Abrir Instagram`** en el Paso 1, copia rápida de título/precio, descarga de foto JPG (9:16 o 1:1) y *Web Share API* en móviles para compartir foto + texto en 1 clic.
-- **Carga Multi-Producto y Tracking (`src/lib/referral.ts`):** Captura automática de `?ref=` por 15 días en `CheckoutModal.tsx` y mensajes de WhatsApp (`ProductDetailPage.tsx` / `ProductDetailModal.tsx`), formulario multi-juguete con variantes autoseleccionadas, notas de entrega, métodos **Contra entrega**, **Transferencia**, **Crédito Addi** y **Crédito Sistecrédito**, resumen de total + envío, notificación directa de despacho al WhatsApp oficial (`573136546975`) e historial detallado en **Mis Ganancias** con los ítems y origen de cada venta.
+- **Carga Multi-Producto y Tracking (`src/lib/referral.ts`):** Captura automática de `?ref=` por 15 días en `CheckoutModal.tsx` y mensajes de WhatsApp (`ProductDetailPage.tsx`), formulario multi-juguete con variantes autoseleccionadas, notas de entrega, métodos **Contra entrega**, **Transferencia**, **Crédito Addi** y **Crédito Sistecrédito**, resumen de total + envío, notificación directa de despacho al WhatsApp oficial (`573136546975`) e historial detallado en **Mis Ganancias** con los ítems y origen de cada venta.
+
+### 5. Ficha de Producto Optimizada, Meta Pixel y Catálogo Advantage+
+- **Diseño *above the fold* (`ProductDetailPage.tsx`, `BnplCreditSimulator.tsx`, `App.tsx`):**
+  - Bloque de precio compacto con desglose *Subtotal / IVA* condicional (solo cuando `ivaPct > 0`).
+  - Píldora inline (`variant="pill"`) de Addi y Sistecrédito justo debajo del precio con acceso directo al modal informativo (`BnplInfoModal`).
+  - Los 3 CTAs principales (`Comprar Ahora`, `Añadir a mi Bolsa`, `Asesoría o Pedido por WhatsApp`) visibles sin scroll en escritorio (`1366×768`), ubicando el simulador completo debajo de la zona de compra.
+  - Ocultamiento de `FloatingWhatsAppButton` dentro de la ficha de producto (`selectedProduct`) para evitar solapamientos sobre `Comprar Ahora`.
+  - Barra fija inferior unificada en móvil/tablet (`Comprar Ahora` + WhatsApp) y altura de imagen principal optimizada (`300 px` en móvil).
+- **Meta Pixel y Catálogo de Meta Ads (`index.html`, `src/lib/analytics.ts`, `backend/src/digital/`):**
+  - Verificación de dominio con metaetiqueta `facebook-domain-verification` en `index.html`.
+  - Emparejamiento de eventos por SKU (`content_ids: [sku || String(id)]` en `ViewContent`, `AddToCart`, `InitiateCheckout`, `AddPaymentInfo`, `Purchase` y `Contact`), deduplicación de `Purchase` (con diferimiento hasta `?pago=exito` en Mercado Pago) y seguimiento de clics a WhatsApp (`Contact`).
+  - Feed XML (`https://api.edatia.com/api/v1/public/tiendas/distribuidorababyworld/meta-feed.xml?filtro=todos`) con títulos en Title Case, `<g:google_product_category>` y `<g:custom_label_1>` por categoría raíz.
+  - Microdatos Open Graph `product:retailer_item_id`, `product:availability`, `product:condition` y `product:brand` en `/producto/:slug`.
 
 ---
 
@@ -60,13 +73,13 @@ El servicio se encuentra registrado en el `docker-compose.yml` raíz bajo el nom
 
 ```bash
 # Reconstruir la imagen de producción
-docker-compose build glowxir
+docker compose build glowxir
 
 # Recrear el contenedor sin reiniciar los demás servicios
-docker-compose up -d --no-deps glowxir
+docker compose up -d --no-deps glowxir
 
 # Verificar el estado del contenedor
-docker-compose ps glowxir
+docker compose ps glowxir
 ```
 
 ---
