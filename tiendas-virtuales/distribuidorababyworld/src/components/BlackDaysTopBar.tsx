@@ -82,23 +82,8 @@ export function BlackDaysTopBar({ onPromoClick }: BlackDaysTopBarProps) {
   const whatsappUrl =
     'https://wa.me/573136546975?text=Hola%20Baby-World,%20deseo%20asesor%C3%ADa%20para%20un%20pedido%20de%20Descuentos%20de%20Temporada'
 
-  const renderMarqueeSequence = (keyPrefix: string, mobileCountdownText?: string) => (
+  const renderMarqueeSequence = (keyPrefix: string) => (
     <div key={keyPrefix} className="flex items-center gap-7 md:gap-8 shrink-0 py-0.5">
-      {mobileCountdownText && (
-        <div
-          className="flex items-center gap-1.5 cursor-pointer shrink-0"
-          onClick={onPromoClick}
-        >
-          <span className="text-sm select-none">⏳</span>
-          <span className="font-black text-amber-200 uppercase tracking-wider text-[11px]">
-            NAVIDAD EN:
-          </span>
-          <span className="font-extrabold text-white text-[11px] bg-[#0B2C4D]/75 border border-amber-300/35 px-1.5 py-0.5 rounded font-mono">
-            {mobileCountdownText}
-          </span>
-          <span className="text-amber-300/50 text-xs ml-3 select-none">✦</span>
-        </div>
-      )}
       {MARQUEE_ITEMS.map((item, idx) => (
         <div
           key={`${keyPrefix}-${idx}`}
@@ -120,10 +105,6 @@ export function BlackDaysTopBar({ onPromoClick }: BlackDaysTopBarProps) {
       ))}
     </div>
   )
-
-  const mobileCountdown = !timeLeft.isExpired
-    ? `${formatDigits(timeLeft.days)}d : ${formatDigits(timeLeft.hours)}h : ${formatDigits(timeLeft.minutes)}m`
-    : undefined
 
   return (
     <>
@@ -257,15 +238,29 @@ export function BlackDaysTopBar({ onPromoClick }: BlackDaysTopBarProps) {
           </div>
         </div>
 
-        {/* VISTA MÓVIL (< 768px): Una sola franja compacta de 36px */}
-        <div className="flex md:hidden items-center h-9 px-2 gap-2">
+        {/* VISTA MÓVIL (< 768px): Contador fijo a la izquierda + marquee + WhatsApp compacto */}
+        <div className="flex md:hidden items-center h-9 px-2 gap-1.5">
+          {!timeLeft.isExpired && (
+            <button
+              type="button"
+              onClick={onPromoClick}
+              className="shrink-0 bg-[#0B2C4D]/85 border border-amber-300/40 px-1.5 py-0.5 rounded-md flex items-center gap-1 font-mono text-[10px] font-black text-amber-200 shadow-inner cursor-pointer active:scale-95 transition-transform"
+              title="Cuenta regresiva hasta el 24 de diciembre"
+            >
+              <Clock size={10} className="text-amber-300 shrink-0 animate-pulse" />
+              <span>
+                {formatDigits(timeLeft.days)}d:{formatDigits(timeLeft.hours)}h:{formatDigits(timeLeft.minutes)}m:{formatDigits(timeLeft.seconds)}s
+              </span>
+            </button>
+          )}
+
           <div
-            className="flex-1 overflow-hidden relative marquee-container marquee-fade-mask flex items-center cursor-pointer"
+            className="flex-1 min-w-0 overflow-hidden relative marquee-container marquee-fade-mask flex items-center cursor-pointer"
             onClick={onPromoClick}
           >
             <div className="animate-marquee-smooth flex items-center">
-              {renderMarqueeSequence('mob-1', mobileCountdown)}
-              {renderMarqueeSequence('mob-2', mobileCountdown)}
+              {renderMarqueeSequence('mob-1')}
+              {renderMarqueeSequence('mob-2')}
             </div>
           </div>
 
@@ -273,11 +268,12 @@ export function BlackDaysTopBar({ onPromoClick }: BlackDaysTopBarProps) {
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1 text-white bg-[#25D366]/25 border border-[#25D366]/60 px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 active:scale-95 transition-all"
+            className="shrink-0 w-7 h-7 sm:w-auto sm:h-auto sm:px-2 sm:py-0.5 flex items-center justify-center gap-1 text-white bg-[#25D366]/25 border border-[#25D366]/60 rounded-full text-[10px] font-extrabold active:scale-95 transition-all"
             title="Asesoría por WhatsApp"
+            aria-label="Asesoría por WhatsApp"
           >
-            <WhatsAppIcon size={12} />
-            <span className="text-emerald-200">Asesoría</span>
+            <WhatsAppIcon size={13} />
+            <span className="hidden sm:inline text-emerald-200">Asesoría</span>
           </a>
         </div>
       </div>
