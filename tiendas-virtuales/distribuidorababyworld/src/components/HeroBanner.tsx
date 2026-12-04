@@ -33,7 +33,7 @@ export function HeroBanner({ onOpenFamiliaRegistro, onOpenLocation, onOpenBnplIn
       src: '/banner-temporada.webp?v=1',
       alt: 'Descuentos de Temporada en Baby World: ¡Hasta el 60% de descuento! Aplica en referencias seleccionadas.',
       ariaLabel: 'Descuentos de Temporada Baby World: Hasta 60% de descuento en juguetería seleccionada.',
-      mobileText: '🎄 Descuentos de Temporada: Hasta 60% OFF',
+      mobileText: 'Hasta 60% OFF en Temporada',
       mobileCta: 'Ver ofertas',
       mobileGradient: 'from-rose-700 via-red-600 to-emerald-700',
       mobileIcon: 'sparkles' as const,

@@ -1,5 +1,4 @@
-import React from 'react'
-import { Home, ShoppingBag, Baby, Sparkles, Heart, Layers, Flame } from 'lucide-react'
+import { Home, ShoppingBag, Baby, Sparkles, Heart, Layers, Flame, Gift } from 'lucide-react'
 
 interface MobileBottomNavProps {
   activeCategory: string
@@ -24,6 +23,9 @@ export function MobileBottomNav({
   const renderCategoryIcon = (cat: string, isActive: boolean) => {
     const c = cat.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     const strokeClass = isActive ? 'stroke-[2.5]' : 'stroke-2'
+    if (c.includes('temporada') || c.includes('descuento') || c.includes('navidad')) {
+      return <Gift size={20} className={isActive ? 'text-rose-600 stroke-[2.5]' : 'text-rose-500 stroke-2'} />
+    }
     if (c.includes('black') || c.includes('oferta')) {
       return <Flame size={20} className={isActive ? 'text-amber-500 fill-amber-400' : 'text-slate-500'} />
     }
@@ -74,7 +76,10 @@ export function MobileBottomNav({
         {/* 3. Categorías dinámicas o destacadas */}
         {visibleCats.map((cat) => {
           const isActive = activeCategory === cat
-          const shortLabel = cat.split(/\s+y\s+|\s*\/\s*/i)[0].replace(/[^\w\sáéíóúÁÉÍÓÚñÑ]/g, '').trim()
+          const normalized = cat.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          const shortLabel = (normalized.includes('temporada') || normalized.includes('descuento'))
+            ? 'Temporada'
+            : cat.split(/\s+y\s+|\s*\/\s*/i)[0].replace(/[^\w\sáéíóúÁÉÍÓÚñÑ]/g, '').trim()
           return (
             <button
               key={cat}

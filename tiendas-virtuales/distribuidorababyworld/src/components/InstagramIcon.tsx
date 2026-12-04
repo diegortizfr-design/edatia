@@ -1,4 +1,4 @@
-import React from 'react'
+import { useId } from 'react'
 
 interface InstagramIconProps {
   className?: string
@@ -10,6 +10,8 @@ interface InstagramIconProps {
  * (amarillo/naranja cálido -> rosa fucsia -> violeta púrpura).
  */
 export function InstagramIcon({ className = '', size = 18 }: InstagramIconProps) {
+  const gradId = `bw-ig-${useId().replace(/:/g, '')}`
+
   return (
     <svg
       width={size}
@@ -21,7 +23,7 @@ export function InstagramIcon({ className = '', size = 18 }: InstagramIconProps)
       aria-label="Instagram"
     >
       <defs>
-        <linearGradient id="bw-ig-gradient" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse">
+        <linearGradient id={gradId} x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#f09433" />
           <stop offset="25%" stopColor="#e6683c" />
           <stop offset="50%" stopColor="#dc2743" />
@@ -30,11 +32,11 @@ export function InstagramIcon({ className = '', size = 18 }: InstagramIconProps)
         </linearGradient>
       </defs>
       {/* Contorno redondeado de la cámara */}
-      <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke="url(#bw-ig-gradient)" strokeWidth="2" />
+      <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke={`url(#${gradId})`} strokeWidth="2" />
       {/* Lente circular central */}
-      <circle cx="12" cy="12" r="4.2" stroke="url(#bw-ig-gradient)" strokeWidth="2" />
+      <circle cx="12" cy="12" r="4.2" stroke={`url(#${gradId})`} strokeWidth="2" />
       {/* Flash superior derecho */}
-      <circle cx="17.2" cy="6.8" r="1.2" fill="url(#bw-ig-gradient)" />
+      <circle cx="17.2" cy="6.8" r="1.2" fill={`url(#${gradId})`} />
     </svg>
   )
 }

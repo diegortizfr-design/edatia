@@ -247,7 +247,7 @@ export function BlackDaysTopBar({ onPromoClick }: BlackDaysTopBarProps) {
               className="shrink-0 bg-[#0B2C4D]/85 border border-amber-300/40 px-1.5 py-0.5 rounded-md flex items-center gap-1 font-mono text-[10px] font-black text-amber-200 shadow-inner cursor-pointer active:scale-95 transition-transform"
               title="Cuenta regresiva hasta el 24 de diciembre"
             >
-              <Clock size={10} className="text-amber-300 shrink-0 animate-pulse" />
+              <span className="text-[11px] leading-none" aria-hidden="true">🎄</span>
               <span>
                 {formatDigits(timeLeft.days)}d:{formatDigits(timeLeft.hours)}h:{formatDigits(timeLeft.minutes)}m:{formatDigits(timeLeft.seconds)}s
               </span>
