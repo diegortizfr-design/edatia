@@ -1,6 +1,9 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getVentasPos, anularVentaPos, getCajas, getSesiones, getSesion, sincronizarContabilidadPos } from '../../services/pos.service'
+import { getEmpresaConfig, getMediosPago } from '../../services/configuracion.service'
+import { getFormatosImpresion } from '../../services/erp.service'
+import { imprimirTirillaVentaPos, imprimirTirillaCierrePos } from '../../utils/posTirillaPrint'
 import { Link } from 'react-router-dom'
 import { 
   Search, Printer, Eye, XCircle, Calendar, CreditCard, Banknote, Smartphone, 
@@ -62,6 +65,9 @@ export function VentasPosList() {
   const [selectedCierre, setSelectedCierre] = useState<any | null>(null)
 
   const { data: cajas = [] } = useQuery(['pos-cajas'], getCajas)
+  const { data: formatosImpresion = [] } = useQuery(['formatos-impresion'], getFormatosImpresion)
+  const { data: empresaConfig } = useQuery(['empresa-config'], getEmpresaConfig)
+  const { data: mediosPago = [] } = useQuery(['medios-pago'], getMediosPago)
 
   // 1. Query Ventas POS
   const { data: ventas = [], isLoading } = useQuery({
@@ -174,105 +180,31 @@ export function VentasPosList() {
   }
 
   const imprimirTirilla = (v: any) => {
-    const w = window.open('', '_blank', 'width=300,height=600')
-    if (!w) return
-    w.document.write(`
-      <html><head><style>
-        body { font-family: monospace; font-size: 11px; margin: 0; padding: 8px; width: 280px; }
-        .center { text-align: center; }
-        .bold { font-weight: bold; }
-        .line { border-top: 1px dashed #000; margin: 4px 0; }
-        .row { display: flex; justify-content: space-between; }
-        .big { font-size: 14px; font-weight: bold; }
-      </style></head><body>
-        <div class="center bold" style="font-size:13px">EDATIA ERP</div>
-        <div class="center" style="font-size:10px; color:#555">SISTEMA POS INTEGRADO</div>
-        <div class="center bold" style="margin: 4px 0;">${v.numero}</div>
-        <div class="line"></div>
-        <div class="row"><span>Fecha:</span><span>${new Date(v.fecha).toLocaleString('es-CO')}</span></div>
-        <div class="row"><span>Caja:</span><span>${v.sesion?.caja?.nombre || 'General'}</span></div>
-        <div class="row"><span>Cliente:</span><span>${v.clienteNombre}</span></div>
-        ${v.clienteDoc ? `<div class="row"><span>Doc/NIT:</span><span>${v.clienteDoc}</span></div>` : ''}
-        <div class="line"></div>
-        ${v.reciboCaja?.numero ? `<div class="row"><span>Recibo Caja (RC):</span><span class="bold">${v.reciboCaja.numero}</span></div>` : ''}
-        <div class="line"></div>
-        <div class="bold" style="margin-bottom:2px">PRODUCTOS</div>
-        ${v.items?.map((it: any) => `
-          <div style="margin-bottom: 2px;">
-            <div class="bold">${it.descripcion || it.producto?.nombre || 'Producto'}</div>
-            <div class="row">
-              <span>${Number(it.cantidad)} x ${cop(Number(it.precioUnitario || 0))}</span>
-              <span>${cop(Number(it.subtotal || it.total || 0))}</span>
-            </div>
-          </div>
-        `).join('')}
-        <div class="line"></div>
-        <div class="row"><span>Subtotal:</span><span>${cop(Number(v.subtotal))}</span></div>
-        ${Number(v.descuento) > 0 ? `<div class="row"><span>Descuento:</span><span>-${cop(Number(v.descuento))}</span></div>` : ''}
-        <div class="row"><span>IVA / Impuestos:</span><span>${cop(Number(v.iva19 || 0) + Number(v.iva5 || 0) + Number(v.iva || 0))}</span></div>
-        <div class="row big" style="margin: 4px 0;"><span>TOTAL:</span><span>${cop(Number(v.total))}</span></div>
-        <div class="line"></div>
-        <div class="bold" style="margin-bottom:2px">PAGOS</div>
-        ${Number(v.pagoEfectivo) > 0 ? `<div class="row"><span>Efectivo:</span><span>${cop(Number(v.pagoEfectivo))}</span></div>` : ''}
-        ${Number(v.cambio) > 0 ? `<div class="row"><span>Cambio:</span><span>${cop(Number(v.cambio))}</span></div>` : ''}
-        ${Number(v.pagoTarjetaDebito) > 0 ? `<div class="row"><span>T. Débito:</span><span>${cop(Number(v.pagoTarjetaDebito))}</span></div>` : ''}
-        ${Number(v.pagoTarjetaCredito) > 0 ? `<div class="row"><span>T. Crédito:</span><span>${cop(Number(v.pagoTarjetaCredito))}</span></div>` : ''}
-        ${Number(v.pagoTransferencia) > 0 ? `<div class="row"><span>Transferencia:</span><span>${cop(Number(v.pagoTransferencia))}</span></div>` : ''}
-        ${Number(v.pagoNequi) > 0 ? `<div class="row"><span>Nequi / Daviplata:</span><span>${cop(Number(v.pagoNequi))}</span></div>` : ''}
-        <div class="line"></div>
-        <div class="center" style="margin-top:6px; font-size:10px">¡Gracias por su compra!</div>
-      </body></html>
-    `)
-    w.document.close()
-    w.focus()
-    setTimeout(() => { w.print(); w.close() }, 250)
+    const cajaObj = (cajas as any[]).find((c: any) => c.id === v.sesion?.cajaId || c.id === v.sesion?.caja?.id) || v.sesion?.caja
+    const docConfig = cajaObj?.documentoConfig
+    const sucursal = docConfig?.sucursal
+
+    imprimirTirillaVentaPos({
+      venta: v,
+      empresa: empresaConfig,
+      sucursal,
+      caja: cajaObj,
+      docConfig,
+      vendedorNombre: v.sesion?.vendedorNombre,
+      formatos: Array.isArray(formatosImpresion) ? formatosImpresion : [],
+      mediosPago: Array.isArray(mediosPago) ? mediosPago : [],
+      autoClose: true,
+    })
   }
 
   const imprimirTirillaCierre = (cierre: any) => {
-    const w = window.open('', '_blank', 'width=320,height=700')
-    if (!w) return
-    const numDoc = cierre.numeroCierre || 'CF-S/N'
-    const arqueo = cierre.arqueo || {}
-    const diferencia = Number(cierre.diferencia || 0)
-    const totalSistema = Number(cierre.montoInicial || 0) + Number(cierre.totalEfectivo || 0)
-
-    w.document.write(`
-      <html><head><style>
-        body { font-family: monospace; font-size: 11px; margin: 0; padding: 10px; width: 290px; color: #111; }
-        .c { text-align: center; }
-        .b { font-weight: bold; }
-        .l { border-top: 1px dashed #000; margin: 5px 0; }
-        .r { display: flex; justify-content: space-between; }
-        .big { font-size: 13px; font-weight: bold; }
-      </style></head><body>
-        <div class="c b" style="font-size:14px">DOCUMENTO DE CIERRE DE CAJA</div>
-        <div class="c b" style="font-size:12px; margin: 2px 0 4px">${numDoc}</div>
-        <div class="c">${cierre.caja?.nombre || 'Caja POS'}</div>
-        <div class="l"></div>
-        <div class="r"><span>Comprobante:</span><span class="b">${numDoc}</span></div>
-        <div class="r"><span>Cajero / Resp:</span><span>${cierre.vendedorNombre || '—'}</span></div>
-        <div class="r"><span>Apertura:</span><span>${new Date(cierre.abiertaAt).toLocaleString('es-CO')}</span></div>
-        <div class="r"><span>Cierre:</span><span>${cierre.cerradaAt ? new Date(cierre.cerradaAt).toLocaleString('es-CO') : '—'}</span></div>
-        <div class="l"></div>
-        <div class="r"><span>Base Inicial Efectivo:</span><span class="b">${cop(Number(cierre.montoInicial || 0))}</span></div>
-        <div class="r"><span>Ventas Efectivo:</span><span>${cop(Number(cierre.totalEfectivo || 0))}</span></div>
-        <div class="r"><span>Total Ventas Turno:</span><span class="b">${cop(Number(cierre.totalVentas || 0))}</span></div>
-        <div class="l"></div>
-        <div class="r"><span>Total Efectivo Sistema:</span><span class="b">${cop(totalSistema)}</span></div>
-        <div class="r"><span>Total Contado (Arqueo):</span><span class="b">${cop(Number(cierre.montoFinalDeclarado || 0))}</span></div>
-        <div class="r big" style="margin: 4px 0;">
-          <span>Diferencia:</span>
-          <span>${diferencia >= 0 ? '+' : ''}${cop(diferencia)}</span>
-        </div>
-        <div class="l"></div>
-        ${cierre.observacionesCierre ? `<div><strong>Notas:</strong> ${cierre.observacionesCierre}</div><div class="l"></div>` : ''}
-        <div class="c" style="margin-top: 20px;">_______________________________<br/>Firma Responsable de Caja</div>
-        <br/>
-      </body></html>
-    `)
-    w.document.close()
-    w.focus()
-    setTimeout(() => { w.print(); w.close() }, 250)
+    const cajaObj = (cajas as any[]).find((c: any) => c.id === cierre.cajaId || c.id === cierre.caja?.id) || cierre.caja
+    imprimirTirillaCierrePos({
+      cierre: { ...cierre, caja: cajaObj || cierre.caja },
+      empresa: empresaConfig,
+      formatos: Array.isArray(formatosImpresion) ? formatosImpresion : [],
+      autoClose: true,
+    })
   }
 
   return (

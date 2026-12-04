@@ -4,7 +4,9 @@ import { useNavigate, useParams } from 'react-router-dom'
 import {
   getSesion, buscarProductosPos, crearVentaPos, anularVentaPos, crearProductoRapidoPos, crearClienteRapidoPos,
 } from '../../services/pos.service'
-import { getDocumentosConfig, incrementarConsecutivo } from '../../services/configuracion.service'
+import { getDocumentosConfig, incrementarConsecutivo, getEmpresaConfig } from '../../services/configuracion.service'
+import { getFormatosImpresion } from '../../services/erp.service'
+import { imprimirTirillaVentaPos } from '../../utils/posTirillaPrint'
 import {
   ShoppingCart, Search, X, Plus, Minus, Trash2, User, CreditCard,
   Banknote, Smartphone, Printer, ChevronLeft, ChevronRight, AlertCircle, CheckCircle2,
@@ -131,6 +133,8 @@ export function PosScreen() {
 
   const { data: clientes = [] } = useQuery(['clientes'], () => getClientes())
   const { data: mediosPago = [] } = useQuery(['medios-pago'], getMediosPago)
+  const { data: formatosImpresion = [] } = useQuery(['formatos-impresion'], getFormatosImpresion)
+  const { data: empresaConfig } = useQuery(['empresa-config'], getEmpresaConfig)
 
   const { data: productos = [], refetch: refetchProductos } = useQuery(
     ['pos-productos', q, sesion?.caja?.bodegaId],
@@ -769,96 +773,24 @@ export function PosScreen() {
   }
 
   const imprimirTirilla = (venta: any) => {
-    const w = window.open('', '_blank', 'width=300,height=600')
-    if (!w) return
-    
-    const fmtVal = (val: any) => fmt(Number(val ?? 0))
     const sucursal = sesion?.caja?.documentoConfig?.sucursal
     const docConfig = sesion?.caja?.documentoConfig
+    const empresaMerged = {
+      ...(empresaConfig || {}),
+      ...(sesion?.empresa || {}),
+      logo: sesion?.empresa?.logo || empresaConfig?.logo || null,
+    }
 
-    w.document.write(`
-      <html><head><style>
-        body { font-family: monospace; font-size: 11px; margin: 0; padding: 8px; width: 280px; }
-        .center { text-align: center; }
-        .bold { font-weight: bold; }
-        .line { border-top: 1px dashed #000; margin: 4px 0; }
-        .row { display: flex; justify-content: space-between; }
-        .big { font-size: 14px; font-weight: bold; }
-      </style></head><body>
-        <div class="center bold" style="font-size:13px">${sesion?.empresa?.nombre ?? 'EDATIA ERP'}</div>
-        <div class="center">NIT: ${sesion?.empresa?.nit ?? ''}</div>
-        
-        ${sucursal ? `
-          <div class="center bold">${sucursal.nombre}</div>
-          <div class="center">${sucursal.direccion}</div>
-          <div class="center">${sucursal.municipio ?? ''} - ${sucursal.departamento ?? ''}</div>
-        ` : ''}
-        
-        <div class="center">${sesion?.caja?.nombre ?? ''}</div>
-        <div class="line"></div>
-        
-        <div class="row"><span>Ticket:</span><span class="bold">${venta.numero}</span></div>
-        ${venta.reciboCaja?.numero ? `<div class="row"><span>Recibo Caja:</span><span class="bold">${venta.reciboCaja.numero}</span></div>` : ''}
-        <div class="row"><span>Fecha:</span><span>${new Date(venta.fecha ?? Date.now()).toLocaleString('es-CO')}</span></div>
-        <div class="row"><span>Cliente:</span><span>${venta.clienteNombre}</span></div>
-        <div class="row"><span>Vendedor:</span><span>${sesion?.vendedorNombre ?? '-'}</span></div>
-        <div class="line"></div>
-        
-        ${(venta.items ?? []).map((i: any) => `
-          <div>
-            <div class="bold">${i.producto?.nombre || 'Producto'}</div>
-            <div class="row"><span>${Number(i.cantidad)} x ${fmtVal(i.precioUnitario)}</span><span>${fmtVal(Number(i.cantidad) * Number(i.precioUnitario))}</span></div>
-          </div>
-        `).join('')}
-        
-        <div class="line"></div>
-        <div class="row"><span>Subtotal:</span><span>${fmtVal(venta.subtotal)}</span></div>
-        ${Number(venta.descuento) > 0 ? `<div class="row"><span>Descuento:</span><span>-${fmtVal(venta.descuento)}</span></div>` : ''}
-        ${Number(venta.iva19) > 0 ? `<div class="row"><span>IVA 19%:</span><span>${fmtVal(venta.iva19)}</span></div>` : ''}
-        ${Number(venta.iva5) > 0 ? `<div class="row"><span>IVA 5%:</span><span>${fmtVal(venta.iva5)}</span></div>` : ''}
-        ${Number(venta.recargoMedioPago) > 0 ? `<div class="row"><span>Recargo Medio Pago:</span><span>+${fmtVal(venta.recargoMedioPago)}</span></div>` : ''}
-        <div class="line"></div>
-        <div class="row big"><span>TOTAL:</span><span>${fmtVal(venta.total)}</span></div>
-        <div class="line"></div>
-        
-        ${venta.pagosDetalle && typeof venta.pagosDetalle === 'object' && Object.keys(venta.pagosDetalle).length > 0
-          ? Object.entries(venta.pagosDetalle)
-              .filter(([_, amt]) => Number(amt) > 0)
-              .map(([code, amt]) => {
-                const medioObj = activeMedios.find((m: any) => m.codigo === code || m.nombre === code)
-                const nombre = medioObj?.nombre || code
-                return `<div class="row"><span>${nombre}:</span><span>${fmtVal(amt)}</span></div>`
-              }).join('')
-          : [
-              Number(venta.pagoEfectivo) > 0 ? `<div class="row"><span>Efectivo:</span><span>${fmtVal(venta.pagoEfectivo)}</span></div>` : '',
-              Number(venta.pagoTarjetaDebito) > 0 ? `<div class="row"><span>T. Débito:</span><span>${fmtVal(venta.pagoTarjetaDebito)}</span></div>` : '',
-              Number(venta.pagoTarjetaCredito) > 0 ? `<div class="row"><span>T. Crédito:</span><span>${fmtVal(venta.pagoTarjetaCredito)}</span></div>` : '',
-              Number(venta.pagoTransferencia) > 0 ? `<div class="row"><span>Transferencia:</span><span>${fmtVal(venta.pagoTransferencia)}</span></div>` : '',
-              Number(venta.pagoNequi) > 0 ? `<div class="row"><span>Nequi:</span><span>${fmtVal(venta.pagoNequi)}</span></div>` : '',
-            ].filter(Boolean).join('')}
-
-
-
-
-        ${Number(venta.cambio) > 0 ? `<div class="row bold"><span>Cambio:</span><span>${fmtVal(venta.cambio)}</span></div>` : ''}
-        
-        ${docConfig?.resolucionDian ? `
-          <div class="line"></div>
-          <div class="center" style="font-size:9px">
-            Resolución DIAN No. ${docConfig.resolucionDian}<br/>
-            Autoriza prefijo ${docConfig.prefijo}<br/>
-            del No. ${docConfig.rangoDesde ?? 1} al ${docConfig.rangoHasta ?? 999999}
-          </div>
-        ` : ''}
-        
-        <div class="line"></div>
-        <div class="center">¡Gracias por su compra!</div>
-        <div class="center">Edatia ERP</div>
-        <br/><br/>
-      </body></html>
-    `)
-    w.document.close()
-    w.print()
+    imprimirTirillaVentaPos({
+      venta,
+      empresa: empresaMerged,
+      sucursal,
+      caja: sesion?.caja,
+      docConfig,
+      vendedorNombre: sesion?.vendedorNombre,
+      formatos: Array.isArray(formatosImpresion) ? formatosImpresion : [],
+      mediosPago: activeMedios,
+    })
   }
 
   if (!sesion) return (

@@ -6,6 +6,8 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { getFormatosImpresion, updateFormatoImpresion } from '../../services/erp.service'
+import { getEmpresaConfig } from '../../services/configuracion.service'
+import { getMediaUrl } from '../../services/api'
 
 interface FormatoConfig {
   id?: number
@@ -65,6 +67,26 @@ export function ConfigFormatosImpresion() {
     queryKey: ['formatos-impresion'],
     queryFn: getFormatosImpresion,
   })
+
+  const { data: empresaConfig } = useQuery({
+    queryKey: ['empresa-config'],
+    queryFn: getEmpresaConfig,
+  })
+
+  const logoEmpresaSrc = (() => {
+    const raw = empresaConfig?.logo
+    if (!raw || typeof raw !== 'string') return null
+    const t = raw.trim()
+    if (!t) return null
+    if (t.startsWith('data:') || t.startsWith('http://') || t.startsWith('https://')) return t
+    return getMediaUrl(t)
+  })()
+  const nombreEmpresaPreview = empresaConfig?.nombreComercial || empresaConfig?.nombre || 'MI EMPRESA S.A.S.'
+  const nitEmpresaPreview = empresaConfig?.nit
+    ? (empresaConfig?.digitoVerificacion && !String(empresaConfig.nit).includes('-')
+        ? `${empresaConfig.nit}-${empresaConfig.digitoVerificacion}`
+        : empresaConfig.nit)
+    : '900.123.456-7'
 
   // Sync BD data into local state
   useEffect(() => {
@@ -249,9 +271,16 @@ export function ConfigFormatosImpresion() {
                 />
                 <div className="text-xs">
                   <span className="block font-bold text-slate-700">Mostrar Logo</span>
-                  <span className="text-[10px] text-slate-400">Incluye el logo de la empresa.</span>
+                  <span className="text-[10px] text-slate-400">
+                    Incluye el logo configurado en Empresa ({activeFormat === 'CARTA' ? 'solo aplica a Carta PDF' : `aplica a ${activeFormat === 'TIRILLA_80' ? 'Tirilla POS 80mm' : 'Tirilla POS 58mm'}`}).
+                  </span>
                 </div>
               </label>
+              {current.mostrarLogo && !logoEmpresaSrc && (
+                <div className="text-[11px] bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-3 py-2">
+                  Tu empresa aún no tiene un logo cargado. Súbelo en <strong>Configuración → Empresa → Identidad</strong> para que aparezca al imprimir.
+                </div>
+              )}
             </div>
           </div>
 
@@ -294,13 +323,17 @@ export function ConfigFormatosImpresion() {
 
           {activeFormat === 'CARTA' && (
             <div className="bg-white text-slate-800 rounded-xl p-6 space-y-4 shadow-lg text-[10px] leading-relaxed max-w-sm mx-auto">
-              <div className="flex justify-between items-start">
+              <div className="flex justify-between items-start gap-2">
                 <div>
                   {current.mostrarLogo && (
-                    <div className="h-6 w-16 bg-slate-100 rounded flex items-center justify-center text-[7px] text-slate-400 font-bold border border-dashed border-slate-200 mb-1">LOGO</div>
+                    logoEmpresaSrc ? (
+                      <img src={logoEmpresaSrc} alt={nombreEmpresaPreview} className="h-9 max-w-[110px] object-contain mb-1.5" />
+                    ) : (
+                      <div className="h-6 w-16 bg-slate-100 rounded flex items-center justify-center text-[7px] text-slate-400 font-bold border border-dashed border-slate-200 mb-1">LOGO</div>
+                    )
                   )}
-                  <div className="font-extrabold text-xs text-slate-900 leading-tight">MI EMPRESA S.A.S.</div>
-                  <div className="text-[8px] text-slate-400 leading-tight">NIT: 900.123.456-7</div>
+                  <div className="font-extrabold text-xs text-slate-900 leading-tight">{nombreEmpresaPreview}</div>
+                  <div className="text-[8px] text-slate-400 leading-tight">NIT: {nitEmpresaPreview}</div>
                 </div>
                 <div className="text-right">
                   <div className="font-bold text-[9px]" style={{ color: current.colorAcento }}>FACTURA ELECTRÓNICA</div>
@@ -330,10 +363,19 @@ export function ConfigFormatosImpresion() {
             }`}>
               <div className="text-center space-y-0.5">
                 {current.mostrarLogo && (
-                  <div className="h-6 w-12 bg-slate-100 rounded flex items-center justify-center text-[7px] text-slate-400 font-bold border border-dashed border-slate-200 mx-auto mb-1">LOGO</div>
+                  logoEmpresaSrc ? (
+                    <img
+                      src={logoEmpresaSrc}
+                      alt={nombreEmpresaPreview}
+                      className={`object-contain mx-auto mb-1.5 ${activeFormat === 'TIRILLA_80' ? 'max-h-12 max-w-[130px]' : 'max-h-10 max-w-[100px]'}`}
+                    />
+                  ) : (
+                    <div className="h-6 w-12 bg-slate-100 rounded flex items-center justify-center text-[7px] text-slate-400 font-bold border border-dashed border-slate-200 mx-auto mb-1">LOGO</div>
+                  )
                 )}
-                <div className="font-extrabold text-[10px] text-slate-950">EDATIA S.A.S.</div>
-                <div className="text-[7px]">{current.encabezado}</div>
+                <div className="font-extrabold text-[10px] text-slate-950">{nombreEmpresaPreview}</div>
+                <div className="text-[7px] text-slate-500">NIT: {nitEmpresaPreview}</div>
+                {current.encabezado && <div className="text-[7px] font-semibold">{current.encabezado}</div>}
               </div>
               <div className="border-t border-b border-dashed border-slate-200 py-1.5 my-1.5 text-[7px] text-slate-500">
                 <div>DOC: POS-103</div>
