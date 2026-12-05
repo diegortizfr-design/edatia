@@ -200,38 +200,38 @@ export function BlackDaysTopBar({ onPromoClick }: BlackDaysTopBarProps) {
 
           {/* 3. Ancla Derecha: Redes Sociales + WhatsApp */}
           <div className="flex items-center gap-2 lg:gap-3 shrink-0">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <a
                 href={INSTAGRAM_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 text-slate-200 hover:text-pink-300 transition-all px-1.5 py-0.5 rounded-full hover:bg-white/10 active:scale-95 text-xs font-semibold group"
+                className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-white/15 transition-all active:scale-95 group"
                 title="Instagram @distribuidorababyworld"
+                aria-label="Instagram @distribuidorababyworld"
               >
-                <InstagramIcon size={14} className="group-hover:scale-110 transition-transform" />
-                <span className="hidden xl:inline">Instagram</span>
+                <InstagramIcon size={15} className="group-hover:scale-110 transition-transform" />
               </a>
 
               <a
                 href={FACEBOOK_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 text-slate-200 hover:text-blue-200 transition-all px-1.5 py-0.5 rounded-full hover:bg-white/10 active:scale-95 text-xs font-semibold group"
+                className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-white/15 transition-all active:scale-95 group"
                 title="Facebook Pañalera y Juguetería Baby World"
+                aria-label="Facebook Pañalera y Juguetería Baby World"
               >
-                <FacebookIcon size={14} className="group-hover:scale-110 transition-transform" />
-                <span className="hidden 2xl:inline">Facebook</span>
+                <FacebookIcon size={15} className="group-hover:scale-110 transition-transform" />
               </a>
 
               <a
                 href={TIKTOK_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 text-slate-200 hover:text-white transition-all px-1.5 py-0.5 rounded-full hover:bg-white/10 active:scale-95 text-xs font-semibold group"
+                className="w-7 h-7 rounded-full flex items-center justify-center hover:bg-white/15 transition-all active:scale-95 group"
                 title="TikTok @baby.world426"
+                aria-label="TikTok @baby.world426"
               >
-                <TikTokIcon size={14} chromatic={true} className="group-hover:scale-110 transition-transform" />
-                <span className="hidden xl:inline">TikTok</span>
+                <TikTokIcon size={15} chromatic={true} className="group-hover:scale-110 transition-transform" />
               </a>
             </div>
 
