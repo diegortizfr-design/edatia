@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { Eye, ShoppingBag, ShoppingCart, CreditCard, Loader2, TrendingUp, Share2, UserPlus, MessageCircle, CheckCircle2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Eye, ShoppingBag, ShoppingCart, CreditCard, Loader2, TrendingUp, Share2, UserPlus, MessageCircle, CheckCircle2, ArrowUpRight } from 'lucide-react'
 import api from '../../services/api'
 import toast from 'react-hot-toast'
 
@@ -91,27 +92,50 @@ const Tarjeta = ({
   valor,
   sufijo,
   subtitulo,
+  onClick,
 }: {
   icono: React.ReactNode
   titulo: string
   valor: number
   sufijo?: string
   subtitulo?: string
-}) => (
-  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-    <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold uppercase tracking-wide">
-      {icono}
-      {titulo}
-    </div>
-    <p className="text-3xl font-bold text-slate-800 mt-2">
-      {valor.toLocaleString('es-CO')}
-      {sufijo && <span className="text-lg text-slate-400 ml-1">{sufijo}</span>}
-    </p>
-    {subtitulo && <p className="text-xs text-slate-500 mt-1">{subtitulo}</p>}
-  </div>
-)
+  onClick?: () => void
+}) => {
+  const content = (
+    <>
+      <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold uppercase tracking-wide">
+        {icono}
+        <span>{titulo}</span>
+        {onClick && (
+          <ArrowUpRight size={14} className="ml-auto text-slate-300 group-hover:text-emerald-600 transition-colors" />
+        )}
+      </div>
+      <p className="text-3xl font-bold text-slate-800 mt-2">
+        {valor.toLocaleString('es-CO')}
+        {sufijo && <span className="text-lg text-slate-400 ml-1">{sufijo}</span>}
+      </p>
+      {subtitulo && <p className="text-xs text-slate-500 mt-1">{subtitulo}</p>}
+    </>
+  )
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm cursor-pointer hover:border-emerald-300 hover:shadow-md transition-all text-left w-full group"
+        title="Ver listado de pedidos en el ERP"
+      >
+        {content}
+      </button>
+    )
+  }
+
+  return <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">{content}</div>
+}
 
 export function VisitasTienda() {
+  const navigate = useNavigate()
   const [rango, setRango] = useState<RangoFiltro>(30)
   const [datos, setDatos] = useState<Estadisticas | null>(null)
   const [loading, setLoading] = useState(true)
@@ -186,6 +210,7 @@ export function VisitasTienda() {
               icono={<CheckCircle2 size={14} className="text-emerald-600" />}
               titulo="Pedidos web"
               valor={datos.resumen.pedidosWeb ?? 0}
+              onClick={() => navigate('/ventas/pedidos')}
               subtitulo={
                 (datos.resumen.ventasWeb ?? 0) > 0
                   ? `$${Math.round(datos.resumen.ventasWeb ?? 0).toLocaleString('es-CO')} en ventas`
