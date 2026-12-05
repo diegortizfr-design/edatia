@@ -12,8 +12,9 @@ import { CartDrawer, type CartItem } from './components/CartDrawer'
 import { BabyWorldLogo } from './components/BabyWorldLogo'
 import { FeaturedCarousel } from './components/FeaturedCarousel'
 import { QuickTrustBar } from './components/QuickTrustBar'
-import { INSTAGRAM_URL, TIKTOK_URL } from './constants/social'
+import { FACEBOOK_URL, INSTAGRAM_URL, TIKTOK_URL } from './constants/social'
 import { InstagramIcon } from './components/InstagramIcon'
+import { FacebookIcon } from './components/FacebookIcon'
 import { TikTokIcon } from './components/TikTokIcon'
 import { ProductSkeleton } from './components/ProductSkeleton'
 import { WhatsAppIcon } from './components/WhatsAppIcon'
@@ -975,7 +976,7 @@ export function App() {
                 <b>Baby-World</b>: Distribuidora líder de pañales, juguetes de estimulación y variedades para consentir y cuidar el crecimiento de tu bebé.
               </p>
               {/* Redes Sociales Oficiales */}
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 <a
                   href={INSTAGRAM_URL}
                   target="_blank"
@@ -985,6 +986,16 @@ export function App() {
                 >
                   <InstagramIcon size={14} className="group-hover:scale-110 transition-transform" />
                   <span>Instagram</span>
+                </a>
+                <a
+                  href={FACEBOOK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-slate-700 hover:text-[#1877F2] rounded-xl text-xs font-bold transition-all shadow-2xs group active:scale-95"
+                  title="Visita nuestra página oficial de Facebook"
+                >
+                  <FacebookIcon size={14} className="group-hover:scale-110 transition-transform" />
+                  <span>Facebook</span>
                 </a>
                 <a
                   href={TIKTOK_URL}

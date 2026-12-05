@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { Gift, Clock } from 'lucide-react'
 import { InstagramIcon } from './InstagramIcon'
+import { FacebookIcon } from './FacebookIcon'
 import { TikTokIcon } from './TikTokIcon'
 import { WhatsAppIcon } from './WhatsAppIcon'
-import { INSTAGRAM_URL, TIKTOK_URL } from '../constants/social'
+import { FACEBOOK_URL, INSTAGRAM_URL, TIKTOK_URL } from '../constants/social'
 
 interface BlackDaysTopBarProps {
   onPromoClick?: () => void
@@ -209,6 +210,17 @@ export function BlackDaysTopBar({ onPromoClick }: BlackDaysTopBarProps) {
               >
                 <InstagramIcon size={14} className="group-hover:scale-110 transition-transform" />
                 <span className="hidden xl:inline">Instagram</span>
+              </a>
+
+              <a
+                href={FACEBOOK_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1 text-slate-200 hover:text-blue-200 transition-all px-1.5 py-0.5 rounded-full hover:bg-white/10 active:scale-95 text-xs font-semibold group"
+                title="Facebook Pañalera y Juguetería Baby World"
+              >
+                <FacebookIcon size={14} className="group-hover:scale-110 transition-transform" />
+                <span className="hidden 2xl:inline">Facebook</span>
               </a>
 
               <a

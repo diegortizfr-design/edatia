@@ -1,8 +1,8 @@
-import React from 'react'
 import { ExternalLink } from 'lucide-react'
 import { InstagramIcon } from './InstagramIcon'
+import { FacebookIcon } from './FacebookIcon'
 import { TikTokIcon } from './TikTokIcon'
-import { INSTAGRAM_URL, TIKTOK_URL } from '../constants/social'
+import { FACEBOOK_URL, INSTAGRAM_URL, TIKTOK_URL } from '../constants/social'
 
 /**
  * FloatingSocialDock: Muelle flotante ultra-compacto anclado al margen derecho de la pantalla.
@@ -41,7 +41,30 @@ export function FloatingSocialDock() {
         </div>
       </a>
 
-      {/* 2. Pestaña TikTok con Colores Oficiales Cian & Magenta */}
+      {/* 2. Pestaña Facebook oficial (#1877F2) */}
+      <a
+        href={FACEBOOK_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="group flex items-center justify-end h-8.5 sm:h-10 rounded-l-xl bg-[#1877F2] hover:bg-[#166FE5] text-white border-y border-l border-blue-400/60 hover:border-blue-300 shadow-[-3px_4px_12px_rgba(24,119,242,0.3)] hover:shadow-[-5px_6px_18px_rgba(24,119,242,0.42)] transition-all duration-300 ease-out overflow-hidden cursor-pointer active:scale-95"
+        title="Síguenos en Facebook · Pañalera y Juguetería Baby World"
+        aria-label="Facebook Baby World"
+      >
+        <div className="hidden md:flex max-w-0 opacity-0 group-hover:max-w-[170px] group-hover:opacity-100 transition-all duration-300 ease-out overflow-hidden whitespace-nowrap items-center gap-1.5 pl-3 pr-1">
+          <div className="flex flex-col text-left">
+            <span className="text-[11px] font-black text-white leading-tight">Facebook</span>
+            <span className="text-[10px] font-bold text-blue-100">Baby World</span>
+          </div>
+          <ExternalLink size={12} className="text-blue-100 shrink-0" />
+        </div>
+
+        <div className="w-8.5 h-8.5 sm:w-10 sm:h-10 flex items-center justify-center shrink-0">
+          <FacebookIcon variant="white" size={16} className="sm:hidden" />
+          <FacebookIcon variant="white" size={19} className="hidden sm:inline-block group-hover:scale-110 transition-transform" />
+        </div>
+      </a>
+
+      {/* 3. Pestaña TikTok con Colores Oficiales Cian & Magenta */}
       <a
         href={TIKTOK_URL}
         target="_blank"

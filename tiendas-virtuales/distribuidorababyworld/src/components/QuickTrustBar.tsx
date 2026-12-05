@@ -1,7 +1,7 @@
-import React from 'react'
 import { Truck } from 'lucide-react'
 import { LocationPinIcon } from './LocationPinIcon'
 import { InstagramIcon } from './InstagramIcon'
+import { FacebookIcon } from './FacebookIcon'
 import { TikTokIcon } from './TikTokIcon'
 
 interface QuickTrustBarProps {
@@ -9,8 +9,8 @@ interface QuickTrustBarProps {
   onOpenBnplInfo?: () => void
 }
 
-import { INSTAGRAM_URL, TIKTOK_URL } from '../constants/social'
-export { INSTAGRAM_URL, TIKTOK_URL }
+import { FACEBOOK_URL, INSTAGRAM_URL, TIKTOK_URL } from '../constants/social'
+export { FACEBOOK_URL, INSTAGRAM_URL, TIKTOK_URL }
 
 /**
  * Barra interactiva de distintivos de confianza (Trust & Social Bar) ubicada justo debajo del HeroBanner.
@@ -51,7 +51,19 @@ export function QuickTrustBar({ onOpenLocation, onOpenBnplInfo }: QuickTrustBarP
           <span className="hidden md:inline text-slate-400 font-normal">@distribuidorababyworld</span>
         </a>
 
-        {/* 3. TikTok Oficial */}
+        {/* 3. Facebook Oficial */}
+        <a
+          href={FACEBOOK_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full bg-white hover:bg-blue-50/70 border border-slate-200/90 hover:border-blue-300 text-slate-800 hover:text-[#1877F2] transition-all shadow-2xs group active:scale-95 font-extrabold select-none"
+          title="Visita nuestra página oficial de Facebook"
+        >
+          <FacebookIcon size={15} className="group-hover:scale-110 transition-transform" />
+          <span>Facebook</span>
+        </a>
+
+        {/* 4. TikTok Oficial */}
         <a
           href={TIKTOK_URL}
           target="_blank"
