@@ -39,18 +39,19 @@ export function ShareProductModal({ product, isOpen, onClose }: ShareProductModa
   }
 
   const productUrl = getProductUrl(product)
+  const withUtm = (url: string, src: string) => `${url}${url.includes('?') ? '&' : '?'}utm_source=${src}`
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
   // 1. WhatsApp
   const handleWhatsApp = () => {
-    const text = `🧸 ¡Hola! Mira lo que encontré en Distribuidora Baby World:\n\n*${product.nombre}*\n💰 Precio: ${fmtPrice(product.precio)}\n\n👉 ${productUrl}`
+    const text = `🧸 ¡Hola! Mira lo que encontré en Distribuidora Baby World:\n\n*${product.nombre}*\n💰 Precio: ${fmtPrice(product.precio)}\n\n👉 ${withUtm(productUrl, 'wa')}`
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank')
   }
 
   // 2. Facebook
   const handleFacebook = () => {
     window.open(
-      `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(productUrl)}`,
+      `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(withUtm(productUrl, 'facebook'))}`,
       '_blank',
       'width=600,height=500,toolbar=0,menubar=0,location=0'
     )
@@ -59,7 +60,7 @@ export function ShareProductModal({ product, isOpen, onClose }: ShareProductModa
   // 3. Telegram
   const handleTelegram = () => {
     const text = `🧸 ${product.nombre} - ${fmtPrice(product.precio)} en Baby World`
-    window.open(`https://t.me/share/url?url=${encodeURIComponent(productUrl)}&text=${encodeURIComponent(text)}`, '_blank')
+    window.open(`https://t.me/share/url?url=${encodeURIComponent(withUtm(productUrl, 'telegram'))}&text=${encodeURIComponent(text)}`, '_blank')
   }
 
   // 4. X (Twitter)

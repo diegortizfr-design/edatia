@@ -65,12 +65,14 @@ const RANGOS: { valor: RangoFiltro; etiqueta: string }[] = [
 ]
 
 const CANAL_UI: Record<string, { label: string; colorClass: string }> = {
-  facebook: { label: 'Facebook / Meta Ads', colorClass: 'bg-[#1877F2]' },
+  meta_ads: { label: 'Meta Ads (Pauta)', colorClass: 'bg-indigo-600' },
+  facebook: { label: 'Facebook (Orgánico)', colorClass: 'bg-[#1877F2]' },
   instagram: { label: 'Instagram', colorClass: 'bg-pink-500' },
   whatsapp: { label: 'WhatsApp', colorClass: 'bg-emerald-500' },
   aliados: { label: 'Aliados (enlaces referidos)', colorClass: 'bg-teal-500' },
   google: { label: 'Google', colorClass: 'bg-amber-500' },
   tiktok: { label: 'TikTok', colorClass: 'bg-slate-900' },
+  telegram: { label: 'Telegram', colorClass: 'bg-sky-500' },
   directo: { label: 'Directo', colorClass: 'bg-sky-500' },
 }
 
@@ -262,6 +264,9 @@ export function VisitasTienda() {
                   ))}
                 </div>
               )}
+              <p className="text-[11px] text-slate-400 mt-3">
+                Nota: los enlaces compartidos por WhatsApp sin <code>?utm_source=wa</code> llegan sin referrer y se cuentan en Directo.
+              </p>
             </div>
 
             <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">

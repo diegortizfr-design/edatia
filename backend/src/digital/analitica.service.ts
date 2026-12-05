@@ -26,10 +26,10 @@ const TIPOS_VALIDOS = [
 ] as const;
 
 const CANAL_CANONICO_MAP: Record<string, string> = {
-  fb: 'facebook',
+  fb: 'meta_ads',
+  meta: 'meta_ads',
+  meta_ads: 'meta_ads',
   facebook: 'facebook',
-  meta: 'facebook',
-  meta_ads: 'facebook',
   'facebook.com': 'facebook',
   'm.facebook.com': 'facebook',
   'l.facebook.com': 'facebook',
@@ -43,6 +43,7 @@ const CANAL_CANONICO_MAP: Record<string, string> = {
   whatsapp: 'whatsapp',
   'wa.me': 'whatsapp',
   'api.whatsapp.com': 'whatsapp',
+  'l.wl.co': 'whatsapp',
   tiktok: 'tiktok',
   'tiktok.com': 'tiktok',
   'vm.tiktok.com': 'tiktok',
@@ -50,6 +51,8 @@ const CANAL_CANONICO_MAP: Record<string, string> = {
   'google.com': 'google',
   'google.com.co': 'google',
 };
+
+const ORIGENES_EXCLUIDOS = new Set(['eventsmanager.facebook.com']);
 
 function normalizarOrigen(raw?: string | null): string {
   const clean = (raw || 'directo').trim().toLowerCase();
@@ -191,6 +194,8 @@ export class AnaliticaService {
 
     const origenesAgrupados = new Map<string, number>();
     for (const o of porOrigenRaw) {
+      const raw = (o.origen || '').trim().toLowerCase();
+      if (raw && ORIGENES_EXCLUIDOS.has(raw)) continue;
       const canal = normalizarOrigen(o.origen);
       origenesAgrupados.set(canal, (origenesAgrupados.get(canal) ?? 0) + o._count._all);
     }

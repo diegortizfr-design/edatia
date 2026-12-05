@@ -108,10 +108,10 @@ const getDispositivo = (): 'MOVIL' | 'TABLET' | 'ESCRITORIO' => {
 const ORIGEN_SESION_KEY = 'bw_origen_sesion'
 
 const CANAL_CANONICO_MAP: Record<string, string> = {
-  fb: 'facebook',
+  fb: 'meta_ads',
+  meta: 'meta_ads',
+  meta_ads: 'meta_ads',
   facebook: 'facebook',
-  meta: 'facebook',
-  meta_ads: 'facebook',
   'facebook.com': 'facebook',
   'm.facebook.com': 'facebook',
   'l.facebook.com': 'facebook',
@@ -125,6 +125,7 @@ const CANAL_CANONICO_MAP: Record<string, string> = {
   whatsapp: 'whatsapp',
   'wa.me': 'whatsapp',
   'api.whatsapp.com': 'whatsapp',
+  'l.wl.co': 'whatsapp',
   tiktok: 'tiktok',
   'tiktok.com': 'tiktok',
   'vm.tiktok.com': 'tiktok',
@@ -148,10 +149,7 @@ const detectarOrigenActual = (codigoAliado?: string | null): string => {
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : ''
     const refLower = (document.referrer || '').toLowerCase()
 
-    if (params.get('fbclid')) {
-      if (/Instagram/i.test(ua) || refLower.includes('instagram')) return 'instagram'
-      return 'facebook'
-    }
+    if (params.get('fbclid')) return 'meta_ads'
 
     if (document.referrer) {
       const host = new URL(document.referrer).hostname.replace(/^www\./, '')
