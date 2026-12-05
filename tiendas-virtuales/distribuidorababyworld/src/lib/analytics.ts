@@ -11,7 +11,13 @@ declare global {
   }
 }
 
-type TipoEvento = 'VISITA' | 'VISITA_ALIADOS' | 'VER_PRODUCTO' | 'AGREGAR_CARRITO' | 'INICIO_CHECKOUT'
+type TipoEvento =
+  | 'VISITA'
+  | 'VISITA_ALIADOS'
+  | 'VER_PRODUCTO'
+  | 'AGREGAR_CARRITO'
+  | 'INICIO_CHECKOUT'
+  | 'CONTACTO_WHATSAPP'
 
 export interface AnalyticsCartItem {
   id: number
@@ -98,19 +104,89 @@ const getDispositivo = (): 'MOVIL' | 'TABLET' | 'ESCRITORIO' => {
   return 'ESCRITORIO'
 }
 
-// Origen del tráfico: ?utm_source=instagram > dominio del referrer > aliados (si llegó con ?ref=) > directo
-const getOrigen = (codigoAliado?: string | null): string => {
-  const utm = new URLSearchParams(window.location.search).get('utm_source')
-  if (utm) return utm.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 60) || 'directo'
+// Origen del tráfico: ?utm_source= > ?fbclid= > referrer > navegador in-app > ?ref= > sessionStorage > directo
+const ORIGEN_SESION_KEY = 'bw_origen_sesion'
+
+const CANAL_CANONICO_MAP: Record<string, string> = {
+  fb: 'facebook',
+  facebook: 'facebook',
+  meta: 'facebook',
+  meta_ads: 'facebook',
+  'facebook.com': 'facebook',
+  'm.facebook.com': 'facebook',
+  'l.facebook.com': 'facebook',
+  'lm.facebook.com': 'facebook',
+  'fb.com': 'facebook',
+  ig: 'instagram',
+  instagram: 'instagram',
+  'instagram.com': 'instagram',
+  'l.instagram.com': 'instagram',
+  wa: 'whatsapp',
+  whatsapp: 'whatsapp',
+  'wa.me': 'whatsapp',
+  'api.whatsapp.com': 'whatsapp',
+  tiktok: 'tiktok',
+  'tiktok.com': 'tiktok',
+  'vm.tiktok.com': 'tiktok',
+  google: 'google',
+  'google.com': 'google',
+  'google.com.co': 'google',
+}
+
+const normalizarCanal = (raw: string): string => {
+  const clean = raw.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 60)
+  if (!clean) return 'directo'
+  return CANAL_CANONICO_MAP[clean] || clean
+}
+
+const detectarOrigenActual = (codigoAliado?: string | null): string => {
   try {
+    const params = new URLSearchParams(window.location.search)
+    const utm = params.get('utm_source')
+    if (utm) return normalizarCanal(utm)
+
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : ''
+    const refLower = (document.referrer || '').toLowerCase()
+
+    if (params.get('fbclid')) {
+      if (/Instagram/i.test(ua) || refLower.includes('instagram')) return 'instagram'
+      return 'facebook'
+    }
+
     if (document.referrer) {
       const host = new URL(document.referrer).hostname.replace(/^www\./, '')
-      if (host && host !== window.location.hostname.replace(/^www\./, '')) return host
+      if (host && host !== window.location.hostname.replace(/^www\./, '')) {
+        return normalizarCanal(host)
+      }
     }
+
+    if (/Instagram/i.test(ua)) return 'instagram'
+    if (/FBAN|FBAV|FB_IAB/i.test(ua)) return 'facebook'
   } catch {
-    /* referrer inválido: se trata como directo */
+    /* referrer o query inválidos: continuar con respaldo */
   }
+
   if (codigoAliado) return 'aliados'
+  return 'directo'
+}
+
+const getOrigen = (codigoAliado?: string | null): string => {
+  const detectado = detectarOrigenActual(codigoAliado)
+  if (detectado !== 'directo') {
+    try {
+      sessionStorage.setItem(ORIGEN_SESION_KEY, detectado)
+    } catch {
+      /* sin sessionStorage */
+    }
+    return detectado
+  }
+
+  try {
+    const guardado = sessionStorage.getItem(ORIGEN_SESION_KEY)
+    if (guardado) return normalizarCanal(guardado)
+  } catch {
+    /* sin sessionStorage */
+  }
   return 'directo'
 }
 
@@ -119,6 +195,8 @@ let storeSlug = ''
 
 const enviarEventoPropio = (tipo: TipoEvento, productoId?: number) => {
   if (!apiBase || !storeSlug) return
+  // Evita contaminar métricas de la tienda con navegadores automatizados de pruebas
+  if (typeof navigator !== 'undefined' && navigator.webdriver) return
   const codigoAliado = tipo === 'VISITA_ALIADOS' ? null : getCodigoAliadoActivo()
   fetch(`${apiBase}/public/tiendas/${encodeURIComponent(storeSlug)}/eventos`, {
     method: 'POST',
@@ -268,6 +346,7 @@ export const analytics = {
     })
   },
   contactoWhatsApp(producto?: { id: number; sku?: string; nombre: string; precio: number; agotado?: boolean }) {
+    enviarEventoPropio('CONTACTO_WHATSAPP', producto?.id)
     if (producto) {
       const cid = normalizeContentId(producto.id, producto.sku)
       enviarGA('generate_lead', {

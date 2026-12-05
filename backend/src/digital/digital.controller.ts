@@ -17,9 +17,13 @@ export class DigitalController {
     const diasParam =
       raw === 'todo' || raw === 'all' || raw === '0'
         ? 'todo'
-        : raw
-          ? Number(raw)
-          : undefined;
+        : raw === 'ayer'
+          ? 'ayer'
+          : raw === 'hoy'
+            ? 1
+            : raw
+              ? Number(raw)
+              : undefined;
     return this.analiticaService.getEstadisticas(req.user.empresaId, diasParam);
   }
 

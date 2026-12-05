@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Eye, Users, ShoppingBag, ShoppingCart, CreditCard, Loader2, TrendingUp, Share2, UserPlus } from 'lucide-react'
+import { Eye, ShoppingBag, ShoppingCart, CreditCard, Loader2, TrendingUp, Share2, UserPlus, MessageCircle, CheckCircle2 } from 'lucide-react'
 import api from '../../services/api'
 import toast from 'react-hot-toast'
 
@@ -41,6 +41,9 @@ interface Estadisticas {
     productosVistos: number
     agregadosCarrito: number
     iniciosCheckout: number
+    contactosWhatsApp?: number
+    pedidosWeb?: number
+    ventasWeb?: number
     conversionCheckoutPct: number
   }
   porDia: { dia: string; visitas: number; visitantes: number }[]
@@ -50,14 +53,26 @@ interface Estadisticas {
   aliados?: EstadisticasAliados
 }
 
-type RangoFiltro = 7 | 30 | 90 | 'todo'
+type RangoFiltro = 1 | 'ayer' | 7 | 30 | 90 | 'todo'
 
 const RANGOS: { valor: RangoFiltro; etiqueta: string }[] = [
+  { valor: 1, etiqueta: 'Hoy' },
+  { valor: 'ayer', etiqueta: 'Ayer' },
   { valor: 7, etiqueta: '7 días' },
   { valor: 30, etiqueta: '30 días' },
   { valor: 90, etiqueta: '90 días' },
   { valor: 'todo', etiqueta: 'Todo' },
 ]
+
+const CANAL_UI: Record<string, { label: string; colorClass: string }> = {
+  facebook: { label: 'Facebook / Meta Ads', colorClass: 'bg-[#1877F2]' },
+  instagram: { label: 'Instagram', colorClass: 'bg-pink-500' },
+  whatsapp: { label: 'WhatsApp', colorClass: 'bg-emerald-500' },
+  aliados: { label: 'Aliados (enlaces referidos)', colorClass: 'bg-teal-500' },
+  google: { label: 'Google', colorClass: 'bg-amber-500' },
+  tiktok: { label: 'TikTok', colorClass: 'bg-slate-900' },
+  directo: { label: 'Directo', colorClass: 'bg-sky-500' },
+}
 
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
@@ -130,7 +145,7 @@ export function VisitasTienda() {
             {rango === 'todo' && datos?.fechaInicioHistorial ? ` · Desde ${formatFechaCorta(datos.fechaInicioHistorial)}` : ''}
           </p>
         </div>
-        <div className="flex gap-1 bg-slate-100 p-1 rounded-lg">
+        <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-lg">
           {RANGOS.map(r => (
             <button
               key={String(r.valor)}
@@ -150,17 +165,39 @@ export function VisitasTienda() {
         </div>
       ) : datos && (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-            <Tarjeta icono={<Eye size={14} />} titulo="Visitas" valor={datos.resumen.visitas} />
-            <Tarjeta icono={<Users size={14} />} titulo="Visitantes únicos" valor={datos.resumen.visitantesUnicos} />
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+            <Tarjeta
+              icono={<Eye size={14} />}
+              titulo="Visitas"
+              valor={datos.resumen.visitas}
+              subtitulo={`${datos.resumen.visitantesUnicos.toLocaleString('es-CO')} únicos`}
+            />
             <Tarjeta icono={<ShoppingBag size={14} />} titulo="Productos vistos" valor={datos.resumen.productosVistos} />
             <Tarjeta icono={<ShoppingCart size={14} />} titulo="Al carrito" valor={datos.resumen.agregadosCarrito} />
             <Tarjeta icono={<CreditCard size={14} />} titulo="Inician compra" valor={datos.resumen.iniciosCheckout} />
+            <Tarjeta
+              icono={<MessageCircle size={14} className="text-emerald-600" />}
+              titulo="Clics WhatsApp"
+              valor={datos.resumen.contactosWhatsApp ?? 0}
+            />
+            <Tarjeta
+              icono={<CheckCircle2 size={14} className="text-emerald-600" />}
+              titulo="Pedidos web"
+              valor={datos.resumen.pedidosWeb ?? 0}
+              subtitulo={
+                (datos.resumen.ventasWeb ?? 0) > 0
+                  ? `$${Math.round(datos.resumen.ventasWeb ?? 0).toLocaleString('es-CO')} en ventas`
+                  : 'Sin cierres web aún'
+              }
+            />
           </div>
 
           <div className="flex items-center gap-2 text-sm bg-emerald-50 text-emerald-700 px-4 py-2.5 rounded-lg font-medium w-fit">
             <TrendingUp size={16} />
-            {`De cada 100 visitas, ${datos.resumen.conversionCheckoutPct} inician una compra`}
+            <span>
+              {`De cada 100 visitas, ${datos.resumen.conversionCheckoutPct} inician compra web`}
+              {(datos.resumen.contactosWhatsApp ?? 0) > 0 && ` · ${(datos.resumen.contactosWhatsApp ?? 0).toLocaleString('es-CO')} clics a WhatsApp`}
+            </span>
           </div>
 
           <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
@@ -198,22 +235,23 @@ export function VisitasTienda() {
               <h2 className="font-semibold text-slate-700 mb-4">¿De dónde llegan?</h2>
               <div className="space-y-3">
                 {datos.porOrigen.length === 0 && <p className="text-sm text-slate-400">Sin datos todavía.</p>}
-                {datos.porOrigen.map(o => (
-                  <div key={o.origen}>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-slate-600">
-                        {o.origen === 'aliados' ? 'Aliados (enlaces referidos)' : o.origen}
-                      </span>
-                      <span className="font-semibold text-slate-800">{o.visitas}</span>
+                {datos.porOrigen.map(o => {
+                  const canal = CANAL_UI[o.origen] ?? { label: o.origen, colorClass: 'bg-sky-500' }
+                  return (
+                    <div key={o.origen}>
+                      <div className="flex justify-between text-sm mb-1">
+                        <span className="text-slate-700 font-medium">{canal.label}</span>
+                        <span className="font-semibold text-slate-800">{o.visitas}</span>
+                      </div>
+                      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${canal.colorClass}`}
+                          style={{ width: `${(o.visitas / maxOrigen) * 100}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${o.origen === 'aliados' ? 'bg-emerald-500' : 'bg-sky-500'}`}
-                        style={{ width: `${(o.visitas / maxOrigen) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
               {datos.porDispositivo.length > 0 && (
                 <div className="flex flex-wrap gap-2 mt-5 pt-4 border-t border-slate-100">
@@ -255,7 +293,11 @@ export function VisitasTienda() {
                 <p className="text-xs text-slate-500">
                   {rango === 'todo'
                     ? 'Reclutamiento en /aliados y tráfico generado por enlaces referidos desde el inicio.'
-                    : `Reclutamiento en /aliados y tráfico generado por enlaces referidos en los últimos ${rango} días.`}
+                    : rango === 1
+                      ? 'Reclutamiento en /aliados y tráfico generado por enlaces referidos hoy.'
+                      : rango === 'ayer'
+                        ? 'Reclutamiento en /aliados y tráfico generado por enlaces referidos ayer.'
+                        : `Reclutamiento en /aliados y tráfico generado por enlaces referidos en los últimos ${rango} días.`}
                 </p>
               </div>
 

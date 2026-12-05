@@ -16,7 +16,45 @@ function formatearFechaColombia(d: Date): string {
   return col.toISOString().slice(0, 10);
 }
 
-const TIPOS_VALIDOS = ['VISITA', 'VISITA_ALIADOS', 'VER_PRODUCTO', 'AGREGAR_CARRITO', 'INICIO_CHECKOUT'] as const;
+const TIPOS_VALIDOS = [
+  'VISITA',
+  'VISITA_ALIADOS',
+  'VER_PRODUCTO',
+  'AGREGAR_CARRITO',
+  'INICIO_CHECKOUT',
+  'CONTACTO_WHATSAPP',
+] as const;
+
+const CANAL_CANONICO_MAP: Record<string, string> = {
+  fb: 'facebook',
+  facebook: 'facebook',
+  meta: 'facebook',
+  meta_ads: 'facebook',
+  'facebook.com': 'facebook',
+  'm.facebook.com': 'facebook',
+  'l.facebook.com': 'facebook',
+  'lm.facebook.com': 'facebook',
+  'fb.com': 'facebook',
+  ig: 'instagram',
+  instagram: 'instagram',
+  'instagram.com': 'instagram',
+  'l.instagram.com': 'instagram',
+  wa: 'whatsapp',
+  whatsapp: 'whatsapp',
+  'wa.me': 'whatsapp',
+  'api.whatsapp.com': 'whatsapp',
+  tiktok: 'tiktok',
+  'tiktok.com': 'tiktok',
+  'vm.tiktok.com': 'tiktok',
+  google: 'google',
+  'google.com': 'google',
+  'google.com.co': 'google',
+};
+
+function normalizarOrigen(raw?: string | null): string {
+  const clean = (raw || 'directo').trim().toLowerCase();
+  return CANAL_CANONICO_MAP[clean] || clean || 'directo';
+}
 const DISPOSITIVOS_VALIDOS = ['MOVIL', 'ESCRITORIO', 'TABLET'];
 const VISITOR_ID_REGEX = /^[A-Za-z0-9-]{8,64}$/;
 const CODIGO_ALIADO_REGEX = /^[A-Z0-9_-]{3,32}$/;
@@ -62,24 +100,40 @@ export class AnaliticaService {
   }
 
   /** Estadísticas para el panel admin, siempre acotadas a la empresa autenticada (horario Colombia UTC-5). */
-  async getEstadisticas(empresaId: number, diasParam?: number | 'todo') {
+  async getEstadisticas(empresaId: number, diasParam?: number | 'todo' | 'ayer') {
+    const esAyer = diasParam === 'ayer';
     const esTodo = diasParam === 'todo' || diasParam === 0;
-    const dias = esTodo ? null : Math.min(Math.max(Number(diasParam) || 30, 1), 365);
-    const desde: Date | null = dias ? inicioHaceDiasColombia(dias) : null;
+    const dias = esAyer ? 1 : esTodo ? null : Math.min(Math.max(Number(diasParam) || 30, 1), 365);
+    const desde: Date | null = esAyer
+      ? inicioHaceDiasColombia(2)
+      : dias
+        ? inicioHaceDiasColombia(dias)
+        : null;
+    const hasta: Date | null = esAyer ? inicioHaceDiasColombia(1) : null;
 
-    const filtro = desde ? { empresaId, createdAt: { gte: desde } } : { empresaId };
-    const filtroFechaSql = desde ? Prisma.sql`AND "createdAt" >= ${desde}` : Prisma.empty;
+    const filtroFecha =
+      desde || hasta
+        ? {
+            ...(desde ? { gte: desde } : {}),
+            ...(hasta ? { lt: hasta } : {}),
+          }
+        : undefined;
+    const filtro = filtroFecha ? { empresaId, createdAt: filtroFecha } : { empresaId };
+    const filtroDesdeSql = desde ? Prisma.sql`AND "createdAt" >= ${desde}` : Prisma.empty;
+    const filtroHastaSql = hasta ? Prisma.sql`AND "createdAt" < ${hasta}` : Prisma.empty;
+    const filtroFechaSql = Prisma.sql`${filtroDesdeSql} ${filtroHastaSql}`;
 
     const [
       porTipo,
       visitantes,
       porDia,
-      porOrigen,
+      porOrigenRaw,
       porDispositivo,
       topProductos,
       aliadosEmpresa,
       portalUnicosRaw,
       primerEvento,
+      pedidosWebAgg,
     ] = await Promise.all([
       this.prisma.eventoTienda.groupBy({ by: ['tipo'], where: filtro, _count: { _all: true } }),
       this.prisma.$queryRaw<{ total: bigint }[]>`
@@ -97,7 +151,7 @@ export class AnaliticaService {
         where: { ...filtro, tipo: 'VISITA' },
         _count: { _all: true },
         orderBy: { _count: { origen: 'desc' } },
-        take: 10,
+        take: 50,
       }),
       this.prisma.eventoTienda.groupBy({
         by: ['dispositivo'],
@@ -123,7 +177,27 @@ export class AnaliticaService {
         orderBy: { createdAt: 'asc' },
         select: { createdAt: true },
       }),
+      this.prisma.pedidoVenta.aggregate({
+        where: {
+          empresaId,
+          usuarioId: null,
+          estado: { not: 'ANULADO' },
+          ...(filtroFecha ? { createdAt: filtroFecha } : {}),
+        },
+        _count: { _all: true },
+        _sum: { total: true },
+      }),
     ]);
+
+    const origenesAgrupados = new Map<string, number>();
+    for (const o of porOrigenRaw) {
+      const canal = normalizarOrigen(o.origen);
+      origenesAgrupados.set(canal, (origenesAgrupados.get(canal) ?? 0) + o._count._all);
+    }
+    const porOrigen = Array.from(origenesAgrupados.entries())
+      .map(([origen, total]) => ({ origen, visitas: total }))
+      .sort((a, b) => b.visitas - a.visitas)
+      .slice(0, 10);
 
     const ids = topProductos.map((p) => p.productoId as number);
     const productos = ids.length
@@ -137,13 +211,20 @@ export class AnaliticaService {
     const conteo = (t: string) => porTipo.find((x) => x.tipo === t)?._count._all ?? 0;
     const visitas = conteo('VISITA');
     const checkout = conteo('INICIO_CHECKOUT');
+    const contactosWhatsApp = conteo('CONTACTO_WHATSAPP');
 
     // Métricas del Programa de Aliados (sólo códigos reales de la empresa)
     const codigosValidos: string[] = aliadosEmpresa.map((a: any) => a.codigoReferido).filter(Boolean);
     const visitasPortal = conteo('VISITA_ALIADOS');
     const visitantesUnicosPortal = Number(portalUnicosRaw[0]?.total ?? 0);
-    const registrosNuevos = desde
-      ? aliadosEmpresa.filter((a: any) => a.createdAt && new Date(a.createdAt) >= desde).length
+    const registrosNuevos = desde || hasta
+      ? aliadosEmpresa.filter((a: any) => {
+          if (!a.createdAt) return false;
+          const ts = new Date(a.createdAt).getTime();
+          if (desde && ts < desde.getTime()) return false;
+          if (hasta && ts >= hasta.getTime()) return false;
+          return true;
+        }).length
       : aliadosEmpresa.length;
 
     const [eventosAliados, unicosPorCodigoRaw, comisionesPorAliado] = codigosValidos.length
@@ -167,8 +248,8 @@ export class AnaliticaService {
             GROUP BY "codigoAliado"`,
           (this.prisma as any).comisionAliado.groupBy({
             by: ['aliadoId'],
-            where: desde
-              ? { empresaId, createdAt: { gte: desde }, estado: { not: 'ANULADA' } }
+            where: filtroFecha
+              ? { empresaId, createdAt: filtroFecha, estado: { not: 'ANULADA' } }
               : { empresaId, estado: { not: 'ANULADA' } },
             _count: { _all: true },
             _sum: { montoVenta: true },
@@ -242,6 +323,7 @@ export class AnaliticaService {
 
     return {
       rangoDias: dias,
+      esAyer,
       esTodoHistorial: esTodo,
       zonaHoraria: 'America/Bogota',
       fechaInicioHistorial: primerEvento ? formatearFechaColombia(primerEvento.createdAt) : null,
@@ -251,6 +333,9 @@ export class AnaliticaService {
         productosVistos: conteo('VER_PRODUCTO'),
         agregadosCarrito: conteo('AGREGAR_CARRITO'),
         iniciosCheckout: checkout,
+        contactosWhatsApp,
+        pedidosWeb: Number(pedidosWebAgg._count._all ?? 0),
+        ventasWeb: Number(pedidosWebAgg._sum.total ?? 0),
         conversionCheckoutPct: visitas > 0 ? Number(((checkout / visitas) * 100).toFixed(1)) : 0,
       },
       porDia: porDia.map((d) => ({
@@ -258,7 +343,7 @@ export class AnaliticaService {
         visitas: Number(d.visitas),
         visitantes: Number(d.visitantes),
       })),
-      porOrigen: porOrigen.map((o) => ({ origen: o.origen ?? 'directo', visitas: o._count._all })),
+      porOrigen,
       porDispositivo: porDispositivo.map((d) => ({ dispositivo: d.dispositivo ?? 'DESCONOCIDO', visitas: d._count._all })),
       topProductos: topProductos.map((p) => ({
         productoId: p.productoId,
