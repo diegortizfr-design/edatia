@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
-import { 
-  ArrowLeft, Star, ShoppingBag, MessageCircle, CheckCircle2, 
+import {
+  ArrowLeft, Star, ShoppingBag, MessageCircle, CheckCircle2,
   Truck, HeartHandshake, Share2, Plus, Minus,
   ChevronRight, ChevronLeft, PackageCheck, Sparkles,
   ZoomIn, Maximize2, X, Play, Zap
@@ -203,12 +203,12 @@ export function ProductDetailPage({
     .slice(0, 6)
 
   // Fallback if not enough similar in same category
-  const moreProducts = similarProducts.length >= 4 
-    ? similarProducts 
+  const moreProducts = similarProducts.length >= 4
+    ? similarProducts
     : [
-        ...similarProducts,
-        ...allProducts.filter(p => p.id !== product.id && !similarProducts.some(s => s.id === p.id)).slice(0, 6 - similarProducts.length)
-      ]
+      ...similarProducts,
+      ...allProducts.filter(p => p.id !== product.id && !similarProducts.some(s => s.id === p.id)).slice(0, 6 - similarProducts.length)
+    ]
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] pb-24 lg:pb-16 animate-in fade-in duration-200">
@@ -252,10 +252,10 @@ export function ProductDetailPage({
       <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-5">
         <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-6 lg:p-7">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-8 items-start">
-            
+
             {/* Product Image Stage con Lupa Interactiva */}
             <div className="lg:col-span-7 lg:col-start-1 lg:row-start-1 space-y-4">
-              <div 
+              <div
                 onClick={() => {
                   const currentIdx = gallery.indexOf(currentImage)
                   setLightboxIndex(currentIdx >= 0 ? currentIdx : 0)
@@ -333,14 +333,13 @@ export function ProductDetailPage({
                 </button>
 
                 {/* Indicador inferior de lupa */}
-                <div className={`absolute bottom-3 right-3 bg-white/95 backdrop-blur-md text-slate-700 text-[10px] sm:text-xs font-bold px-3 py-1.5 rounded-full shadow-md border border-slate-200/80 flex items-center gap-1.5 pointer-events-none transition-all duration-200 z-10 ${
-                  isHovering ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
-                }`}>
+                <div className={`absolute bottom-3 right-3 bg-white/95 backdrop-blur-md text-slate-700 text-[10px] sm:text-xs font-bold px-3 py-1.5 rounded-full shadow-md border border-slate-200/80 flex items-center gap-1.5 pointer-events-none transition-all duration-200 z-10 ${isHovering ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
+                  }`}>
                   <ZoomIn size={13} className="text-sky-600" />
                   <span>Pasa el cursor o clic para lupa</span>
                 </div>
               </div>
-              
+
               {/* Media Thumbnails: Imágenes y Videos */}
               {((product.imagenes && product.imagenes.length > 1) || (product.videos && product.videos.length > 0)) && (
                 <div className="flex items-center gap-3 overflow-x-auto pb-2 snap-x">
@@ -380,11 +379,10 @@ export function ProductDetailPage({
                     <button
                       key={`img-${idx}`}
                       onClick={() => setCurrentImage(img)}
-                      className={`relative w-20 h-20 shrink-0 rounded-2xl overflow-hidden border-2 transition-all cursor-pointer snap-start ${
-                        currentImage === img 
-                          ? 'border-sky-500 ring-2 ring-sky-200 shadow-sm' 
+                      className={`relative w-20 h-20 shrink-0 rounded-2xl overflow-hidden border-2 transition-all cursor-pointer snap-start ${currentImage === img
+                          ? 'border-sky-500 ring-2 ring-sky-200 shadow-sm'
                           : 'border-slate-200/80 hover:border-slate-300 bg-white'
-                      }`}
+                        }`}
                     >
                       <img
                         src={getOptimizedImageUrl(img, 180)}
@@ -518,13 +516,12 @@ export function ProductDetailPage({
                               setSelectedVariant(v)
                               setQuantity(1)
                             }}
-                            className={`group relative flex items-center gap-2.5 px-3.5 py-2 rounded-2xl border-2 transition-all cursor-pointer ${
-                              isSelected
+                            className={`group relative flex items-center gap-2.5 px-3.5 py-2 rounded-2xl border-2 transition-all cursor-pointer ${isSelected
                                 ? 'border-sky-500 bg-sky-50/70 shadow-sm ring-2 ring-sky-200'
                                 : inStock
                                   ? 'border-slate-200 hover:border-slate-300 bg-white'
                                   : 'border-slate-200/60 bg-slate-50 opacity-60'
-                            }`}
+                              }`}
                             title={`${v.nombre} (${inStock ? `${v.stockDisponible} disponibles` : 'Sin stock'})`}
                           >
                             {hexColor ? (
@@ -622,11 +619,10 @@ export function ProductDetailPage({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={handleWhatsAppClick}
-                      className={`flex-1 py-2.5 sm:py-3 px-3.5 text-white rounded-2xl font-bold text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 active:scale-95 transition-all ${
-                        isAgotado
+                      className={`flex-1 py-2.5 sm:py-3 px-3.5 text-white rounded-2xl font-bold text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 active:scale-95 transition-all ${isAgotado
                           ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25 ring-2 ring-emerald-500/20'
                           : 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-500/20'
-                      }`}
+                        }`}
                     >
                       <MessageCircle size={16} />
                       <span>{isAgotado ? 'Consultar disponibilidad por WhatsApp' : 'Asesoría o Pedido por WhatsApp'}</span>
@@ -682,7 +678,7 @@ export function ProductDetailPage({
             {/* ═══════════════════════════════════════════════════════════════════ */}
             {(product.descripcion || product.descripcionLarga || (product.detalles && product.detalles.length > 0) || (product.especificaciones && Object.keys(product.especificaciones).length > 0)) && (
               <div className="lg:col-span-7 lg:col-start-1 lg:row-start-2 pt-6 border-t border-slate-100 space-y-6">
-                
+
                 {/* Descripción Larga */}
                 {(product.descripcionLarga || product.descripcion) && (
                   <div className="space-y-2.5">
@@ -788,11 +784,11 @@ export function ProductDetailPage({
 
       {/* ── MODAL LIGHTBOX / ZOOM EN PANTALLA COMPLETA ── */}
       {isLightboxOpen && (
-        <div 
+        <div
           className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-slate-950/90 backdrop-blur-md animate-in fade-in duration-200"
           onClick={() => setIsLightboxOpen(false)}
         >
-          <div 
+          <div
             className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-4xl max-h-[95vh] flex flex-col overflow-hidden relative animate-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
@@ -808,7 +804,7 @@ export function ProductDetailPage({
                   </span>
                 )}
               </div>
-              <button 
+              <button
                 type="button"
                 onClick={() => setIsLightboxOpen(false)}
                 className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer shrink-0"
@@ -863,16 +859,15 @@ export function ProductDetailPage({
                     key={i}
                     type="button"
                     onClick={() => setLightboxIndex(i)}
-                    className={`relative w-12 h-12 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
-                      lightboxIndex === i 
-                        ? 'border-sky-500 ring-2 ring-sky-200 scale-105' 
+                    className={`relative w-12 h-12 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${lightboxIndex === i
+                        ? 'border-sky-500 ring-2 ring-sky-200 scale-105'
                         : 'border-slate-200 opacity-70 hover:opacity-100 hover:border-slate-300 bg-white'
-                    }`}
+                      }`}
                   >
-                    <img 
-                      src={getOptimizedImageUrl(img, 120)} 
-                      alt="" 
-                      className="w-full h-full object-contain p-0.5" 
+                    <img
+                      src={getOptimizedImageUrl(img, 120)}
+                      alt=""
+                      className="w-full h-full object-contain p-0.5"
                       onError={(e) => {
                         const target = e.currentTarget
                         if (target.src !== FALLBACK_IMAGE) {

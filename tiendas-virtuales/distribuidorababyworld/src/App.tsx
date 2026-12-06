@@ -747,222 +747,221 @@ export function App() {
             onBuyNow={handleBuyNow}
           />
         ) : (
-        <>
-          {/* VISTA DE INICIO (Home): Banners + Lo Más Recomendado + Sección de Categorías */}
-          {activeCategory === 'Todos' && !searchQuery && !isFullCatalogMode ? (
-            <>
-              {/* 1. Banners Principales */}
-              <HeroBanner
-                onOpenFamiliaRegistro={handleOpenFamiliaRegistro}
-                onOpenLocation={() => setIsLocationModalOpen(true)}
-                onOpenBnplInfo={() => setIsBnplModalOpen(true)}
-                onSelectCategory={handleCategorySelect}
-              />
-              <QuickTrustBar
-                onOpenLocation={() => setIsLocationModalOpen(true)}
-                onOpenBnplInfo={() => setIsBnplModalOpen(true)}
-              />
+          <>
+            {/* VISTA DE INICIO (Home): Banners + Lo Más Recomendado + Sección de Categorías */}
+            {activeCategory === 'Todos' && !searchQuery && !isFullCatalogMode ? (
+              <>
+                {/* 1. Banners Principales */}
+                <HeroBanner
+                  onOpenFamiliaRegistro={handleOpenFamiliaRegistro}
+                  onOpenLocation={() => setIsLocationModalOpen(true)}
+                  onOpenBnplInfo={() => setIsBnplModalOpen(true)}
+                  onSelectCategory={handleCategorySelect}
+                />
+                <QuickTrustBar
+                  onOpenLocation={() => setIsLocationModalOpen(true)}
+                  onOpenBnplInfo={() => setIsBnplModalOpen(true)}
+                />
 
-              {/* 2. Sección "Lo Más Recomendado" (Exclusivamente productos destacados del ERP) */}
-              <FeaturedCarousel 
-                products={products} 
-                onAddToCart={handleAddToCart} 
-                onViewDetails={handleOpenProduct} 
-                onShare={setSharingProduct}
-              />
+                {/* 2. Sección "Lo Más Recomendado" (Exclusivamente productos destacados del ERP) */}
+                <FeaturedCarousel
+                  products={products}
+                  onAddToCart={handleAddToCart}
+                  onViewDetails={handleOpenProduct}
+                  onShare={setSharingProduct}
+                />
 
-              {/* 3. Sección "Explora por Categorías" (Vitrina para que el usuario navegue a lo que necesita) */}
-              <CategoriesSection
-                categories={availableCategories}
-                erpCategories={erpCategories}
-                products={products}
-                onSelectCategory={(category, subcategory) => {
-                  setIsFullCatalogMode(false)
-                  handleCategorySelect(category)
-                  if (subcategory) {
-                    setActiveSubcategory(subcategory)
-                  }
-                  window.scrollTo({ top: 0, behavior: 'smooth' })
-                }}
-                onSelectAllCatalog={handleSelectAllCatalog}
-              />
+                {/* 3. Sección "Explora por Categorías" (Vitrina para que el usuario navegue a lo que necesita) */}
+                <CategoriesSection
+                  categories={availableCategories}
+                  erpCategories={erpCategories}
+                  products={products}
+                  onSelectCategory={(category, subcategory) => {
+                    setIsFullCatalogMode(false)
+                    handleCategorySelect(category)
+                    if (subcategory) {
+                      setActiveSubcategory(subcategory)
+                    }
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
+                  onSelectAllCatalog={handleSelectAllCatalog}
+                />
 
-              {/* 4. Invitación discreta al Programa de Aliados (se oculta si llega referido con ?ref=) */}
-              {!getActiveReferralCode() && (
-                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-2">
-                  <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-slate-900 to-sky-950 text-white p-6 sm:p-8 shadow-lg border border-slate-800">
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-                      <div className="space-y-2 max-w-2xl">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[11px] font-extrabold uppercase tracking-wider">
-                          <Sparkles size={12} />
-                          <span>Programa de Aliados Baby World</span>
+                {/* 4. Invitación discreta al Programa de Aliados (se oculta si llega referido con ?ref=) */}
+                {!getActiveReferralCode() && (
+                  <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-2">
+                    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-slate-900 to-sky-950 text-white p-6 sm:p-8 shadow-lg border border-slate-800">
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                        <div className="space-y-2 max-w-2xl">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[11px] font-extrabold uppercase tracking-wider">
+                            <Sparkles size={12} />
+                            <span>Programa de Aliados Baby World</span>
+                          </span>
+                          <h2 className="text-xl sm:text-2xl font-black leading-snug">
+                            ¿Quieres generar ingresos extra vendiendo nuestros juguetes sin invertir?
+                          </h2>
+                          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                            Comparte en tus Estados de WhatsApp, Facebook Marketplace o Instagram con fotos y textos listos. Nosotros nos encargamos del inventario y los domicilios; tú ves tu ganancia exacta en pesos por cada juguete.
+                          </p>
+                        </div>
+                        <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={handleOpenAliadosPortal}
+                            className="px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-2xl font-black text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+                          >
+                            <span>Quiero ser Aliado</span>
+                            <ArrowRight size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleOpenAliadosPortal}
+                            className="text-[11px] font-bold text-sky-300 hover:text-white transition-colors cursor-pointer text-center"
+                          >
+                            ¿Ya tienes cuenta? Ingresa a tu panel
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                )}
+              </>
+            ) : (
+              /* VISTA DE CATÁLOGO POR CATEGORÍA O RESULTADOS DE BÚSQUEDA */
+              <div className="bg-white min-h-[60vh] flex-1 relative z-30 animate-fade-in-up">
+                <main id="catalogo-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 w-full relative z-20">
+                  {/* Header de navegación y título de categoría */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100">
+                    <div className="space-y-1.5">
+                      {/* Botón Volver a Categorías */}
+                      <button
+                        onClick={() => {
+                          setIsFullCatalogMode(false)
+                          setActiveCategory('Todos')
+                          setSearchQuery('')
+                          setActiveSubcategory('Todos')
+                          window.scrollTo({ top: 0, behavior: 'smooth' })
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-700 rounded-xl text-xs font-bold transition-all group active:scale-95"
+                      >
+                        <ArrowLeft size={14} className="group-hover:-translate-x-0.5 transition-transform" />
+                        <span>Volver al Inicio / Categorías</span>
+                      </button>
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-sky-600">
+                          {searchQuery ? 'Búsqueda' : 'Categoría'}
                         </span>
-                        <h2 className="text-xl sm:text-2xl font-black leading-snug">
-                          ¿Quieres generar ingresos extra vendiendo nuestros juguetes sin invertir?
-                        </h2>
-                        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                          Comparte en tus Estados de WhatsApp, Facebook Marketplace o Instagram con fotos y textos listos. Nosotros nos encargamos del inventario y los domicilios; tú ves tu ganancia exacta en pesos por cada juguete.
+                        <span className="h-1 w-1 rounded-full bg-slate-300" />
+                        <span className="text-[10px] sm:text-xs font-bold text-slate-400">
+                          {filteredProducts.length} {filteredProducts.length === 1 ? 'producto' : 'productos'}
+                        </span>
+                      </div>
+
+                      <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+                        {searchQuery
+                          ? `Resultados para "${searchQuery}"`
+                          : isFullCatalogMode || activeCategory === 'Todos'
+                            ? '✨ Todo el Catálogo de Baby World'
+                            : ACTIVE_CAMPAIGN.active && (activeCategory.toLowerCase().includes('black') || activeCategory.toLowerCase().includes(ACTIVE_CAMPAIGN.id))
+                              ? ACTIVE_CAMPAIGN.title
+                              : activeCategory}
+                      </h2>
+                    </div>
+
+                    {/* Selector rápido para saltar a otra categoría */}
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-slate-400 font-semibold hidden md:inline">Cambiar sección:</span>
+                      <button
+                        type="button"
+                        onClick={() => setIsCategoriesModalOpen(true)}
+                        className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-50 hover:bg-sky-50 border border-slate-200 hover:border-sky-300 rounded-xl text-xs font-bold text-slate-700 hover:text-sky-700 transition-all active:scale-95 shadow-2xs group cursor-pointer"
+                        title="Abrir menú de todas las categorías"
+                      >
+                        <Layers size={14} className="text-sky-600 group-hover:scale-110 transition-transform" />
+                        <span className="max-w-[140px] sm:max-w-none truncate">
+                          {isFullCatalogMode || activeCategory === 'Todos'
+                            ? '✨ Todo el Catálogo'
+                            : activeCategory}
+                        </span>
+                        <span className="text-[10px] text-slate-400 group-hover:text-sky-600 bg-white border border-slate-200 px-1.5 py-0.5 rounded-md ml-0.5 font-semibold">
+                          Cambiar
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Subcategories Filter Pills (Dinámico desde las subcategorías reales del ERP) */}
+                  {availableSubcategories.length > 1 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-3 pt-1 mb-6 no-scrollbar">
+                      <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline">
+                        Subcategorías:
+                      </span>
+                      {availableSubcategories.map((sub) => {
+                        const isSelected = activeSubcategory === sub
+                        return (
+                          <button
+                            key={sub}
+                            onClick={() => setActiveSubcategory(sub)}
+                            className={`flex-shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${isSelected
+                                ? 'bg-sky-500 text-white shadow-sm shadow-sky-500/20 font-bold'
+                                : 'bg-white border border-slate-200/80 text-slate-600 hover:bg-slate-50'
+                              }`}
+                          >
+                            {sub}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {/* Product Grid (2 cols mobile, 3 tablet, 4-5 laptop, 5-6 desktop) */}
+                  {isLoading ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-3.5 md:gap-4">
+                      {[...Array(10)].map((_, i) => (
+                        <ProductSkeleton key={i} />
+                      ))}
+                    </div>
+                  ) : filteredProducts.length === 0 ? (
+                    <div className="bg-white rounded-3xl p-10 text-center border border-slate-100 shadow-sm space-y-4 max-w-md mx-auto my-8 animate-fade-in-up">
+                      <div className="text-4xl">🍼</div>
+                      <div>
+                        <h3 className="text-sm sm:text-base font-bold text-slate-800">No encontramos productos en esta sección</h3>
+                        <p className="text-xs text-slate-400 mt-1">
+                          Prueba seleccionando otra subcategoría o regresa a explorar nuestras categorías.
                         </p>
                       </div>
-                      <div className="flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={handleOpenAliadosPortal}
-                          className="px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-2xl font-black text-xs sm:text-sm shadow-md inline-flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
-                        >
-                          <span>Quiero ser Aliado</span>
-                          <ArrowRight size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleOpenAliadosPortal}
-                          className="text-[11px] font-bold text-sky-300 hover:text-white transition-colors cursor-pointer text-center"
-                        >
-                          ¿Ya tienes cuenta? Ingresa a tu panel
-                        </button>
-                      </div>
+                      <button
+                        onClick={() => {
+                          setActiveCategory('Todos')
+                          setSearchQuery('')
+                          setActiveSubcategory('Todos')
+                          window.scrollTo({ top: 0, behavior: 'smooth' })
+                        }}
+                        className="px-5 py-2.5 bg-slate-900 hover:bg-sky-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all"
+                      >
+                        Volver a Categorías
+                      </button>
                     </div>
-                  </div>
-                </section>
-              )}
-            </>
-          ) : (
-            /* VISTA DE CATÁLOGO POR CATEGORÍA O RESULTADOS DE BÚSQUEDA */
-            <div className="bg-white min-h-[60vh] flex-1 relative z-30 animate-fade-in-up">
-              <main id="catalogo-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 w-full relative z-20">
-                {/* Header de navegación y título de categoría */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100">
-                  <div className="space-y-1.5">
-                    {/* Botón Volver a Categorías */}
-                    <button
-                      onClick={() => {
-                        setIsFullCatalogMode(false)
-                        setActiveCategory('Todos')
-                        setSearchQuery('')
-                        setActiveSubcategory('Todos')
-                        window.scrollTo({ top: 0, behavior: 'smooth' })
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-700 rounded-xl text-xs font-bold transition-all group active:scale-95"
-                    >
-                      <ArrowLeft size={14} className="group-hover:-translate-x-0.5 transition-transform" />
-                      <span>Volver al Inicio / Categorías</span>
-                    </button>
-
-                    <div className="flex items-center gap-2 pt-1">
-                      <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-sky-600">
-                        {searchQuery ? 'Búsqueda' : 'Categoría'}
-                      </span>
-                      <span className="h-1 w-1 rounded-full bg-slate-300" />
-                      <span className="text-[10px] sm:text-xs font-bold text-slate-400">
-                        {filteredProducts.length} {filteredProducts.length === 1 ? 'producto' : 'productos'}
-                      </span>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-3.5 md:gap-4">
+                      {filteredProducts.map((product, idx) => (
+                        <ProductCard
+                          key={product.id}
+                          product={product}
+                          onAddToCart={handleAddToCart}
+                          onViewDetails={handleOpenProduct}
+                          onShare={setSharingProduct}
+                          priority={idx < 6}
+                        />
+                      ))}
                     </div>
-
-                    <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-                      {searchQuery
-                        ? `Resultados para "${searchQuery}"`
-                        : isFullCatalogMode || activeCategory === 'Todos'
-                          ? '✨ Todo el Catálogo de Baby World'
-                          : ACTIVE_CAMPAIGN.active && (activeCategory.toLowerCase().includes('black') || activeCategory.toLowerCase().includes(ACTIVE_CAMPAIGN.id))
-                            ? ACTIVE_CAMPAIGN.title
-                            : activeCategory}
-                    </h2>
-                  </div>
-
-                  {/* Selector rápido para saltar a otra categoría */}
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-400 font-semibold hidden md:inline">Cambiar sección:</span>
-                    <button
-                      type="button"
-                      onClick={() => setIsCategoriesModalOpen(true)}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-50 hover:bg-sky-50 border border-slate-200 hover:border-sky-300 rounded-xl text-xs font-bold text-slate-700 hover:text-sky-700 transition-all active:scale-95 shadow-2xs group cursor-pointer"
-                      title="Abrir menú de todas las categorías"
-                    >
-                      <Layers size={14} className="text-sky-600 group-hover:scale-110 transition-transform" />
-                      <span className="max-w-[140px] sm:max-w-none truncate">
-                        {isFullCatalogMode || activeCategory === 'Todos'
-                          ? '✨ Todo el Catálogo'
-                          : activeCategory}
-                      </span>
-                      <span className="text-[10px] text-slate-400 group-hover:text-sky-600 bg-white border border-slate-200 px-1.5 py-0.5 rounded-md ml-0.5 font-semibold">
-                        Cambiar
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Subcategories Filter Pills (Dinámico desde las subcategorías reales del ERP) */}
-                {availableSubcategories.length > 1 && (
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-3 pt-1 mb-6 no-scrollbar">
-                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline">
-                      Subcategorías:
-                    </span>
-                    {availableSubcategories.map((sub) => {
-                      const isSelected = activeSubcategory === sub
-                      return (
-                        <button
-                          key={sub}
-                          onClick={() => setActiveSubcategory(sub)}
-                          className={`flex-shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-                            isSelected
-                              ? 'bg-sky-500 text-white shadow-sm shadow-sky-500/20 font-bold'
-                              : 'bg-white border border-slate-200/80 text-slate-600 hover:bg-slate-50'
-                          }`}
-                        >
-                          {sub}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {/* Product Grid (2 cols mobile, 3 tablet, 4-5 laptop, 5-6 desktop) */}
-                {isLoading ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-3.5 md:gap-4">
-                    {[...Array(10)].map((_, i) => (
-                      <ProductSkeleton key={i} />
-                    ))}
-                  </div>
-                ) : filteredProducts.length === 0 ? (
-                  <div className="bg-white rounded-3xl p-10 text-center border border-slate-100 shadow-sm space-y-4 max-w-md mx-auto my-8 animate-fade-in-up">
-                    <div className="text-4xl">🍼</div>
-                    <div>
-                      <h3 className="text-sm sm:text-base font-bold text-slate-800">No encontramos productos en esta sección</h3>
-                      <p className="text-xs text-slate-400 mt-1">
-                        Prueba seleccionando otra subcategoría o regresa a explorar nuestras categorías.
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => {
-                        setActiveCategory('Todos')
-                        setSearchQuery('')
-                        setActiveSubcategory('Todos')
-                        window.scrollTo({ top: 0, behavior: 'smooth' })
-                      }}
-                      className="px-5 py-2.5 bg-slate-900 hover:bg-sky-600 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all"
-                    >
-                      Volver a Categorías
-                    </button>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-3.5 md:gap-4">
-                    {filteredProducts.map((product, idx) => (
-                      <ProductCard
-                        key={product.id}
-                        product={product}
-                        onAddToCart={handleAddToCart}
-                        onViewDetails={handleOpenProduct}
-                        onShare={setSharingProduct}
-                        priority={idx < 6}
-                      />
-                    ))}
-                  </div>
-                )}
-              </main>
-            </div>
-          )}
-        </>
-      )}
+                  )}
+                </main>
+              </div>
+            )}
+          </>
+        )}
       </React.Suspense>
 
       {/* Clean Minimalist Footer */}
@@ -1051,7 +1050,7 @@ export function App() {
                 <Store size={14} className="text-sky-600" />
                 <span>Tienda Física & Atención</span>
               </p>
-              
+
               {/* Tarjeta interactiva de tienda física */}
               <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl space-y-2.5 text-xs shadow-2xs">
                 <div className="flex items-start gap-2.5">
