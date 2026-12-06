@@ -181,9 +181,9 @@ export class OrderWebhookService {
     url: string,
     payload: OrderWebhookPayload,
     secret: string | null,
-  ): Promise<{ ok: boolean; status: number; error?: string }> {
+  ): Promise<{ ok: boolean; status: number; error?: string; data?: any }> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
+    const timer = setTimeout(() => controller.abort(), 12000);
     try {
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
@@ -199,16 +199,28 @@ export class OrderWebhookService {
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
+
+      let data: any = undefined;
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        try {
+          data = await res.json();
+        } catch {
+          data = undefined;
+        }
+      }
+
       return {
         ok: res.ok,
         status: res.status,
         error: res.ok ? undefined : `HTTP ${res.status}`,
+        data,
       };
     } catch (err: any) {
       return {
         ok: false,
         status: 0,
-        error: err?.name === 'AbortError' ? 'Timeout (6s) conectando a n8n' : (err?.message || 'Error de red'),
+        error: err?.name === 'AbortError' ? 'Timeout (12s) conectando a n8n' : (err?.message || 'Error de red'),
       };
     } finally {
       clearTimeout(timer);
@@ -218,7 +230,7 @@ export class OrderWebhookService {
   async send(
     slug: string | null | undefined,
     input: OrderWebhookInput,
-  ): Promise<{ sent: boolean; configured: boolean; status?: number; error?: string }> {
+  ): Promise<{ sent: boolean; configured: boolean; status?: number; error?: string; data?: any }> {
     const url = this.getWebhookUrl(slug);
     if (!url) {
       this.logger.debug(`Webhook n8n no configurado para tienda=${slug ?? 'global'}; evento=${input.evento} omitido.`);
@@ -239,8 +251,22 @@ export class OrderWebhookService {
     }
 
     if (attempt.ok) {
-      this.logger.log(`Webhook n8n enviado (${input.evento}) pedido=${input.pedido.numero} status=${attempt.status}`);
-      return { sent: true, configured: true, status: attempt.status };
+      const reportedSent =
+        typeof attempt.data?.sentCount === 'number' ? attempt.data.sentCount > 0 : true;
+      if (reportedSent) {
+        this.logger.log(`Webhook n8n enviado (${input.evento}) pedido=${input.pedido.numero} status=${attempt.status}`);
+      } else {
+        this.logger.warn(
+          `Webhook n8n procesado sin entregas WhatsApp (${input.evento}) pedido=${input.pedido.numero}: ${attempt.data?.message || 'Sin detalles'}`,
+        );
+      }
+      return {
+        sent: reportedSent,
+        configured: true,
+        status: attempt.status,
+        data: attempt.data,
+        error: reportedSent ? undefined : (attempt.data?.message || 'Meta no aceptó ningún envío'),
+      };
     }
 
     this.logger.warn(
@@ -251,6 +277,7 @@ export class OrderWebhookService {
       configured: true,
       status: attempt.status || undefined,
       error: attempt.error,
+      data: attempt.data,
     };
   }
 

@@ -2875,10 +2875,16 @@ ${itemsXml}
 
     const res = await this.orderWebhook.send(config.slugTienda, payload);
     return {
-      ...res,
-      message: res.sent
-        ? 'Alerta de prueba enviada correctamente a n8n.'
-        : (res.error || 'n8n no respondió correctamente.'),
+      sent: res.sent,
+      configured: res.configured,
+      status: res.status,
+      sentCount: res.data?.sentCount,
+      total: res.data?.total,
+      message:
+        res.data?.message ||
+        (res.sent
+          ? 'Alerta de prueba enviada correctamente a n8n.'
+          : (res.error || 'n8n no respondió correctamente.')),
     };
   }
 }
