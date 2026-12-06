@@ -34,7 +34,7 @@ const MARQUEE_ITEMS = [
   {
     icon: '🤝',
     highlight: 'PAGO CONTRA ENTREGA:',
-    text: 'Recibe tu pedido y paga en casa • Envíos a toda Colombia',
+    text: 'En Cali, Candelaria y alrededores • Envíos a toda Colombia',
     action: 'Comprar ahora →',
   },
   {

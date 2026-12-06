@@ -1107,7 +1107,7 @@ export function App() {
                 </a>
                 <p className="flex items-center gap-2">
                   <Truck size={14} className="text-slate-400" />
-                  <span>Pago Contra Entrega disponible</span>
+                  <span>Pago Contra Entrega en Cali, Candelaria y alrededores</span>
                 </p>
               </div>
             </div>
@@ -1134,7 +1134,7 @@ export function App() {
                 💳 Tarjetas Débito & Crédito
               </span>
               <span className="bg-slate-100 text-slate-700 font-bold px-2 py-1 rounded-lg">
-                Contra Entrega
+                Contra Entrega (Cali y alred.)
               </span>
             </div>
           </div>
