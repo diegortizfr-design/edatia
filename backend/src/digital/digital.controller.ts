@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Query, ParseIntPipe, UseGuards, Request } from '@nestjs/common';
 import { DigitalService } from './digital.service';
 import { AnaliticaService } from './analitica.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -67,5 +67,23 @@ export class DigitalController {
     @Body('publicado') publicado: boolean,
   ) {
     return this.digitalService.toggleProductoWeb(req.user.empresaId, +id, publicado);
+  }
+
+  @Get('pedidos')
+  getPedidosWeb(
+    @Request() req: any,
+    @Query('estado') estado?: string,
+    @Query('q') q?: string,
+  ) {
+    return this.digitalService.getDashboardPedidos(req.user.empresaId, { estado, q });
+  }
+
+  @Patch('pedidos/:id/estado')
+  cambiarEstadoPedidoWeb(
+    @Request() req: any,
+    @Param('id', ParseIntPipe) id: number,
+    @Body('estado') estado: string,
+  ) {
+    return this.digitalService.cambiarEstadoPedidoWeb(req.user.empresaId, id, estado);
   }
 }

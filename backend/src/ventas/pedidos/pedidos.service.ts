@@ -15,7 +15,22 @@ export class PedidosService {
         ...(params?.estado ? { estado: params.estado } : {}),
       },
       include: {
-        cliente: { select: { id: true, nombre: true, numeroDocumento: true, plazoCredito: true } },
+        cliente: {
+          select: {
+            id: true,
+            nombre: true,
+            numeroDocumento: true,
+            telefono: true,
+            email: true,
+            municipio: true,
+            plazoCredito: true,
+          },
+        },
+        items: {
+          select: { id: true, descripcion: true, cantidad: true, total: true },
+          orderBy: { orden: 'asc' },
+        },
+        facturas: { select: { id: true, numero: true, estado: true }, take: 1 },
         _count: { select: { items: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -81,9 +96,14 @@ export class PedidosService {
   }
 
   async cambiarEstado(id: number, estado: string, empresaId: number) {
+    const permitidos = ['BORRADOR', 'PENDIENTE', 'APROBADO', 'DESPACHADO', 'ENTREGADO', 'ANULADO']
+    const nuevoEstado = String(estado || '').trim().toUpperCase()
+    if (!permitidos.includes(nuevoEstado)) {
+      throw new BadRequestException(`Estado inválido. Permitidos: ${permitidos.join(', ')}`)
+    }
     const ped = await this.findOne(id, empresaId)
     if (ped.estado === 'FACTURADO') throw new BadRequestException('El pedido ya fue facturado y no se puede modificar')
-    return this.prisma.pedidoVenta.update({ where: { id }, data: { estado } })
+    return this.prisma.pedidoVenta.update({ where: { id }, data: { estado: nuevoEstado } })
   }
 
   private async generarNumero(empresaId: number): Promise<string> {

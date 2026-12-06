@@ -5,11 +5,12 @@ import {
   BarChart2, Hash, Layers, RotateCcw, Archive, FileText, Receipt, 
   Settings, Calculator, ClipboardList, TrendingUp, ClipboardCheck, 
   Monitor, Building2, Globe, ChevronLeft, ChevronRight, Menu, X, Percent, Coins, Store, Wallet,
-  Shield, Lock, Bell, ShieldAlert, Tag, Palette, SlidersHorizontal, LayoutTemplate, ArrowLeftRight, CreditCard
+  Shield, Lock, Bell, ShieldAlert, Tag, Palette, SlidersHorizontal, LayoutTemplate, ArrowLeftRight, CreditCard, ShoppingBag
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { SupportButton } from './SupportButton'
+import { NotificationBell } from './NotificationBell'
 
 interface NavItemProps {
   to: string;
@@ -450,6 +451,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Campana de notificaciones */}
+            <NotificationBell />
+
             {/* Acceso directo a POS en tablet / móvil */}
             <Link
               to="/pos"
@@ -463,6 +467,30 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-xs shrink-0" title={user?.nombre ?? user?.usuario}>
               {user?.nombre ? user.nombre.charAt(0).toUpperCase() : 'U'}
             </div>
+          </div>
+        </header>
+
+        {/* TOPBAR ESCRITORIO (>= lg) */}
+        <header className="hidden lg:flex h-12 bg-white/95 backdrop-blur border-b border-slate-200/80 px-6 items-center justify-between shrink-0 z-20 print:hidden">
+          <div className="flex items-center gap-2 text-xs text-slate-500 min-w-0">
+            <span className="font-semibold text-slate-700 truncate">{user?.empresa?.nombre || user?.nombre || 'Edatia ERP'}</span>
+            {user?.rol && (
+              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider">
+                {user.rol}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2.5">
+            {hasModule('digital') && (
+              <Link
+                to="/digital/dashboard"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 rounded-xl text-xs font-bold transition-colors"
+              >
+                <ShoppingBag size={13} />
+                <span>Pedidos Web</span>
+              </Link>
+            )}
+            <NotificationBell />
           </div>
         </header>
 

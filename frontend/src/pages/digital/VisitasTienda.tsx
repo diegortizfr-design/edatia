@@ -124,7 +124,7 @@ const Tarjeta = ({
         type="button"
         onClick={onClick}
         className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm cursor-pointer hover:border-emerald-300 hover:shadow-md transition-all text-left w-full group"
-        title="Ver listado de pedidos en el ERP"
+        title="Ver panel de pedidos web"
       >
         {content}
       </button>
@@ -210,7 +210,7 @@ export function VisitasTienda() {
               icono={<CheckCircle2 size={14} className="text-emerald-600" />}
               titulo="Pedidos web"
               valor={datos.resumen.pedidosWeb ?? 0}
-              onClick={() => navigate('/ventas/pedidos')}
+              onClick={() => navigate('/digital/dashboard')}
               subtitulo={
                 (datos.resumen.ventasWeb ?? 0) > 0
                   ? `$${Math.round(datos.resumen.ventasWeb ?? 0).toLocaleString('es-CO')} en ventas`

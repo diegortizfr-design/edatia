@@ -1384,6 +1384,8 @@ export class DigitalService {
           data: {
             empresaId,
             tipo: 'INFO',
+            modulo: 'DIGITAL',
+            accionUrl: `/digital/dashboard?pedido=${order.id}`,
             titulo: aliadoAtribuido ? 'Nuevo Pedido Web (Aliado)' : 'Nuevo Pedido Web',
             mensaje: `Se ha recibido el pedido ${orderNum} de ${nombre} por valor de ${this.cop(total + envio)} (${medioPago || metodoCodigo}).${aliadoAtribuido ? ` Referido por aliado: ${aliadoAtribuido.nombre} (${aliadoAtribuido.codigoReferido}).` : ''}`,
             leida: false,
@@ -1550,7 +1552,8 @@ export class DigitalService {
         this.logger.warn(`Pago MP ${pago.id} con monto/moneda inesperados para pedido ${pedido.numero}`);
         await this.prisma.notificacion.create({
           data: {
-            empresaId: config.empresaId, tipo: 'ADVERTENCIA', titulo: 'Revisar pago Mercado Pago',
+            empresaId: config.empresaId, tipo: 'ADVERTENCIA', modulo: 'DIGITAL', accionUrl: `/digital/dashboard?pedido=${pedido.id}`,
+            titulo: 'Revisar pago Mercado Pago',
             mensaje: `El pago ${pago.id} del pedido ${pedido.numero} no coincide con el total esperado (${this.cop(esperado)}).`,
             leida: false,
           },
@@ -1568,7 +1571,8 @@ export class DigitalService {
       });
       await this.prisma.notificacion.create({
         data: {
-          empresaId: config.empresaId, tipo: 'ALERTA', titulo: '💳 Pago recibido (Mercado Pago)',
+          empresaId: config.empresaId, tipo: 'ALERTA', modulo: 'DIGITAL', accionUrl: `/digital/dashboard?pedido=${pedido.id}`,
+          titulo: '💳 Pago recibido (Mercado Pago)',
           mensaje: `El pedido ${pedido.numero} fue pagado: ${this.cop(pago.transaction_amount)}.`,
           leida: false,
         },
@@ -2458,5 +2462,204 @@ ${itemsXml}
     }
 
     return { playUrl: null };
+  }
+
+  /**
+   * Panel de Pedidos Web (/digital/dashboard):
+   * Devuelve KPIs en tiempo real, info de tienda y pedidos originados en la tienda virtual.
+   */
+  async getDashboardPedidos(empresaId: number, params?: { estado?: string; q?: string }) {
+    const config = await this.prisma.configuracionTienda.findUnique({
+      where: { empresaId },
+      include: { empresa: { select: { nombre: true, nombreComercial: true, municipio: true } } },
+    });
+
+    const nowCot = new Date(Date.now() - 5 * 60 * 60 * 1000);
+    const inicioHoyUtc = new Date(Date.UTC(nowCot.getUTCFullYear(), nowCot.getUTCMonth(), nowCot.getUTCDate(), 5, 0, 0));
+    const hace30dUtc = new Date(inicioHoyUtc.getTime() - 29 * 24 * 60 * 60 * 1000);
+
+    const [rawPedidos, eventosVisitaHoy] = await Promise.all([
+      (this.prisma as any).pedidoVenta.findMany({
+        where: {
+          empresaId,
+          OR: [{ numero: { startsWith: 'PED-' } }, { usuarioId: null }],
+        },
+        include: {
+          cliente: {
+            select: {
+              id: true,
+              nombre: true,
+              numeroDocumento: true,
+              telefono: true,
+              email: true,
+              direccion: true,
+              municipio: true,
+            },
+          },
+          items: {
+            include: { producto: { select: { sku: true, nombre: true } } },
+            orderBy: { orden: 'asc' },
+          },
+          facturas: { select: { id: true, numero: true, estado: true }, take: 1 },
+          comisionesAliado: {
+            select: {
+              id: true,
+              valorComision: true,
+              estado: true,
+              aliado: { select: { nombre: true, codigoReferido: true } },
+            },
+            take: 1,
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 200,
+      }),
+      this.prisma.eventoTienda.findMany({
+        where: {
+          empresaId,
+          tipo: 'VISITA',
+          createdAt: { gte: inicioHoyUtc },
+        },
+        select: { visitorId: true },
+      }),
+    ]);
+
+    const allPedidos = (rawPedidos as any[]).map((p) => {
+      const subtotal = Number(p.subtotal ?? 0);
+      const descuento = Number(p.descuento ?? 0);
+      const iva19 = Number(p.iva19 ?? 0);
+      const iva5 = Number(p.iva5 ?? 0);
+      const total = Number(p.total ?? 0);
+      const envioEstimado = this.calcularEnvio(total, p.cliente?.municipio, config);
+      return {
+        ...p,
+        subtotal,
+        descuento,
+        baseIva19: Number(p.baseIva19 ?? 0),
+        iva19,
+        baseIva5: Number(p.baseIva5 ?? 0),
+        iva5,
+        total,
+        envioEstimado,
+        totalConEnvio: total + envioEstimado,
+        items: (p.items || []).map((it: any) => ({
+          ...it,
+          cantidad: Number(it.cantidad ?? 0),
+          precioUnitario: Number(it.precioUnitario ?? 0),
+          descuentoPct: Number(it.descuentoPct ?? 0),
+          descuentoValor: Number(it.descuentoValor ?? 0),
+          baseIva: Number(it.baseIva ?? 0),
+          ivaValor: Number(it.ivaValor ?? 0),
+          subtotal: Number(it.subtotal ?? 0),
+          total: Number(it.total ?? 0),
+        })),
+        comisionesAliado: (p.comisionesAliado || []).map((c: any) => ({
+          ...c,
+          valorComision: Number(c.valorComision ?? 0),
+        })),
+      };
+    });
+
+    let ventasWebHoy = 0;
+    let ventasWeb30d = 0;
+    let pedidosHoy = 0;
+    let pedidosPendientes = 0;
+    let pedidosAprobados = 0;
+    let pagosMpAprobados = 0;
+
+    for (const p of allPedidos) {
+      const fechaCreacion = new Date(p.createdAt);
+      const noAnulado = p.estado !== 'ANULADO';
+      if (noAnulado && fechaCreacion >= inicioHoyUtc) {
+        pedidosHoy += 1;
+        ventasWebHoy += p.total;
+      }
+      if (noAnulado && fechaCreacion >= hace30dUtc) {
+        ventasWeb30d += p.total;
+      }
+      if (p.estado === 'PENDIENTE' || p.estado === 'BORRADOR') pedidosPendientes += 1;
+      if (p.estado === 'APROBADO') pedidosAprobados += 1;
+      if (p.condicionesPago === 'MERCADOPAGO_APROBADO' && noAnulado) pagosMpAprobados += 1;
+    }
+
+    const visitasHoy = eventosVisitaHoy.length;
+    const visitantesHoy = new Set(eventosVisitaHoy.map((e) => e.visitorId)).size;
+
+    const estadoFiltro = params?.estado?.trim().toUpperCase();
+    const qFiltro = params?.q?.trim().toLowerCase();
+
+    const pedidos = allPedidos.filter((p) => {
+      if (estadoFiltro && estadoFiltro !== 'TODOS' && p.estado !== estadoFiltro) {
+        return false;
+      }
+      if (qFiltro) {
+        const matchNumero = String(p.numero ?? '').toLowerCase().includes(qFiltro);
+        const matchCliente = String(p.cliente?.nombre ?? '').toLowerCase().includes(qFiltro);
+        const matchTelefono = String(p.cliente?.telefono ?? '').toLowerCase().includes(qFiltro);
+        const matchNotas = String(p.notas ?? '').toLowerCase().includes(qFiltro);
+        const matchItem = (p.items || []).some((it: any) =>
+          String(it.descripcion ?? '').toLowerCase().includes(qFiltro),
+        );
+        if (!matchNumero && !matchCliente && !matchTelefono && !matchNotas && !matchItem) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    const rawDom = (config as any)?.dominioPropio
+      ? String((config as any).dominioPropio).replace(/^https?:\/\//, '').replace(/\/+$/, '').trim()
+      : '';
+    const storeUrl = rawDom
+      ? `https://${rawDom}`
+      : config?.slugTienda
+        ? `https://${config.slugTienda}.edatia.com`
+        : null;
+
+    return {
+      tienda: {
+        nombre: config ? this.resolverNombreTienda(config) : 'Mi Tienda',
+        slug: config?.slugTienda ?? null,
+        url: storeUrl,
+        whatsappVentas: config?.whatsappVentas ?? null,
+      },
+      kpis: {
+        ventasWebHoy,
+        ventasWeb30d,
+        pedidosHoy,
+        pedidosPendientes,
+        pedidosAprobados,
+        pagosMpAprobados,
+        visitasHoy,
+        visitantesHoy,
+      },
+      pedidos,
+    };
+  }
+
+  /**
+   * Cambia el estado operativo de un pedido web desde el Panel Digital.
+   */
+  async cambiarEstadoPedidoWeb(empresaId: number, pedidoId: number, estado: string) {
+    const permitidos = ['PENDIENTE', 'APROBADO', 'DESPACHADO', 'ENTREGADO', 'ANULADO'];
+    const nuevoEstado = String(estado || '').trim().toUpperCase();
+    if (!permitidos.includes(nuevoEstado)) {
+      throw new BadRequestException(`Estado inválido. Permitidos: ${permitidos.join(', ')}`);
+    }
+
+    const pedido = await this.prisma.pedidoVenta.findFirst({
+      where: { id: pedidoId, empresaId },
+    });
+    if (!pedido) {
+      throw new NotFoundException('Pedido no encontrado');
+    }
+    if (pedido.estado === 'FACTURADO') {
+      throw new BadRequestException('El pedido ya fue facturado y no se puede modificar');
+    }
+
+    return this.prisma.pedidoVenta.update({
+      where: { id: pedidoId },
+      data: { estado: nuevoEstado },
+    });
   }
 }

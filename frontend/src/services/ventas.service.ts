@@ -92,3 +92,9 @@ export const getDocumentosTesoreria = () =>
 // ── Dashboard ─────────────────────────────────────────────────────────────────
 export const getVentasKpis = () =>
   api.get('/ventas/dashboard').then(r => r.data)
+
+// ── Digital Pedidos Web ───────────────────────────────────────────────────────
+export const getDigitalPedidos = (params?: { estado?: string; q?: string }) =>
+  api.get('/digital/pedidos', { params }).then(r => r.data)
+export const cambiarEstadoDigitalPedido = (id: number, estado: string) =>
+  api.patch(`/digital/pedidos/${id}/estado`, { estado }).then(r => r.data)

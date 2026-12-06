@@ -1,45 +1,691 @@
-import { LayoutDashboard, ShoppingBag, Settings, Globe } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import toast from 'react-hot-toast'
+import {
+  BarChart3,
+  CheckCircle2,
+  Clock,
+  CreditCard,
+  ExternalLink,
+  Eye,
+  FileText,
+  Globe,
+  MapPin,
+  MessageCircle,
+  Package,
+  RefreshCw,
+  Search,
+  ShoppingBag,
+  Store,
+  User,
+  X,
+} from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { cambiarEstadoDigitalPedido, getDigitalPedidos } from '../../services/ventas.service'
+import { fmtCantidad, formatCOP, formatDateTime } from '../../lib/utils'
+import {
+  PEDIDO_ESTADOS_EDITABLES,
+  PEDIDO_ESTADO_META,
+  buildPedidoWhatsAppUrl,
+  getPagoMeta,
+} from '../../lib/pedidos'
+
+const FILTROS_ESTADO = [
+  { key: 'TODOS', label: 'Todos' },
+  { key: 'PENDIENTE', label: 'Pendiente' },
+  { key: 'APROBADO', label: 'Aprobado' },
+  { key: 'DESPACHADO', label: 'Despachado' },
+  { key: 'ENTREGADO', label: 'Entregado' },
+  { key: 'FACTURADO', label: 'Facturado' },
+  { key: 'ANULADO', label: 'Anulado' },
+]
 
 export function DigitalDashboard() {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const [estadoFiltro, setEstadoFiltro] = useState<string>('TODOS')
+  const [search, setSearch] = useState('')
+  const [detallePedido, setDetallePedido] = useState<any | null>(null)
+
+  const hasVentas = !user?.modulosPermitidos || user.modulosPermitidos.includes('ventas')
+
+  const { data, isLoading, isFetching, refetch } = useQuery<any>({
+    queryKey: ['digital-pedidos', estadoFiltro],
+    queryFn: () =>
+      getDigitalPedidos({
+        estado: estadoFiltro === 'TODOS' ? undefined : estadoFiltro,
+      }),
+    refetchInterval: 60_000,
+  })
+
+  const mutEstado = useMutation({
+    mutationFn: ({ id, estado }: { id: number; estado: string }) =>
+      cambiarEstadoDigitalPedido(id, estado),
+    onSuccess: (updated: any, vars) => {
+      toast.success(`Pedido actualizado a ${PEDIDO_ESTADO_META[vars.estado]?.label || vars.estado}`)
+      qc.invalidateQueries({ queryKey: ['digital-pedidos'] })
+      qc.invalidateQueries({ queryKey: ['pedidos'] })
+      qc.invalidateQueries({ queryKey: ['notificaciones-bell'] })
+      if (detallePedido && detallePedido.id === vars.id) {
+        setDetallePedido((prev: any) => (prev ? { ...prev, estado: updated?.estado ?? vars.estado } : null))
+      }
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || 'No se pudo actualizar el estado del pedido')
+    },
+  })
+
+  const tienda = data?.tienda ?? { nombre: 'Mi Tienda', slug: null, url: null }
+  const kpis = data?.kpis ?? {
+    ventasWebHoy: 0,
+    ventasWeb30d: 0,
+    pedidosHoy: 0,
+    pedidosPendientes: 0,
+    pedidosAprobados: 0,
+    pagosMpAprobados: 0,
+    visitasHoy: 0,
+    visitantesHoy: 0,
+  }
+  const rawPedidos: any[] = data?.pedidos ?? []
+
+  // Abrir detalle automáticamente si viene ?pedido=<id> en la URL (ej. desde la campana)
+  const queryPedidoId = searchParams.get('pedido')
+  useEffect(() => {
+    if (!queryPedidoId || rawPedidos.length === 0) return
+    const idNum = Number(queryPedidoId)
+    if (!Number.isInteger(idNum)) return
+    const found = rawPedidos.find((p) => p.id === idNum)
+    if (found) {
+      setDetallePedido(found)
+      const next = new URLSearchParams(searchParams)
+      next.delete('pedido')
+      setSearchParams(next, { replace: true })
+    }
+  }, [queryPedidoId, rawPedidos, searchParams, setSearchParams])
+
+  const pedidosFiltrados = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return rawPedidos
+    return rawPedidos.filter((p) => {
+      const matchNum = String(p.numero ?? '').toLowerCase().includes(q)
+      const matchCli = String(p.cliente?.nombre ?? '').toLowerCase().includes(q)
+      const matchTel = String(p.cliente?.telefono ?? '').toLowerCase().includes(q)
+      const matchNotas = String(p.notas ?? '').toLowerCase().includes(q)
+      const matchItems = (p.items || []).some((it: any) =>
+        String(it.descripcion ?? '').toLowerCase().includes(q),
+      )
+      return matchNum || matchCli || matchTel || matchNotas || matchItems
+    })
+  }, [rawPedidos, search])
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      {/* Cabecera */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800">Módulo Digital</h1>
-          <p className="text-slate-500 text-sm">Resumen de tu tienda virtual y presencia online.</p>
-        </div>
-        <div className="flex gap-3">
-          <button className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-50 transition-colors flex items-center gap-2">
-            <Globe size={16} /> Ver mi tienda
-          </button>
-        </div>
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {[
-          { label: 'Ventas Web (Hoy)', value: '$0', icon: <ShoppingBag className="text-indigo-600" /> },
-          { label: 'Visitas Online', value: '0', icon: <Globe className="text-blue-600" /> },
-          { label: 'Pedidos Pendientes', value: '0', icon: <LayoutDashboard className="text-amber-600" /> },
-        ].map((stat, i) => (
-          <div key={i} className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <div className="p-2 bg-slate-50 rounded-lg">{stat.icon}</div>
-              <span className="text-xs font-medium text-green-600 bg-green-50 px-2 py-0.5 rounded-full">+0%</span>
-            </div>
-            <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider">{stat.label}</p>
-            <p className="text-3xl font-bold text-slate-800 mt-1">{stat.value}</p>
+          <div className="flex items-center gap-2 text-xs text-slate-400 mb-1">
+            <span>Digital</span>
+            <span>/</span>
+            <span className="text-slate-600 font-medium">Panel de Pedidos Web</span>
           </div>
-        ))}
+          <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2.5">
+            <ShoppingBag size={24} className="text-indigo-600 shrink-0" />
+            <span>Panel de Pedidos Web</span>
+          </h1>
+          <p className="text-slate-500 text-sm mt-0.5">
+            {tienda.nombre} · Seguimiento en tiempo real de compras y pagos online.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="px-3.5 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl text-sm font-medium hover:bg-slate-50 transition-colors flex items-center gap-2 shadow-sm"
+            title="Actualizar pedidos"
+          >
+            <RefreshCw size={15} className={isFetching ? 'animate-spin text-indigo-600' : ''} />
+            <span>Refrescar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/digital/visitas')}
+            className="px-3.5 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl text-sm font-medium hover:bg-slate-50 transition-colors flex items-center gap-2 shadow-sm"
+          >
+            <BarChart3 size={15} className="text-indigo-600" />
+            <span>Analítica Web</span>
+          </button>
+
+          {tienda.url && (
+            <a
+              href={tienda.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold transition-colors flex items-center gap-2 shadow-sm"
+            >
+              <Globe size={15} />
+              <span>Ver mi tienda</span>
+              <ExternalLink size={13} className="opacity-80" />
+            </a>
+          )}
+        </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-20 text-center">
-        <Globe size={48} className="mx-auto text-slate-200 mb-4" />
-        <h3 className="text-lg font-semibold text-slate-800">Configuración Pendiente</h3>
-        <p className="text-slate-500 max-w-md mx-auto mt-2">
-          Aún no has configurado tu tienda virtual. Empieza por el catálogo o ajusta tu branding.
-        </p>
+      {/* KPIs en tiempo real */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
+              <ShoppingBag size={18} />
+            </div>
+            <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+              {kpis.pedidosHoy} hoy
+            </span>
+          </div>
+          <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Ventas Web (Hoy)</p>
+          <p className="text-2xl font-extrabold text-slate-800 mt-1">{formatCOP(kpis.ventasWebHoy)}</p>
+          <p className="text-xs text-slate-400 mt-1">Últimos 30 días: {formatCOP(kpis.ventasWeb30d)}</p>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <div className="p-2 bg-amber-50 text-amber-600 rounded-xl">
+              <Clock size={18} />
+            </div>
+            <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full">
+              Atención
+            </span>
+          </div>
+          <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Por Atender</p>
+          <p className="text-2xl font-extrabold text-slate-800 mt-1">{kpis.pedidosPendientes}</p>
+          <p className="text-xs text-slate-400 mt-1">
+            {kpis.pedidosAprobados} aprobado(s) por despachar/facturar
+          </p>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+              <CreditCard size={18} />
+            </div>
+            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+              Online
+            </span>
+          </div>
+          <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Pagados Mercado Pago</p>
+          <p className="text-2xl font-extrabold text-emerald-700 mt-1">{kpis.pagosMpAprobados}</p>
+          <p className="text-xs text-slate-400 mt-1">Pagos aprobados verificados</p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => navigate('/digital/visitas')}
+          className="text-left bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:border-sky-300 hover:shadow-md transition-all cursor-pointer"
+        >
+          <div className="flex items-center justify-between mb-3">
+            <div className="p-2 bg-sky-50 text-sky-600 rounded-xl">
+              <Eye size={18} />
+            </div>
+            <span className="text-[11px] font-semibold text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-full">
+              Ver analítica →
+            </span>
+          </div>
+          <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Visitas Hoy</p>
+          <p className="text-2xl font-extrabold text-slate-800 mt-1">
+            {Number(kpis.visitasHoy ?? 0).toLocaleString('es-CO')}
+          </p>
+          <p className="text-xs text-slate-400 mt-1">
+            {Number(kpis.visitantesHoy ?? 0).toLocaleString('es-CO')} persona(s) única(s)
+          </p>
+        </button>
       </div>
+
+      {/* Filtros y Buscador */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-1.5">
+            {FILTROS_ESTADO.map((f) => {
+              const active = estadoFiltro === f.key
+              return (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setEstadoFiltro(f.key)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
+                    active
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="relative w-full md:w-72">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar pedido, cliente, teléfono o producto..."
+              className="w-full pl-9 pr-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500 transition-all"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Listado de Pedidos */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center py-16 text-slate-400 gap-2">
+            <RefreshCw size={24} className="animate-spin text-indigo-500" />
+            <span className="text-sm">Cargando pedidos de la tienda...</span>
+          </div>
+        ) : pedidosFiltrados.length === 0 ? (
+          <div className="p-14 text-center space-y-2">
+            <Store size={40} className="mx-auto text-slate-300" />
+            <h3 className="text-base font-bold text-slate-700">No hay pedidos web en esta vista</h3>
+            <p className="text-xs text-slate-400 max-w-md mx-auto">
+              Cuando un cliente realice un pedido en tu tienda virtual aparecerá aquí al instante con su detalle de pago y envío.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead>
+                <tr className="text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200 bg-slate-50/80">
+                  <th className="px-4 py-3.5">Pedido</th>
+                  <th className="px-4 py-3.5">Cliente y Entrega</th>
+                  <th className="px-4 py-3.5">Productos</th>
+                  <th className="px-4 py-3.5">Pago y Total</th>
+                  <th className="px-4 py-3.5">Estado</th>
+                  <th className="px-4 py-3.5 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {pedidosFiltrados.map((p) => {
+                  const estadoMeta = PEDIDO_ESTADO_META[p.estado] ?? {
+                    label: p.estado,
+                    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+                  }
+                  const pagoMeta = getPagoMeta(p.condicionesPago)
+                  const waUrl = buildPedidoWhatsAppUrl({
+                    telefono: p.cliente?.telefono,
+                    nombreCliente: p.cliente?.nombre,
+                    nombreTienda: tienda.nombre,
+                    numeroPedido: p.numero,
+                  })
+                  const primerItem = p.items?.[0]
+                  const restantes = Math.max(0, (p.items?.length ?? 0) - 1)
+                  const factura = p.facturas?.[0]
+
+                  return (
+                    <tr key={p.id} className="hover:bg-slate-50/70 transition-colors align-top">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => setDetallePedido(p)}
+                          className="font-mono text-xs font-extrabold text-indigo-600 hover:text-indigo-800 hover:underline"
+                        >
+                          {p.numero}
+                        </button>
+                        <p className="text-[11px] text-slate-400 mt-0.5">{formatDateTime(p.createdAt)}</p>
+                        {p.comisionesAliado?.[0]?.aliado && (
+                          <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
+                            Aliado: {p.comisionesAliado[0].aliado.nombre}
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5 min-w-[200px]">
+                        <p className="font-semibold text-slate-800 text-xs">{p.cliente?.nombre || 'Cliente Web'}</p>
+                        <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-500">
+                          {p.cliente?.telefono && <span>{p.cliente.telefono}</span>}
+                          {p.cliente?.municipio && (
+                            <span className="inline-flex items-center gap-0.5 text-slate-400">
+                              <MapPin size={11} />
+                              {p.cliente.municipio}
+                            </span>
+                          )}
+                        </div>
+                        {waUrl && (
+                          <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 mt-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold transition-colors"
+                          >
+                            <MessageCircle size={12} />
+                            <span>WhatsApp</span>
+                          </a>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5 min-w-[210px]">
+                        {primerItem ? (
+                          <div className="space-y-0.5">
+                            <p className="text-xs font-medium text-slate-700 line-clamp-2">
+                              <span className="font-bold text-slate-900">{fmtCantidad(primerItem.cantidad)}×</span>{' '}
+                              {primerItem.descripcion}
+                            </p>
+                            {restantes > 0 && (
+                              <span className="inline-block text-[11px] text-indigo-600 font-semibold">
+                                (+{restantes} producto{restantes > 1 ? 's' : ''} más)
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">Sin ítems</span>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold border ${pagoMeta.badgeClass}`}>
+                          {pagoMeta.label}
+                        </span>
+                        <p className="text-sm font-extrabold text-slate-900 mt-1">
+                          {formatCOP(p.envioEstimado > 0 ? p.totalConEnvio : p.total)}
+                        </p>
+                        {p.envioEstimado > 0 && (
+                          <p className="text-[10px] text-slate-400">
+                            Prod: {formatCOP(p.total)} + Envío: {formatCOP(p.envioEstimado)}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${estadoMeta.badgeClass}`}>
+                          {estadoMeta.label}
+                        </span>
+                        {p.estado !== 'FACTURADO' && (
+                          <div className="mt-1.5">
+                            <select
+                              aria-label={`Cambiar estado de ${p.numero}`}
+                              value={PEDIDO_ESTADOS_EDITABLES.includes(p.estado) ? p.estado : 'PENDIENTE'}
+                              disabled={mutEstado.isLoading}
+                              onChange={(e) => mutEstado.mutate({ id: p.id, estado: e.target.value })}
+                              className="text-[11px] px-2 py-1 bg-white border border-slate-200 rounded-lg text-slate-700 outline-none focus:border-indigo-400 cursor-pointer"
+                            >
+                              {PEDIDO_ESTADOS_EDITABLES.map((est) => (
+                                <option key={est} value={est}>
+                                  {PEDIDO_ESTADO_META[est]?.label || est}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setDetallePedido(p)}
+                            className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors inline-flex items-center gap-1"
+                          >
+                            <Eye size={13} />
+                            <span>Ver detalle</span>
+                          </button>
+
+                          {hasVentas && factura && (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/ventas/facturas/${factura.id}`)}
+                              className="px-2.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors inline-flex items-center gap-1"
+                            >
+                              <FileText size={13} />
+                              <span>Factura {factura.numero}</span>
+                            </button>
+                          )}
+
+                          {hasVentas && !factura && p.estado !== 'ANULADO' && p.estado !== 'FACTURADO' && (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/ventas/facturas/nueva?pedidoId=${p.id}`)}
+                              className="px-2.5 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors inline-flex items-center gap-1 shadow-sm"
+                            >
+                              <CheckCircle2 size={13} />
+                              <span>Facturar</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Modal de Detalle del Pedido */}
+      {detallePedido && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => setDetallePedido(null)}
+            className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"
+          />
+          <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white/95 backdrop-blur border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-base font-extrabold text-indigo-700">
+                    {detallePedido.numero}
+                  </span>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                      (PEDIDO_ESTADO_META[detallePedido.estado] ?? { badgeClass: 'bg-slate-100 text-slate-700' }).badgeClass
+                    }`}
+                  >
+                    {PEDIDO_ESTADO_META[detallePedido.estado]?.label || detallePedido.estado}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-400 mt-0.5">{formatDateTime(detallePedido.createdAt)}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetallePedido(null)}
+                className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors"
+                aria-label="Cerrar detalle"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              {/* Info Cliente */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 rounded-xl p-4 border border-slate-100">
+                <div className="space-y-1">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <User size={12} /> Cliente
+                  </p>
+                  <p className="text-sm font-bold text-slate-800">{detallePedido.cliente?.nombre || 'Cliente Web'}</p>
+                  {detallePedido.cliente?.numeroDocumento && (
+                    <p className="text-xs text-slate-500">Doc: {detallePedido.cliente.numeroDocumento}</p>
+                  )}
+                  {detallePedido.cliente?.telefono && (
+                    <p className="text-xs text-slate-600">Tel: {detallePedido.cliente.telefono}</p>
+                  )}
+                  {detallePedido.cliente?.email && (
+                    <p className="text-xs text-slate-500 truncate">{detallePedido.cliente.email}</p>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                    <MapPin size={12} /> Entrega y Pago
+                  </p>
+                  <p className="text-xs text-slate-700">
+                    {detallePedido.cliente?.direccion || 'Ver dirección en notas'}
+                  </p>
+                  {detallePedido.cliente?.municipio && (
+                    <p className="text-xs font-medium text-slate-600">{detallePedido.cliente.municipio}</p>
+                  )}
+                  <div className="pt-1">
+                    <span
+                      className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                        getPagoMeta(detallePedido.condicionesPago).badgeClass
+                      }`}
+                    >
+                      {getPagoMeta(detallePedido.condicionesPago).label}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Notas del pedido */}
+              {detallePedido.notas && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Notas e Historial</p>
+                  <div className="p-3.5 bg-amber-50/50 border border-amber-100 rounded-xl text-xs text-slate-700 whitespace-pre-line leading-relaxed">
+                    {detallePedido.notas}
+                  </div>
+                </div>
+              )}
+
+              {/* Ítems */}
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <Package size={12} /> Productos ({detallePedido.items?.length ?? 0})
+                </p>
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <table className="w-full text-xs">
+                    <thead className="bg-slate-50 text-slate-500 border-b border-slate-200">
+                      <tr>
+                        <th className="px-3 py-2 text-left font-semibold">Producto</th>
+                        <th className="px-3 py-2 text-right font-semibold">Cant.</th>
+                        <th className="px-3 py-2 text-right font-semibold">V. Unit</th>
+                        <th className="px-3 py-2 text-right font-semibold">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {(detallePedido.items || []).map((it: any) => (
+                        <tr key={it.id}>
+                          <td className="px-3 py-2.5 font-medium text-slate-800">{it.descripcion}</td>
+                          <td className="px-3 py-2.5 text-right">{fmtCantidad(it.cantidad)}</td>
+                          <td className="px-3 py-2.5 text-right">{formatCOP(it.precioUnitario)}</td>
+                          <td className="px-3 py-2.5 text-right font-semibold text-slate-900">{formatCOP(it.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Resumen financiero */}
+              <div className="bg-slate-50 rounded-xl p-4 border border-slate-100 space-y-1.5 text-xs">
+                <div className="flex justify-between text-slate-600">
+                  <span>Subtotal productos</span>
+                  <span>{formatCOP(detallePedido.subtotal)}</span>
+                </div>
+                {(detallePedido.iva19 > 0 || detallePedido.iva5 > 0) && (
+                  <div className="flex justify-between text-slate-600">
+                    <span>IVA</span>
+                    <span>{formatCOP((detallePedido.iva19 || 0) + (detallePedido.iva5 || 0))}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-slate-600">
+                  <span>Envío estimado</span>
+                  <span>{detallePedido.envioEstimado > 0 ? formatCOP(detallePedido.envioEstimado) : 'Gratis / Al cobro'}</span>
+                </div>
+                <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-2 border-t border-slate-200">
+                  <span>Total Pedido</span>
+                  <span>{formatCOP(detallePedido.envioEstimado > 0 ? detallePedido.totalConEnvio : detallePedido.total)}</span>
+                </div>
+                {detallePedido.comisionesAliado?.[0] && (
+                  <div className="flex justify-between text-xs text-purple-700 pt-1">
+                    <span>
+                      Comisión Aliado ({detallePedido.comisionesAliado[0].aliado?.nombre} · {detallePedido.comisionesAliado[0].estado})
+                    </span>
+                    <span className="font-bold">{formatCOP(detallePedido.comisionesAliado[0].valorComision)}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Acciones del modal */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(() => {
+                    const waUrl = buildPedidoWhatsAppUrl({
+                      telefono: detallePedido.cliente?.telefono,
+                      nombreCliente: detallePedido.cliente?.nombre,
+                      nombreTienda: tienda.nombre,
+                      numeroPedido: detallePedido.numero,
+                    })
+                    return waUrl ? (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        <MessageCircle size={14} />
+                        <span>Escribir por WhatsApp</span>
+                      </a>
+                    ) : null
+                  })()}
+
+                  {detallePedido.estado !== 'FACTURADO' && (
+                    <select
+                      aria-label="Cambiar estado del pedido"
+                      value={PEDIDO_ESTADOS_EDITABLES.includes(detallePedido.estado) ? detallePedido.estado : 'PENDIENTE'}
+                      disabled={mutEstado.isLoading}
+                      onChange={(e) => mutEstado.mutate({ id: detallePedido.id, estado: e.target.value })}
+                      className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                    >
+                      {PEDIDO_ESTADOS_EDITABLES.map((est) => (
+                        <option key={est} value={est}>
+                          Estado: {PEDIDO_ESTADO_META[est]?.label || est}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                {hasVentas && detallePedido.facturas?.[0] ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const facId = detallePedido.facturas[0].id
+                      setDetallePedido(null)
+                      navigate(`/ventas/facturas/${facId}`)
+                    }}
+                    className="px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <FileText size={14} />
+                    <span>Ver Factura {detallePedido.facturas[0].numero}</span>
+                  </button>
+                ) : (
+                  hasVentas &&
+                  detallePedido.estado !== 'ANULADO' &&
+                  detallePedido.estado !== 'FACTURADO' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const pedId = detallePedido.id
+                        setDetallePedido(null)
+                        navigate(`/ventas/facturas/nueva?pedidoId=${pedId}`)
+                      }}
+                      className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
+                    >
+                      <CheckCircle2 size={14} />
+                      <span>Convertir en Factura</span>
+                    </button>
+                  )
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
