@@ -1497,49 +1497,52 @@ export class DigitalService {
       checkoutUrl = pref?.initPoint ?? null;
     }
 
-    // 7. Alerta webhook hacia n8n (WhatsApp) sin bloquear respuesta al comprador
-    this.orderWebhook.notifyAsync(config.slugTienda, {
-      evento: 'PEDIDO_WEB_CREADO',
-      tienda: {
-        empresaId: config.empresaId,
-        slug: config.slugTienda,
-        nombre: nombreTienda,
-        whatsappVentas: config.whatsappVentas ?? null,
-        url: storeUrl,
-      },
-      pedido: {
-        id: result.orderId,
-        numero: result.numero,
-        estado: 'PENDIENTE',
-        condicionesPago: result.condicionesPago,
-        metodoPago: medioPago || metodoCodigo,
-        subtotal,
-        impuesto,
-        envio,
-        totalProductos: total,
-        totalConEnvio: total + envio,
-        notas: result.notasPedido,
-        erpUrl: this.resolverErpPedidoUrl(result.orderId),
-      },
-      cliente: {
-        nombre,
-        telefono,
-        whatsappClienteUrl: this.orderWebhook.buildWhatsAppClientUrl(telefono),
-        email: email || null,
-        ciudad: ciudad || null,
-        direccion: direccion || null,
-      },
-      items: lineas.map((l: any) => ({
-        productoId: l.productoId ?? null,
-        descripcion: l.nombre,
-        cantidad: l.cantidad,
-        precioUnitario: l.precioTotal,
-        total: l.lineTotal,
-      })),
-      aliado: aliadoAtribuido
-        ? { nombre: aliadoAtribuido.nombre, codigoReferido: aliadoAtribuido.codigoReferido }
-        : null,
-    });
+    // 7. Alerta webhook hacia n8n (WhatsApp) sin bloquear respuesta al comprador.
+    // Para Mercado Pago se notifica únicamente cuando el pago queda aprobado o requiere revisión.
+    if (metodoCodigo !== 'mercadopago') {
+      this.orderWebhook.notifyAsync(config.slugTienda, {
+        evento: 'PEDIDO_WEB_CREADO',
+        tienda: {
+          empresaId: config.empresaId,
+          slug: config.slugTienda,
+          nombre: nombreTienda,
+          whatsappVentas: config.whatsappVentas ?? null,
+          url: storeUrl,
+        },
+        pedido: {
+          id: result.orderId,
+          numero: result.numero,
+          estado: 'PENDIENTE',
+          condicionesPago: result.condicionesPago,
+          metodoPago: medioPago || metodoCodigo,
+          subtotal,
+          impuesto,
+          envio,
+          totalProductos: total,
+          totalConEnvio: total + envio,
+          notas: result.notasPedido,
+          erpUrl: this.resolverErpPedidoUrl(result.orderId),
+        },
+        cliente: {
+          nombre,
+          telefono,
+          whatsappClienteUrl: this.orderWebhook.buildWhatsAppClientUrl(telefono),
+          email: email || null,
+          ciudad: ciudad || null,
+          direccion: direccion || null,
+        },
+        items: lineas.map((l: any) => ({
+          productoId: l.productoId ?? null,
+          descripcion: l.nombre,
+          cantidad: l.cantidad,
+          precioUnitario: l.precioTotal,
+          total: l.lineTotal,
+        })),
+        aliado: aliadoAtribuido
+          ? { nombre: aliadoAtribuido.nombre, codigoReferido: aliadoAtribuido.codigoReferido }
+          : null,
+      });
+    }
 
     return {
       success: true,
@@ -2671,6 +2674,10 @@ ${itemsXml}
       }),
     ]);
 
+    const ESTADOS_CONFIRMADOS = new Set(['APROBADO', 'DESPACHADO', 'ENTREGADO', 'FACTURADO']);
+    const UMBRAL_ABANDONO_MS = 24 * 60 * 60 * 1000;
+    const ahoraMs = Date.now();
+
     const allPedidos = (rawPedidos as any[]).map((p) => {
       const subtotal = Number(p.subtotal ?? 0);
       const descuento = Number(p.descuento ?? 0);
@@ -2678,6 +2685,10 @@ ${itemsXml}
       const iva5 = Number(p.iva5 ?? 0);
       const total = Number(p.total ?? 0);
       const envioEstimado = this.calcularEnvio(total, p.cliente?.municipio, config);
+      const esConfirmado = ESTADOS_CONFIRMADOS.has(p.estado);
+      const esIntencionPendiente = p.estado === 'PENDIENTE' || p.estado === 'BORRADOR';
+      const esAbandonado =
+        esIntencionPendiente && ahoraMs - new Date(p.createdAt).getTime() >= UMBRAL_ABANDONO_MS;
       return {
         ...p,
         subtotal,
@@ -2689,6 +2700,8 @@ ${itemsXml}
         total,
         envioEstimado,
         totalConEnvio: total + envioEstimado,
+        esConfirmado,
+        esAbandonado,
         items: (p.items || []).map((it: any) => ({
           ...it,
           cantidad: Number(it.cantidad ?? 0),
@@ -2710,25 +2723,35 @@ ${itemsXml}
     let ventasWebHoy = 0;
     let ventasWeb30d = 0;
     let pedidosHoy = 0;
-    let pedidosPendientes = 0;
+    let pedidosConfirmados = 0;
+    let pedidosPorConfirmar = 0;
+    let pedidosAbandonados = 0;
     let pedidosAprobados = 0;
+    let pedidosAnulados = 0;
     let pagosMpAprobados = 0;
 
     for (const p of allPedidos) {
       const fechaCreacion = new Date(p.createdAt);
-      const noAnulado = p.estado !== 'ANULADO';
-      if (noAnulado && fechaCreacion >= inicioHoyUtc) {
-        pedidosHoy += 1;
-        ventasWebHoy += p.total;
+      if (p.esConfirmado) {
+        pedidosConfirmados += 1;
+        if (fechaCreacion >= inicioHoyUtc) {
+          pedidosHoy += 1;
+          ventasWebHoy += p.total;
+        }
+        if (fechaCreacion >= hace30dUtc) {
+          ventasWeb30d += p.total;
+        }
       }
-      if (noAnulado && fechaCreacion >= hace30dUtc) {
-        ventasWeb30d += p.total;
+      if (p.estado === 'PENDIENTE' || p.estado === 'BORRADOR') {
+        if (p.esAbandonado) pedidosAbandonados += 1;
+        else pedidosPorConfirmar += 1;
       }
-      if (p.estado === 'PENDIENTE' || p.estado === 'BORRADOR') pedidosPendientes += 1;
       if (p.estado === 'APROBADO') pedidosAprobados += 1;
-      if (p.condicionesPago === 'MERCADOPAGO_APROBADO' && noAnulado) pagosMpAprobados += 1;
+      if (p.estado === 'ANULADO') pedidosAnulados += 1;
+      if (p.condicionesPago === 'MERCADOPAGO_APROBADO' && p.estado !== 'ANULADO') pagosMpAprobados += 1;
     }
 
+    const pedidosPendientes = pedidosPorConfirmar + pedidosAbandonados;
     const visitasHoy = eventosVisitaHoy.length;
     const visitantesHoy = new Set(eventosVisitaHoy.map((e) => e.visitorId)).size;
 
@@ -2736,8 +2759,14 @@ ${itemsXml}
     const qFiltro = params?.q?.trim().toLowerCase();
 
     const pedidos = allPedidos.filter((p) => {
-      if (estadoFiltro && estadoFiltro !== 'TODOS' && p.estado !== estadoFiltro) {
-        return false;
+      if (estadoFiltro && estadoFiltro !== 'TODOS') {
+        if (estadoFiltro === 'CONFIRMADOS') {
+          if (!p.esConfirmado) return false;
+        } else if (estadoFiltro === 'POR_CONFIRMAR') {
+          if (p.estado !== 'PENDIENTE' && p.estado !== 'BORRADOR') return false;
+        } else if (p.estado !== estadoFiltro) {
+          return false;
+        }
       }
       if (qFiltro) {
         const matchNumero = String(p.numero ?? '').toLowerCase().includes(qFiltro);
@@ -2770,8 +2799,12 @@ ${itemsXml}
         ventasWebHoy,
         ventasWeb30d,
         pedidosHoy,
+        pedidosConfirmados,
+        pedidosPorConfirmar,
+        pedidosAbandonados,
         pedidosPendientes,
         pedidosAprobados,
+        pedidosAnulados,
         pagosMpAprobados,
         visitasHoy,
         visitantesHoy,

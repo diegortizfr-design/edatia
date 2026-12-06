@@ -44,6 +44,7 @@ interface Estadisticas {
     iniciosCheckout: number
     contactosWhatsApp?: number
     pedidosWeb?: number
+    pedidosPorConfirmar?: number
     ventasWeb?: number
     conversionCheckoutPct: number
   }
@@ -208,13 +209,18 @@ export function VisitasTienda() {
             />
             <Tarjeta
               icono={<CheckCircle2 size={14} className="text-emerald-600" />}
-              titulo="Pedidos web"
+              titulo="Pedidos confirmados"
               valor={datos.resumen.pedidosWeb ?? 0}
               onClick={() => navigate('/digital/dashboard')}
               subtitulo={
-                (datos.resumen.ventasWeb ?? 0) > 0
-                  ? `$${Math.round(datos.resumen.ventasWeb ?? 0).toLocaleString('es-CO')} en ventas`
-                  : 'Sin cierres web aún'
+                (() => {
+                  const ventasTxt =
+                    (datos.resumen.ventasWeb ?? 0) > 0
+                      ? `$${Math.round(datos.resumen.ventasWeb ?? 0).toLocaleString('es-CO')} en ventas`
+                      : 'Sin cierres web aún'
+                  const porConfirmar = datos.resumen.pedidosPorConfirmar ?? 0
+                  return porConfirmar > 0 ? `${ventasTxt} · ${porConfirmar} por confirmar` : ventasTxt
+                })()
               }
             />
           </div>

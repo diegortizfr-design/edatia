@@ -3,7 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import {
+  Ban,
   BarChart3,
+  Check,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -35,14 +37,14 @@ import {
   getPagoMeta,
 } from '../../lib/pedidos'
 
-const FILTROS_ESTADO = [
+type TabPedidos = 'CONFIRMADOS' | 'POR_CONFIRMAR' | 'ANULADO'
+
+const SUBFILTROS_CONFIRMADOS = [
   { key: 'TODOS', label: 'Todos' },
-  { key: 'PENDIENTE', label: 'Pendiente' },
   { key: 'APROBADO', label: 'Aprobado' },
   { key: 'DESPACHADO', label: 'Despachado' },
   { key: 'ENTREGADO', label: 'Entregado' },
   { key: 'FACTURADO', label: 'Facturado' },
-  { key: 'ANULADO', label: 'Anulado' },
 ]
 
 export function DigitalDashboard() {
@@ -51,18 +53,16 @@ export function DigitalDashboard() {
   const qc = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const [estadoFiltro, setEstadoFiltro] = useState<string>('TODOS')
+  const [tab, setTab] = useState<TabPedidos>('CONFIRMADOS')
+  const [subEstadoConfirmado, setSubEstadoConfirmado] = useState<string>('TODOS')
   const [search, setSearch] = useState('')
   const [detallePedido, setDetallePedido] = useState<any | null>(null)
 
   const hasVentas = !user?.modulosPermitidos || user.modulosPermitidos.includes('ventas')
 
   const { data, isLoading, isFetching, refetch } = useQuery<any>({
-    queryKey: ['digital-pedidos', estadoFiltro],
-    queryFn: () =>
-      getDigitalPedidos({
-        estado: estadoFiltro === 'TODOS' ? undefined : estadoFiltro,
-      }),
+    queryKey: ['digital-pedidos'],
+    queryFn: () => getDigitalPedidos(),
     refetchInterval: 60_000,
   })
 
@@ -102,8 +102,12 @@ export function DigitalDashboard() {
     ventasWebHoy: 0,
     ventasWeb30d: 0,
     pedidosHoy: 0,
+    pedidosConfirmados: 0,
+    pedidosPorConfirmar: 0,
+    pedidosAbandonados: 0,
     pedidosPendientes: 0,
     pedidosAprobados: 0,
+    pedidosAnulados: 0,
     pagosMpAprobados: 0,
     visitasHoy: 0,
     visitantesHoy: 0,
@@ -118,6 +122,9 @@ export function DigitalDashboard() {
     if (!Number.isInteger(idNum)) return
     const found = rawPedidos.find((p) => p.id === idNum)
     if (found) {
+      if (found.estado === 'ANULADO') setTab('ANULADO')
+      else if (found.esConfirmado) setTab('CONFIRMADOS')
+      else setTab('POR_CONFIRMAR')
       setDetallePedido(found)
       const next = new URLSearchParams(searchParams)
       next.delete('pedido')
@@ -127,8 +134,17 @@ export function DigitalDashboard() {
 
   const pedidosFiltrados = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return rawPedidos
     return rawPedidos.filter((p) => {
+      if (tab === 'CONFIRMADOS') {
+        if (!p.esConfirmado) return false
+        if (subEstadoConfirmado !== 'TODOS' && p.estado !== subEstadoConfirmado) return false
+      } else if (tab === 'POR_CONFIRMAR') {
+        if (p.estado !== 'PENDIENTE' && p.estado !== 'BORRADOR') return false
+      } else if (tab === 'ANULADO') {
+        if (p.estado !== 'ANULADO') return false
+      }
+
+      if (!q) return true
       const matchNum = String(p.numero ?? '').toLowerCase().includes(q)
       const matchCli = String(p.cliente?.nombre ?? '').toLowerCase().includes(q)
       const matchTel = String(p.cliente?.telefono ?? '').toLowerCase().includes(q)
@@ -138,7 +154,7 @@ export function DigitalDashboard() {
       )
       return matchNum || matchCli || matchTel || matchNotas || matchItems
     })
-  }, [rawPedidos, search])
+  }, [rawPedidos, tab, subEstadoConfirmado, search])
 
   return (
     <div className="space-y-6">
@@ -227,24 +243,30 @@ export function DigitalDashboard() {
           </div>
           <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Ventas Web (Hoy)</p>
           <p className="text-2xl font-extrabold text-slate-800 mt-1">{formatCOP(kpis.ventasWebHoy)}</p>
-          <p className="text-xs text-slate-400 mt-1">Últimos 30 días: {formatCOP(kpis.ventasWeb30d)}</p>
+          <p className="text-xs text-slate-400 mt-1">
+            Confirmados · 30 días: {formatCOP(kpis.ventasWeb30d)}
+          </p>
         </div>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+        <button
+          type="button"
+          onClick={() => setTab('POR_CONFIRMAR')}
+          className="text-left bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:border-amber-300 hover:shadow-md transition-all cursor-pointer"
+        >
           <div className="flex items-center justify-between mb-3">
             <div className="p-2 bg-amber-50 text-amber-600 rounded-xl">
               <Clock size={18} />
             </div>
             <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full">
-              Atención
+              Seguimiento
             </span>
           </div>
-          <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Por Atender</p>
-          <p className="text-2xl font-extrabold text-slate-800 mt-1">{kpis.pedidosPendientes}</p>
+          <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Por Confirmar</p>
+          <p className="text-2xl font-extrabold text-slate-800 mt-1">{kpis.pedidosPorConfirmar ?? 0}</p>
           <p className="text-xs text-slate-400 mt-1">
-            {kpis.pedidosAprobados} aprobado(s) por despachar/facturar
+            {kpis.pedidosAbandonados ?? 0} abandonado(s) (&gt;24h) · {kpis.pedidosAprobados ?? 0} aprobado(s)
           </p>
-        </div>
+        </button>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
           <div className="flex items-center justify-between mb-3">
@@ -283,27 +305,60 @@ export function DigitalDashboard() {
         </button>
       </div>
 
-      {/* Filtros y Buscador */}
+      {/* Pestañas y Buscador */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5">
-            {FILTROS_ESTADO.map((f) => {
-              const active = estadoFiltro === f.key
-              return (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => setEstadoFiltro(f.key)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
-                    active
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              )
-            })}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setTab('CONFIRMADOS')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border inline-flex items-center gap-2 ${
+                tab === 'CONFIRMADOS'
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <span>Confirmados</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                tab === 'CONFIRMADOS' ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-700'
+              }`}>
+                {kpis.pedidosConfirmados ?? 0}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('POR_CONFIRMAR')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border inline-flex items-center gap-2 ${
+                tab === 'POR_CONFIRMAR'
+                  ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <span>Por Confirmar / Abandonados</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                tab === 'POR_CONFIRMAR' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'
+              }`}>
+                {kpis.pedidosPendientes ?? 0}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('ANULADO')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border inline-flex items-center gap-2 ${
+                tab === 'ANULADO'
+                  ? 'bg-slate-700 text-white border-slate-700 shadow-sm'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <span>Anulados / Pruebas</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                tab === 'ANULADO' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+              }`}>
+                {kpis.pedidosAnulados ?? 0}
+              </span>
+            </button>
           </div>
 
           <div className="relative w-full md:w-72">
@@ -317,6 +372,28 @@ export function DigitalDashboard() {
             />
           </div>
         </div>
+
+        {tab === 'CONFIRMADOS' && (
+          <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+            {SUBFILTROS_CONFIRMADOS.map((f) => {
+              const active = subEstadoConfirmado === f.key
+              return (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setSubEstadoConfirmado(f.key)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all border ${
+                    active
+                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                      : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {/* Listado de Pedidos */}
@@ -439,9 +516,16 @@ export function DigitalDashboard() {
                       </td>
 
                       <td className="px-4 py-3.5 whitespace-nowrap">
-                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${estadoMeta.badgeClass}`}>
-                          {estadoMeta.label}
-                        </span>
+                        <div className="flex flex-col items-start gap-1">
+                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${estadoMeta.badgeClass}`}>
+                            {estadoMeta.label}
+                          </span>
+                          {p.esAbandonado && (
+                            <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                              Pago no completado (&gt;24h)
+                            </span>
+                          )}
+                        </div>
                         {p.estado !== 'FACTURADO' && (
                           <div className="mt-1.5">
                             <select
@@ -471,6 +555,33 @@ export function DigitalDashboard() {
                             <Eye size={13} />
                             <span>Ver detalle</span>
                           </button>
+
+                          {tab === 'POR_CONFIRMAR' && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={mutEstado.isLoading}
+                                onClick={() => mutEstado.mutate({ id: p.id, estado: 'APROBADO' })}
+                                className="px-2.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors inline-flex items-center gap-1 shadow-sm"
+                              >
+                                <Check size={13} />
+                                <span>Confirmar venta</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={mutEstado.isLoading}
+                                onClick={() => {
+                                  if (window.confirm(`¿Descartar ${p.numero} como prueba o intento no completado?`)) {
+                                    mutEstado.mutate({ id: p.id, estado: 'ANULADO' })
+                                  }
+                                }}
+                                className="px-2.5 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors inline-flex items-center gap-1"
+                              >
+                                <Ban size={13} />
+                                <span>Descartar</span>
+                              </button>
+                            </>
+                          )}
 
                           {hasVentas && factura && (
                             <button

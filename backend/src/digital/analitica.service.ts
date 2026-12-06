@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 const COLOMBIA_OFFSET_MS = 5 * 60 * 60 * 1000;
+const ESTADOS_PEDIDO_CONFIRMADO = ['APROBADO', 'DESPACHADO', 'ENTREGADO', 'FACTURADO'];
 
 function inicioHaceDiasColombia(dias: number): Date {
   const ahoraCol = new Date(Date.now() - COLOMBIA_OFFSET_MS);
@@ -137,6 +138,7 @@ export class AnaliticaService {
       portalUnicosRaw,
       primerEvento,
       pedidosWebAgg,
+      pedidosPorConfirmarCount,
     ] = await Promise.all([
       this.prisma.eventoTienda.groupBy({ by: ['tipo'], where: filtro, _count: { _all: true } }),
       this.prisma.$queryRaw<{ total: bigint }[]>`
@@ -184,11 +186,19 @@ export class AnaliticaService {
         where: {
           empresaId,
           usuarioId: null,
-          estado: { not: 'ANULADO' },
+          estado: { in: ESTADOS_PEDIDO_CONFIRMADO },
           ...(filtroFecha ? { createdAt: filtroFecha } : {}),
         },
         _count: { _all: true },
         _sum: { total: true },
+      }),
+      this.prisma.pedidoVenta.count({
+        where: {
+          empresaId,
+          usuarioId: null,
+          estado: { in: ['PENDIENTE', 'BORRADOR'] },
+          ...(filtroFecha ? { createdAt: filtroFecha } : {}),
+        },
       }),
     ]);
 
@@ -340,6 +350,7 @@ export class AnaliticaService {
         iniciosCheckout: checkout,
         contactosWhatsApp,
         pedidosWeb: Number(pedidosWebAgg._count._all ?? 0),
+        pedidosPorConfirmar: pedidosPorConfirmarCount,
         ventasWeb: Number(pedidosWebAgg._sum.total ?? 0),
         conversionCheckoutPct: visitas > 0 ? Number(((checkout / visitas) * 100).toFixed(1)) : 0,
       },
