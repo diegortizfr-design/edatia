@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException, UnauthorizedException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MercadoPagoService } from './mercadopago.service';
+import { OrderWebhookService, OrderWebhookInput } from './order-webhook.service';
 import {
   mergeConfigAliados,
   normalizarTelefonoCol,
@@ -12,7 +13,11 @@ import {
 export class DigitalService {
   private readonly logger = new Logger(DigitalService.name);
 
-  constructor(private prisma: PrismaService, private mp: MercadoPagoService) {}
+  constructor(
+    private prisma: PrismaService,
+    private mp: MercadoPagoService,
+    private orderWebhook: OrderWebhookService,
+  ) {}
 
   async getConfig(empresaId: number) {
     let config = await this.prisma.configuracionTienda.findUnique({
@@ -1463,8 +1468,11 @@ export class DigitalService {
         }
       }
 
-      return { orderId: order.id, numero: orderNum };
+      return { orderId: order.id, numero: orderNum, notasPedido, condicionesPago };
     });
+
+    const nombreTienda = this.resolverNombreTienda(config);
+    const storeUrl = this.mp.getStoreUrl(config.slugTienda, (config as any).dominioPropio);
 
     // 6. Mercado Pago: se crea la preferencia FUERA de la transacción (llamada externa)
     let checkoutUrl: string | null = null;
@@ -1480,7 +1488,7 @@ export class DigitalService {
       const pref = await this.mp.createPreference({
         slug: config.slugTienda,
         dominioPropio: (config as any).dominioPropio,
-        nombreTienda: this.resolverNombreTienda(config),
+        nombreTienda,
         orderId: result.orderId,
         orderNumero: result.numero,
         items,
@@ -1488,6 +1496,50 @@ export class DigitalService {
       });
       checkoutUrl = pref?.initPoint ?? null;
     }
+
+    // 7. Alerta webhook hacia n8n (WhatsApp) sin bloquear respuesta al comprador
+    this.orderWebhook.notifyAsync(config.slugTienda, {
+      evento: 'PEDIDO_WEB_CREADO',
+      tienda: {
+        empresaId: config.empresaId,
+        slug: config.slugTienda,
+        nombre: nombreTienda,
+        whatsappVentas: config.whatsappVentas ?? null,
+        url: storeUrl,
+      },
+      pedido: {
+        id: result.orderId,
+        numero: result.numero,
+        estado: 'PENDIENTE',
+        condicionesPago: result.condicionesPago,
+        metodoPago: medioPago || metodoCodigo,
+        subtotal,
+        impuesto,
+        envio,
+        totalProductos: total,
+        totalConEnvio: total + envio,
+        notas: result.notasPedido,
+        erpUrl: this.resolverErpPedidoUrl(result.orderId),
+      },
+      cliente: {
+        nombre,
+        telefono,
+        whatsappClienteUrl: this.orderWebhook.buildWhatsAppClientUrl(telefono),
+        email: email || null,
+        ciudad: ciudad || null,
+        direccion: direccion || null,
+      },
+      items: lineas.map((l: any) => ({
+        productoId: l.productoId ?? null,
+        descripcion: l.nombre,
+        cantidad: l.cantidad,
+        precioUnitario: l.precioTotal,
+        total: l.lineTotal,
+      })),
+      aliado: aliadoAtribuido
+        ? { nombre: aliadoAtribuido.nombre, codigoReferido: aliadoAtribuido.codigoReferido }
+        : null,
+    });
 
     return {
       success: true,
@@ -1500,6 +1552,73 @@ export class DigitalService {
       envio,
       total: total + envio,
       checkoutUrl,
+    };
+  }
+
+  private resolverErpPedidoUrl(orderId: number): string {
+    const base = (process.env.ERP_URL || 'https://erp.edatia.com').trim().replace(/\/+$/, '');
+    return `${base}/digital/dashboard?pedido=${orderId}`;
+  }
+
+  private buildWebhookFromPedido(
+    evento: OrderWebhookInput['evento'],
+    config: any,
+    pedido: any,
+    overrides?: {
+      estado?: string;
+      condicionesPago?: string | null;
+      metodoPago?: string;
+      pago?: OrderWebhookInput['pago'];
+    },
+  ): OrderWebhookInput {
+    const subtotal = Number(pedido.subtotal ?? 0);
+    const impuesto = Number(pedido.iva19 ?? 0) + Number(pedido.iva5 ?? 0);
+    const totalProductos = Number(pedido.total ?? 0);
+    const envio = this.calcularEnvio(totalProductos, pedido.cliente?.municipio, config);
+    const nombreTienda = this.resolverNombreTienda(config);
+    const storeUrl = config?.slugTienda
+      ? this.mp.getStoreUrl(config.slugTienda, (config as any).dominioPropio)
+      : null;
+
+    return {
+      evento,
+      tienda: {
+        empresaId: config.empresaId,
+        slug: config.slugTienda,
+        nombre: nombreTienda,
+        whatsappVentas: config.whatsappVentas ?? null,
+        url: storeUrl,
+      },
+      pedido: {
+        id: pedido.id,
+        numero: pedido.numero,
+        estado: overrides?.estado ?? pedido.estado,
+        condicionesPago: overrides?.condicionesPago ?? pedido.condicionesPago ?? null,
+        metodoPago: overrides?.metodoPago ?? (pedido.condicionesPago || 'Mercado Pago'),
+        subtotal,
+        impuesto,
+        envio,
+        totalProductos,
+        totalConEnvio: totalProductos + envio,
+        notas: pedido.notas ?? null,
+        erpUrl: this.resolverErpPedidoUrl(pedido.id),
+      },
+      cliente: {
+        nombre: pedido.cliente?.nombre || 'Cliente Web',
+        telefono: pedido.cliente?.telefono ?? null,
+        whatsappClienteUrl: this.orderWebhook.buildWhatsAppClientUrl(pedido.cliente?.telefono),
+        email: pedido.cliente?.email ?? null,
+        ciudad: pedido.cliente?.municipio ?? null,
+        direccion: pedido.cliente?.direccion ?? null,
+      },
+      items: (pedido.items || []).map((it: any) => ({
+        productoId: it.productoId ?? null,
+        descripcion: it.descripcion,
+        cantidad: Number(it.cantidad ?? 1),
+        precioUnitario: Number(it.precioUnitario ?? 0),
+        total: Number(it.total ?? 0),
+      })),
+      ...(overrides?.pago ? { pago: overrides.pago } : {}),
     };
   }
 
@@ -1537,7 +1656,7 @@ export class DigitalService {
 
     const pedido = await this.prisma.pedidoVenta.findFirst({
       where: { id: orderId, empresaId: config.empresaId },
-      include: { cliente: true },
+      include: { cliente: true, items: { orderBy: { orden: 'asc' } } },
     });
     if (!pedido) return { received: true, ignored: true };
 
@@ -1558,6 +1677,19 @@ export class DigitalService {
             leida: false,
           },
         });
+        this.orderWebhook.notifyAsync(
+          config.slugTienda,
+          this.buildWebhookFromPedido('PAGO_MERCADOPAGO_REVISAR', config, pedido, {
+            metodoPago: 'Mercado Pago (monto/moneda por revisar)',
+            pago: {
+              proveedor: 'mercadopago',
+              pagoId: pago.id,
+              estado: pago.status,
+              montoPagado: pago.transaction_amount,
+              metodo: pago.payment_method_id ?? null,
+            },
+          }),
+        );
         return { received: true };
       }
 
@@ -1577,6 +1709,21 @@ export class DigitalService {
           leida: false,
         },
       });
+      this.orderWebhook.notifyAsync(
+        config.slugTienda,
+        this.buildWebhookFromPedido('PAGO_MERCADOPAGO_APROBADO', config, pedido, {
+          estado: 'APROBADO',
+          condicionesPago: 'MERCADOPAGO_APROBADO',
+          metodoPago: `Mercado Pago (${pago.payment_method_id ?? 'aprobado'})`,
+          pago: {
+            proveedor: 'mercadopago',
+            pagoId: pago.id,
+            estado: pago.status,
+            montoPagado: pago.transaction_amount,
+            metodo: pago.payment_method_id ?? null,
+          },
+        }),
+      );
     } else if (['rejected', 'cancelled', 'refunded', 'charged_back'].includes(pago.status)) {
       if (!(pedido.notas ?? '').includes(`${marca} ${pago.status}`)) {
         await this.prisma.pedidoVenta.update({
@@ -2607,14 +2754,9 @@ ${itemsXml}
       return true;
     });
 
-    const rawDom = (config as any)?.dominioPropio
-      ? String((config as any).dominioPropio).replace(/^https?:\/\//, '').replace(/\/+$/, '').trim()
-      : '';
-    const storeUrl = rawDom
-      ? `https://${rawDom}`
-      : config?.slugTienda
-        ? `https://${config.slugTienda}.edatia.com`
-        : null;
+    const storeUrl = config?.slugTienda
+      ? this.mp.getStoreUrl(config.slugTienda, (config as any)?.dominioPropio)
+      : null;
 
     return {
       tienda: {
@@ -2622,6 +2764,7 @@ ${itemsXml}
         slug: config?.slugTienda ?? null,
         url: storeUrl,
         whatsappVentas: config?.whatsappVentas ?? null,
+        webhookN8nActivo: this.orderWebhook.isEnabled(config?.slugTienda),
       },
       kpis: {
         ventasWebHoy,
@@ -2661,5 +2804,81 @@ ${itemsXml}
       where: { id: pedidoId },
       data: { estado: nuevoEstado },
     });
+  }
+
+  /**
+   * Envía un evento de prueba hacia n8n usando el último pedido web o datos de ejemplo.
+   */
+  async probarWebhookPedidos(empresaId: number) {
+    const config = await this.prisma.configuracionTienda.findUnique({
+      where: { empresaId },
+      include: { empresa: { select: { nombre: true, nombreComercial: true, municipio: true } } },
+    });
+    if (!config || !this.orderWebhook.isEnabled(config.slugTienda)) {
+      return {
+        sent: false,
+        configured: false,
+        message: 'No hay URL de webhook n8n configurada en el servidor (N8N_PEDIDOS_WEBHOOK_URL).',
+      };
+    }
+
+    const ultimoPedido = await (this.prisma as any).pedidoVenta.findFirst({
+      where: { empresaId, OR: [{ numero: { startsWith: 'PED-' } }, { usuarioId: null }] },
+      include: { cliente: true, items: { orderBy: { orden: 'asc' } } },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const payload: OrderWebhookInput = ultimoPedido
+      ? this.buildWebhookFromPedido('PRUEBA_WEBHOOK', config, ultimoPedido)
+      : {
+          evento: 'PRUEBA_WEBHOOK',
+          tienda: {
+            empresaId,
+            slug: config.slugTienda,
+            nombre: this.resolverNombreTienda(config),
+            whatsappVentas: config.whatsappVentas ?? null,
+            url: this.mp.getStoreUrl(config.slugTienda, (config as any)?.dominioPropio),
+          },
+          pedido: {
+            id: 0,
+            numero: 'PED-PRUEBA',
+            estado: 'PENDIENTE',
+            condicionesPago: 'MERCADOPAGO_APROBADO',
+            metodoPago: 'Mercado Pago (Prueba)',
+            subtotal: 50000,
+            impuesto: 0,
+            envio: 8000,
+            totalProductos: 50000,
+            totalConEnvio: 58000,
+            notas: 'Evento de prueba enviado desde Panel de Pedidos Web',
+            erpUrl: this.resolverErpPedidoUrl(0),
+          },
+          cliente: {
+            nombre: 'Cliente de Prueba',
+            telefono: config.whatsappVentas ?? '3000000000',
+            whatsappClienteUrl: this.orderWebhook.buildWhatsAppClientUrl(config.whatsappVentas ?? '3000000000'),
+            email: null,
+            ciudad: 'Cali',
+            direccion: 'Dirección de prueba',
+          },
+          items: [
+            {
+              productoId: null,
+              descripcion: 'Producto de prueba Edatia',
+              cantidad: 1,
+              precioUnitario: 50000,
+              total: 50000,
+            },
+          ],
+          aliado: null,
+        };
+
+    const res = await this.orderWebhook.send(config.slugTienda, payload);
+    return {
+      ...res,
+      message: res.sent
+        ? 'Alerta de prueba enviada correctamente a n8n.'
+        : (res.error || 'n8n no respondió correctamente.'),
+    };
   }
 }

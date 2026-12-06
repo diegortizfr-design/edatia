@@ -98,3 +98,5 @@ export const getDigitalPedidos = (params?: { estado?: string; q?: string }) =>
   api.get('/digital/pedidos', { params }).then(r => r.data)
 export const cambiarEstadoDigitalPedido = (id: number, estado: string) =>
   api.patch(`/digital/pedidos/${id}/estado`, { estado }).then(r => r.data)
+export const probarWebhookPedidos = () =>
+  api.post('/digital/pedidos/probar-webhook').then(r => r.data)

@@ -78,6 +78,11 @@ export class DigitalController {
     return this.digitalService.getDashboardPedidos(req.user.empresaId, { estado, q });
   }
 
+  @Post('pedidos/probar-webhook')
+  probarWebhookPedidos(@Request() req: any) {
+    return this.digitalService.probarWebhookPedidos(req.user.empresaId);
+  }
+
   @Patch('pedidos/:id/estado')
   cambiarEstadoPedidoWeb(
     @Request() req: any,

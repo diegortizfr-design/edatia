@@ -22,7 +22,11 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
-import { cambiarEstadoDigitalPedido, getDigitalPedidos } from '../../services/ventas.service'
+import {
+  cambiarEstadoDigitalPedido,
+  getDigitalPedidos,
+  probarWebhookPedidos,
+} from '../../services/ventas.service'
 import { fmtCantidad, formatCOP, formatDateTime } from '../../lib/utils'
 import {
   PEDIDO_ESTADOS_EDITABLES,
@@ -79,7 +83,21 @@ export function DigitalDashboard() {
     },
   })
 
-  const tienda = data?.tienda ?? { nombre: 'Mi Tienda', slug: null, url: null }
+  const mutProbarWebhook = useMutation({
+    mutationFn: () => probarWebhookPedidos(),
+    onSuccess: (res: any) => {
+      if (res?.sent) {
+        toast.success(res.message || 'Alerta de prueba enviada correctamente a n8n.')
+      } else {
+        toast.error(res?.message || 'No se pudo enviar la alerta de prueba a n8n.')
+      }
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || 'Error al probar el webhook de n8n')
+    },
+  })
+
+  const tienda = data?.tienda ?? { nombre: 'Mi Tienda', slug: null, url: null, webhookN8nActivo: false }
   const kpis = data?.kpis ?? {
     ventasWebHoy: 0,
     ventasWeb30d: 0,
@@ -142,6 +160,26 @@ export function DigitalDashboard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {tienda.webhookN8nActivo ? (
+            <button
+              type="button"
+              disabled={mutProbarWebhook.isLoading}
+              onClick={() => mutProbarWebhook.mutate()}
+              className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 rounded-xl text-sm font-semibold transition-colors flex items-center gap-2 shadow-sm disabled:opacity-60"
+              title="Enviar alerta de prueba al webhook de n8n para WhatsApp"
+            >
+              <MessageCircle size={15} />
+              <span>{mutProbarWebhook.isLoading ? 'Enviando...' : 'Probar alerta WA'}</span>
+            </button>
+          ) : (
+            <span
+              className="px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-700 rounded-xl text-xs font-medium"
+              title="Configura N8N_PEDIDOS_WEBHOOK_URL en el backend para recibir alertas automáticas por WhatsApp"
+            >
+              Alertas WhatsApp (n8n): pendiente URL
+            </span>
+          )}
+
           <button
             type="button"
             onClick={() => refetch()}
