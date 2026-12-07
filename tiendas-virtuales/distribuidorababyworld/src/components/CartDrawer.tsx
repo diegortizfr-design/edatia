@@ -19,7 +19,8 @@ interface CartDrawerProps {
   onCheckout: () => void
 }
 
-const FREE_SHIPPING_THRESHOLD = 150000
+const FREE_SHIPPING_LOCAL = 150000
+const FREE_SHIPPING_NATIONAL = 300000
 
 export function CartDrawer({
   isOpen,
@@ -56,8 +57,10 @@ export function CartDrawer({
   const baseSubtotal = items.reduce((sum, item) => sum + getItemSubtotal(item) * item.quantity, 0)
   const totalImpuesto = items.reduce((sum, item) => sum + getItemImpuesto(item) * item.quantity, 0)
   const subtotal = items.reduce((sum, item) => sum + getItemPrice(item) * item.quantity, 0)
-  const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal)
-  const freeShippingProgress = Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100)
+  const remainingForLocalShipping = Math.max(0, FREE_SHIPPING_LOCAL - subtotal)
+  const remainingForNationalShipping = Math.max(0, FREE_SHIPPING_NATIONAL - subtotal)
+  const localProgress = Math.min(100, (subtotal / FREE_SHIPPING_LOCAL) * 100)
+  const nationalProgress = Math.min(100, (subtotal / FREE_SHIPPING_NATIONAL) * 100)
 
   // Generate formatted WhatsApp Order Text
   const handleWhatsAppOrder = () => {
@@ -105,22 +108,40 @@ export function CartDrawer({
 
           {/* Free Shipping Progress Indicator */}
           <div className="px-5 py-2.5 bg-sky-50/80 border-b border-sky-100 text-xs">
-            {remainingForFreeShipping > 0 ? (
+            {remainingForLocalShipping > 0 ? (
               <div className="space-y-1">
-                <p className="text-slate-600 font-medium flex items-center justify-between text-[11px]">
-                  <span>Agrega <b>{fmtPrice(remainingForFreeShipping)}</b> más para <b>Envío Gratis</b></span>
-                  <Truck size={13} className="text-sky-600" />
+                <p className="text-slate-600 font-medium flex items-center justify-between gap-2 text-[11px]">
+                  <span>
+                    Agrega <b>{fmtPrice(remainingForLocalShipping)}</b> para <b>Envío Gratis regional</b> (<b>$300k</b> nac.)
+                  </span>
+                  <Truck size={13} className="text-sky-600 shrink-0" />
                 </p>
                 <div className="w-full h-1.5 bg-sky-200/60 rounded-full overflow-hidden">
-                  <div 
+                  <div
                     className="h-full bg-sky-500 rounded-full transition-all duration-500"
-                    style={{ width: `${freeShippingProgress}%` }}
+                    style={{ width: `${localProgress}%` }}
+                  />
+                </div>
+              </div>
+            ) : remainingForNationalShipping > 0 ? (
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-emerald-700 font-bold text-[11px]">
+                  <span>🎉 ¡Envío Gratis en Cali, Candelaria, Palmira, Buga, Tuluá y alrededores!</span>
+                </div>
+                <p className="text-slate-600 font-medium flex items-center justify-between gap-2 text-[10.5px]">
+                  <span>Agrega <b>{fmtPrice(remainingForNationalShipping)}</b> más para <b>Envío Gratis a toda Colombia</b></span>
+                  <Truck size={12} className="text-sky-600 shrink-0" />
+                </p>
+                <div className="w-full h-1 bg-sky-200/60 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                    style={{ width: `${nationalProgress}%` }}
                   />
                 </div>
               </div>
             ) : (
               <div className="flex items-center gap-1.5 text-emerald-700 font-bold text-[11px]">
-                <span>🎉 ¡Calificas para <b>Envío Gratis</b> en tu compra!</span>
+                <span>🎉 ¡Calificas para <b>Envío Gratis a toda Colombia</b>!</span>
               </div>
             )}
           </div>
@@ -254,14 +275,14 @@ export function CartDrawer({
                     <Truck size={12} className="text-sky-600" />
                     <span>Envío estimado:</span>
                   </span>
-                  <span className={subtotal >= FREE_SHIPPING_THRESHOLD ? "font-bold text-emerald-600" : "font-semibold text-slate-800"}>
-                    {subtotal >= FREE_SHIPPING_THRESHOLD ? "¡Gratis! 🎉" : fmtPrice(8000)}
+                  <span className={subtotal >= FREE_SHIPPING_LOCAL ? "font-bold text-emerald-600" : "font-semibold text-slate-800"}>
+                    {subtotal >= FREE_SHIPPING_LOCAL ? "¡Gratis! 🎉" : fmtPrice(8000)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between pt-1.5 border-t border-slate-200">
                   <span className="text-slate-800 font-extrabold text-xs">Total estimado (con IVA):</span>
                   <span className="font-black text-slate-900 text-base">
-                    {fmtPrice(subtotal + (subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : 8000))}
+                    {fmtPrice(subtotal + (subtotal >= FREE_SHIPPING_LOCAL ? 0 : 8000))}
                   </span>
                 </div>
               </div>

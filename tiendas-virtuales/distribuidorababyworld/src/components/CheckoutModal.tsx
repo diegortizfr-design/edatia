@@ -36,11 +36,24 @@ const isLocalCoverage = (ciudad: string): boolean => {
   const LOCAL_KEYS = [
     'cali',
     'candelaria',
+    'poblado campestre',
+    'ciudad del campo',
     'palmira',
     'jamundi',
     'yumbo',
-    'ciudad del campo',
-    'poblado campestre',
+    'buga',
+    'tulua',
+    'pradera',
+    'florida',
+    'el cerrito',
+    'ginebra',
+    'guacari',
+    'rozo',
+    'villagorgona',
+    'juanchito',
+    'san pedro',
+    'andalucia',
+    'bugalagrande',
   ]
   return LOCAL_KEYS.some((k) => clean.includes(k))
 }
@@ -61,7 +74,7 @@ const CIUDADES_NACIONALES: CityGroup[] = [
   },
   {
     region: 'Valle del Cauca (Otras ciudades)',
-    cities: ['Buga (Guadalajara de Buga)', 'Tuluá', 'Cartago', 'Buenaventura', 'Zarzal', 'Roldanillo', 'Sevilla', 'Caicedonia', 'Pradera', 'Florida', 'Guacarí', 'Ginebra'],
+    cities: ['Cartago', 'Buenaventura', 'Zarzal', 'Roldanillo', 'Sevilla', 'Caicedonia'],
   },
   {
     region: 'Eje Cafetero',
@@ -140,17 +153,10 @@ export function CheckoutModal({
 
   const handleCityZoneChange = (zone: string) => {
     setSelectedCityZone(zone)
-    const nextIsLocal = zone === 'OTRA' ? false : isLocalCoverage(zone)
-    if (!nextIsLocal && paymentMethod === 'contra_entrega') {
-      setPaymentMethod('transferencia')
-    }
   }
 
   const handleNationalCityChange = (val: string) => {
     setNationalCity(val)
-    if (paymentMethod === 'contra_entrega') {
-      setPaymentMethod('transferencia')
-    }
   }
 
   const getItemPrice = (item: CartItem) => {
@@ -173,6 +179,7 @@ export function CheckoutModal({
   const productosSubtotal = cartItems.reduce((sum, item) => sum + getItemSubtotal(item) * item.quantity, 0)
   const productosImpuesto = cartItems.reduce((sum, item) => sum + getItemImpuesto(item) * item.quantity, 0)
   const subtotal = cartItems.reduce((sum, item) => sum + getItemPrice(item) * item.quantity, 0)
+  const isFreeNational = !isLocal && subtotal >= 300000
   const shipping = isLocal ? (subtotal >= 150000 ? 0 : 8000) : 0
   const total = subtotal + shipping
 
@@ -254,12 +261,6 @@ export function CheckoutModal({
 
     if (selectedCityZone === 'OTRA' && nationalCity === 'OTRO_MUNICIPIO' && !customCity.trim()) {
       setSubmitError('Por favor escribe tu municipio o población de entrega.')
-      setIsSubmitting(false)
-      return
-    }
-
-    if (paymentMethod === 'contra_entrega' && !isLocal) {
-      setSubmitError('El pago contra entrega en efectivo solo está disponible para Cali, Candelaria, Ciudad del Campo, Poblado Campestre, Palmira, Jamundí y Yumbo. Para tu ciudad, selecciona Bre-B o Mercado Pago.')
       setIsSubmitting(false)
       return
     }
@@ -389,7 +390,9 @@ export function CheckoutModal({
     msg += `\n*Subtotal:* ${fmtPrice(subTot)}`
     msg += `\n*Impuesto (IVA):* ${fmtPrice(taxVal)}`
     if (isLocal) {
-      msg += `\n*Envío:* ${shipVal === 0 ? 'Gratis (Domicilio Local)' : `${fmtPrice(shipVal)} (Domicilio Local)`}`
+      msg += `\n*Envío:* ${shipVal === 0 ? 'Gratis (Domicilio Regional)' : `${fmtPrice(shipVal)} (Domicilio Regional)`}`
+    } else if (subTot + taxVal >= 300000) {
+      msg += `\n*Envío:* ¡Gratis! (Envío Nacional por compra ≥ $300.000)`
     } else {
       msg += `\n*Envío:* Flete al Cobro por Transportadora (lo pagas al recibir)`
     }
@@ -407,8 +410,10 @@ export function CheckoutModal({
       msg += `\n\n*Financiación a Crédito con ${creditoProvider === 'addi' ? 'Addi' : 'Sistecrédito'}:*\n`
       if (cedulaCredito.trim()) msg += `*Cédula del titular:* ${cedulaCredito.trim()}\n`
       msg += `Solicito el enlace de pago oficial de ${creditoProvider === 'addi' ? 'Addi' : 'Sistecrédito'} para confirmar mi crédito y procesar la orden #${ordNum}. ¡Muchas gracias!`
-    } else {
+    } else if (isLocal) {
       msg += `\n\n*Nota:* Pagaré contra entrega en efectivo al recibir en mi dirección.`
+    } else {
+      msg += `\n\n*Nota:* Pagaré contra entrega en efectivo directamente a la transportadora al recibir en mi dirección.`
     }
 
     return `https://api.whatsapp.com/send?phone=573136546975&text=${encodeURIComponent(msg)}`
@@ -525,16 +530,23 @@ export function CheckoutModal({
                       onChange={e => handleCityZoneChange(e.target.value)}
                       className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-sky-300 focus:bg-white transition-all cursor-pointer"
                     >
-                      <optgroup label="📍 Domicilio Local ($8.000 / Gratis ≥ $150k)">
+                      <optgroup label="📍 Valle del Cauca (Envío $8.000 / Gratis ≥ $150k)">
                         <option value="Candelaria">Candelaria</option>
                         <option value="Cali">Cali</option>
-                        <option value="Ciudad del Campo">Ciudad del Campo</option>
                         <option value="Poblado Campestre">Poblado Campestre</option>
+                        <option value="Ciudad del Campo">Ciudad del Campo</option>
                         <option value="Palmira">Palmira</option>
-                        <option value="Jamundí">Jamundí</option>
                         <option value="Yumbo">Yumbo</option>
+                        <option value="Jamundí">Jamundí</option>
+                        <option value="Buga (Guadalajara de Buga)">Buga (Guadalajara de Buga)</option>
+                        <option value="Tuluá">Tuluá</option>
+                        <option value="Pradera">Pradera</option>
+                        <option value="Florida">Florida</option>
+                        <option value="El Cerrito">El Cerrito</option>
+                        <option value="Ginebra">Ginebra</option>
+                        <option value="Guacarí">Guacarí</option>
                       </optgroup>
-                      <optgroup label="🇨🇴 Envíos Nacionales (Transportadora)">
+                      <optgroup label="🇨🇴 Otras Ciudades de Colombia (Gratis ≥ $300k)">
                         <option value="OTRA">Otra Ciudad (Envío Nacional)</option>
                       </optgroup>
                     </select>
@@ -594,7 +606,11 @@ export function CheckoutModal({
                     )}
 
                     <p className="text-[10px] text-amber-800 leading-tight">
-                      📦 <b>Envío por Transportadora:</b> El flete es <b>al cobro</b> (lo pagas a la transportadora al recibir en {effectiveCity}, aprox. $12.000 - $18.000 según destino). Los productos se cancelan por anticipado con Bre-B o Mercado Pago.
+                      {isFreeNational ? (
+                        <>📦 <b>¡Tu envío a {effectiveCity} es GRATIS!</b> (por compra desde $300.000). Puedes pagar <b>Contra Entrega directamente a la transportadora</b>, por Bre-B, Mercado Pago o a cuotas.</>
+                      ) : (
+                        <>📦 <b>Envío por Transportadora a {effectiveCity}:</b> En compras menores a $300.000 el flete es al cobro al recibir (<b>¡GRATIS desde $300.000!</b>). Puedes pagar <b>Contra Entrega directamente a la transportadora</b>, Bre-B, Mercado Pago o a cuotas.</>
+                      )}
                     </p>
                   </div>
                 )}
@@ -624,41 +640,31 @@ export function CheckoutModal({
                   {/* Opción 1: Contra Entrega */}
                   <div
                     onClick={() => {
-                      if (!isLocal) {
-                        setSubmitError('El pago contra entrega en efectivo solo está disponible para Cali, Candelaria, Ciudad del Campo, Poblado Campestre, Palmira, Jamundí y Yumbo. Para envíos nacionales, por favor selecciona Bre-B o Mercado Pago.')
-                        return
-                      }
                       setSubmitError('')
                       setPaymentMethod('contra_entrega')
                     }}
-                    className={`p-3 rounded-2xl border transition-all flex items-start gap-3 ${
-                      !isLocal
-                        ? 'opacity-60 bg-slate-50 border-slate-200 cursor-not-allowed'
-                        : paymentMethod === 'contra_entrega'
-                        ? 'cursor-pointer border-sky-500 bg-sky-50/50 shadow-sm ring-1 ring-sky-400'
-                        : 'cursor-pointer border-slate-200 bg-white hover:border-slate-300'
+                    className={`cursor-pointer p-3 rounded-2xl border transition-all flex items-start gap-3 ${
+                      paymentMethod === 'contra_entrega'
+                        ? 'border-sky-500 bg-sky-50/50 shadow-sm ring-1 ring-sky-400'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
                     }`}
                   >
                     <div className={`mt-0.5 p-2 rounded-xl ${
-                      !isLocal ? 'bg-slate-200 text-slate-400' : paymentMethod === 'contra_entrega' ? 'bg-sky-500 text-white' : 'bg-slate-100 text-slate-600'
+                      paymentMethod === 'contra_entrega' ? 'bg-sky-500 text-white' : 'bg-slate-100 text-slate-600'
                     }`}>
                       <Banknote size={18} />
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-800">Pago Contra Entrega</span>
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
-                          !isLocal
-                            ? 'text-slate-500 bg-slate-100 border-slate-200'
-                            : 'text-emerald-700 bg-emerald-50 border-emerald-100'
-                        }`}>
-                          {!isLocal ? 'Solo Cali y alrededores' : 'Efectivo'}
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border text-emerald-700 bg-emerald-50 border-emerald-100">
+                          Efectivo al recibir
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                        {!isLocal
-                          ? 'No disponible para envíos nacionales por transportadora. Selecciona Bre-B o Mercado Pago.'
-                          : 'Pagas en efectivo al momento de recibir el pedido en tu puerta con domiciliario local.'}
+                        {isLocal
+                          ? 'Pagas en efectivo al momento de recibir el pedido en tu puerta.'
+                          : 'Pagas en efectivo el producto (y el flete si aplica) directamente a la transportadora al recibir en tu dirección.'}
                       </p>
                     </div>
                   </div>
@@ -866,14 +872,22 @@ export function CheckoutModal({
                   <Truck size={13} className="text-sky-600" />
                   <span>{isLocal ? 'Costo de Envío a Domicilio' : 'Envío por Transportadora'}</span>
                 </span>
-                <span className={isLocal ? (shipping === 0 ? "text-emerald-600 font-bold" : "font-semibold text-slate-800") : "text-amber-800 font-bold bg-amber-100/70 border border-amber-200 px-2 py-0.5 rounded text-[10.5px]"}>
-                  {isLocal 
-                    ? (shipping === 0 ? "¡Gratis! 🎉" : fmtPrice(shipping))
-                    : "Al Cobro al recibir 📦"}
+                <span className={
+                  isLocal
+                    ? (shipping === 0 ? 'text-emerald-600 font-bold' : 'font-semibold text-slate-800')
+                    : isFreeNational
+                    ? 'text-emerald-600 font-bold'
+                    : 'text-amber-800 font-bold bg-amber-100/70 border border-amber-200 px-2 py-0.5 rounded text-[10.5px]'
+                }>
+                  {isLocal
+                    ? (shipping === 0 ? '¡Gratis! 🎉' : fmtPrice(shipping))
+                    : isFreeNational
+                    ? '¡Gratis! 🎉 (≥ $300k)'
+                    : 'Al Cobro al recibir 📦'}
                 </span>
               </div>
               <div className="flex justify-between font-black text-slate-900 text-sm pt-1.5 border-t border-slate-200">
-                <span>Total a Pagar {isLocal ? '' : '(Productos)'}</span>
+                <span>Total a Pagar {(isLocal || isFreeNational) ? '' : '(Productos)'}</span>
                 <span className="text-sky-600 font-black">{fmtPrice(total)}</span>
               </div>
               {isLocal && shipping > 0 && (
@@ -881,9 +895,9 @@ export function CheckoutModal({
                   * Agrega {fmtPrice(150000 - subtotal)} más para calificar a envío gratis
                 </p>
               )}
-              {!isLocal && (
+              {!isLocal && !isFreeNational && (
                 <p className="text-[10.5px] text-amber-800 pt-1 text-right font-medium leading-tight">
-                  * El flete nacional lo pagas a la transportadora al recibir en tu puerta (aprox. $12.000 - $18.000).
+                  * Agrega {fmtPrice(300000 - subtotal)} más para calificar a envío gratis a nivel nacional (o pagas el flete al cobro al recibir).
                 </p>
               )}
             </div>
@@ -1330,10 +1344,18 @@ export function CheckoutModal({
                   <div className="flex justify-between text-slate-600 text-[11px]">
                     <span className="flex items-center gap-1">
                       <Truck size={12} className="text-slate-400" />
-                      Costo de Envío a Domicilio:
+                      {isLocal ? 'Costo de Envío a Domicilio:' : 'Envío por Transportadora:'}
                     </span>
-                    <span className={finalEnvio === 0 ? "text-emerald-600 font-bold" : "font-semibold text-slate-800"}>
-                      {finalEnvio === 0 ? "¡Gratis! 🎉" : fmtPrice(finalEnvio)}
+                    <span className={
+                      (isLocal ? finalEnvio === 0 : finalTotal >= 300000)
+                        ? 'text-emerald-600 font-bold'
+                        : 'font-semibold text-slate-800'
+                    }>
+                      {isLocal
+                        ? (finalEnvio === 0 ? '¡Gratis! 🎉' : fmtPrice(finalEnvio))
+                        : finalTotal >= 300000
+                        ? '¡Gratis! 🎉 (≥ $300k)'
+                        : 'Al cobro (transportadora)'}
                     </span>
                   </div>
                   <div className="flex justify-between font-black text-slate-900 pt-2 border-t border-slate-100 text-xs">
@@ -1343,7 +1365,11 @@ export function CheckoutModal({
                 </div>
 
                 <p className="text-[11px] text-emerald-800 leading-relaxed">
-                  Por favor ten a mano la cantidad exacta en efectivo (<b>{fmtPrice(finalTotal)}</b>) para cuando el domiciliario llegue a tu dirección: <b>{formData.direccion}, {effectiveCity}</b>.
+                  {isLocal ? (
+                    <>Por favor ten a mano la cantidad exacta en efectivo (<b>{fmtPrice(finalTotal)}</b>) para cuando el domiciliario llegue a tu dirección: <b>{formData.direccion}, {effectiveCity}</b>.</>
+                  ) : (
+                    <>Por favor ten a mano el valor en efectivo (<b>{fmtPrice(finalTotal)}</b>{finalTotal < 300000 ? ' más el flete de la transportadora' : ''}) para pagarlo directamente a la transportadora al recibir en: <b>{formData.direccion}, {effectiveCity}</b>.</>
+                  )}
                 </p>
               </div>
             )}

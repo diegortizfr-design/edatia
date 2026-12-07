@@ -825,16 +825,33 @@ export class DigitalService {
     return config;
   }
 
-  // Zonas de cobertura local directa por defecto para Distribuidora Baby World (Cali y alrededores)
+  // Zonas de cobertura regional directa para Distribuidora Baby World (Valle del Cauca cercano)
   private readonly ZONAS_LOCALES = [
     'cali',
     'candelaria',
+    'poblado campestre',
+    'ciudad del campo',
     'palmira',
     'jamundi',
     'jamundí',
     'yumbo',
-    'ciudad del campo',
-    'poblado campestre',
+    'buga',
+    'guadalajara de buga',
+    'tulua',
+    'tuluá',
+    'pradera',
+    'florida',
+    'el cerrito',
+    'ginebra',
+    'guacari',
+    'guacarí',
+    'rozo',
+    'villagorgona',
+    'juanchito',
+    'san pedro',
+    'andalucia',
+    'andalucía',
+    'bugalagrande',
   ];
 
   private resolverNombreTienda(config: any): string {
@@ -1141,7 +1158,7 @@ export class DigitalService {
       }
     }
 
-    if (metodoCodigo === 'contra_entrega' && !this.esZonaLocal(ciudad, config)) {
+    if (metodoCodigo === 'contra_entrega' && config.slugTienda !== 'distribuidorababyworld' && !this.esZonaLocal(ciudad, config)) {
       throw new BadRequestException(this.buildMensajeErrorContraEntrega(config));
     }
 
@@ -1285,9 +1302,13 @@ export class DigitalService {
         }
       }
 
-      const tipoEnvioTexto = this.esZonaLocal(ciudad, config)
-      ? `Domicilio Local ($${envio === 0 ? 'Gratis' : envio})`
-      : 'Nacional por Transportadora (Flete al Cobro)';
+      const esLocal = this.esZonaLocal(ciudad, config);
+      const esGratisNacional = !esLocal && total >= 300000;
+      const tipoEnvioTexto = esLocal
+        ? `Domicilio Regional ($${envio === 0 ? 'Gratis' : envio})`
+        : esGratisNacional
+          ? 'Nacional por Transportadora (Envío GRATIS ≥ $300.000)'
+          : 'Nacional por Transportadora (Flete al Cobro)';
       const etiquetaAliado = aliadoAtribuido
         ? ` [Aliado: ${aliadoAtribuido.nombre} (${aliadoAtribuido.codigoReferido})]`
         : autocompraBloqueada
@@ -1767,7 +1788,7 @@ export class DigitalService {
     const metodoCodigo = String(body?.metodoCodigo || '').trim().toLowerCase();
     const medioPago = String(body?.medioPago || metodoCodigo).slice(0, 100);
 
-    if (metodoCodigo === 'contra_entrega' && !this.esZonaLocal(pedido.cliente?.municipio, config)) {
+    if (metodoCodigo === 'contra_entrega' && config.slugTienda !== 'distribuidorababyworld' && !this.esZonaLocal(pedido.cliente?.municipio, config)) {
       throw new BadRequestException(this.buildMensajeErrorContraEntrega(config));
     }
 

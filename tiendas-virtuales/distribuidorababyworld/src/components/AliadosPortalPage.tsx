@@ -89,8 +89,23 @@ const TOKEN_STORAGE_KEY = 'bw_aliado_token_v1'
 const EVER_LOGGED_KEY = 'bw_aliado_ever_logged_v1'
 const BABY_WORLD_WHATSAPP = '573136546975'
 
-const CIUDADES_LOCALES = ['Candelaria', 'Cali', 'Poblado Campestre', 'Ciudad del Campo', 'Palmira', 'Jamundí', 'Yumbo']
-const CIUDADES_NACIONALES = ['Bogotá D.C.', 'Medellín', 'Barranquilla', 'Cartagena', 'Bucaramanga', 'Pereira', 'Manizales', 'Armenia', 'Ibagué', 'Cúcuta', 'Santa Marta', 'Villavicencio', 'Pasto', 'Popayán', 'Buga', 'Tuluá', 'Otra ciudad']
+const CIUDADES_LOCALES = [
+  'Candelaria',
+  'Cali',
+  'Poblado Campestre',
+  'Ciudad del Campo',
+  'Palmira',
+  'Yumbo',
+  'Jamundí',
+  'Buga',
+  'Tuluá',
+  'Pradera',
+  'Florida',
+  'El Cerrito',
+  'Ginebra',
+  'Guacarí',
+]
+const CIUDADES_NACIONALES = ['Bogotá D.C.', 'Medellín', 'Barranquilla', 'Cartagena', 'Bucaramanga', 'Pereira', 'Manizales', 'Armenia', 'Ibagué', 'Cúcuta', 'Santa Marta', 'Villavicencio', 'Pasto', 'Popayán', 'Otra ciudad']
 
 export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortalPageProps) {
   const [token, setToken] = useState<string>(() => localStorage.getItem(TOKEN_STORAGE_KEY) || '')
@@ -411,8 +426,8 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
 
     const facilidades =
       precioNum >= 50000
-        ? `Nequi/transferencia, pago contra entrega en Cali y alrededores (envíos a toda Colombia) o a cuotas sin tarjeta con Addi (3 cuotas de ${cuotaAddiFmt} sin interés) y Sistecrédito.`
-        : 'Nequi/transferencia, pago contra entrega en Cali y alrededores (envíos a toda Colombia), Sistecrédito o Addi (en compras desde $50.000).'
+        ? `pago contra entrega en toda Colombia, Nequi/transferencia o a cuotas sin tarjeta con Addi (3 cuotas de ${cuotaAddiFmt} sin interés) y Sistecrédito.`
+        : 'pago contra entrega en toda Colombia, Nequi/transferencia, Sistecrédito o Addi (en compras desde $50.000).'
 
     const hashtags =
       estilo === 'instagram'
@@ -911,7 +926,9 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
         waMsg += `• ${it.cantidad}x ${it.producto.nombre}${it.variante ? ` [${it.variante.nombre}]` : ''} (${fmtPrice(it.subtotal)})\n`
       })
       if (tipoCiudadSnapshot === 'local') {
-        waMsg += `\n*Envío:* ${envioFinal === 0 ? 'Gratis (Domicilio Local)' : `${fmtPrice(envioFinal)} (Domicilio Local)`}`
+        waMsg += `\n*Envío:* ${envioFinal === 0 ? 'Gratis (Domicilio Regional)' : `${fmtPrice(envioFinal)} (Domicilio Regional)`}`
+      } else if (totalFinal >= 300000) {
+        waMsg += `\n*Envío:* ¡Gratis! (Envío Nacional por compra ≥ $300.000)`
       } else {
         waMsg += `\n*Envío:* Flete al Cobro por Transportadora (lo paga el cliente al recibir)`
       }
@@ -1056,7 +1073,7 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                   <PackageCheck size={15} className="text-emerald-400 shrink-0 mt-0.5" />
                   <p className="text-[11px] lg:text-xs text-slate-200 leading-snug">
                     <span className="font-bold text-white lg:block">2. Nosotros entregamos: </span>
-                    <span className="text-slate-300 lg:text-[11px]">Contra entrega en Cali y alrededores o envíos a Colombia.</span>
+                    <span className="text-slate-300 lg:text-[11px]">Envíos con pago contra entrega en toda Colombia.</span>
                   </p>
                 </div>
                 <div className="flex items-start gap-2.5 bg-white/5 px-2.5 py-2 lg:p-3 rounded-xl lg:rounded-2xl border border-white/10">
@@ -1753,20 +1770,17 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                     className={`py-2.5 px-3 rounded-xl border text-xs font-bold cursor-pointer ${orderTipoCiudad === 'local' ? 'border-sky-500 bg-sky-50 text-sky-800' : 'border-slate-200 text-slate-600'
                       }`}
                   >
-                    🛵 Cali y Alrededores (Contra entrega)
+                    🛵 Valle del Cauca (Regional ≥$150k gratis)
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       setOrderTipoCiudad('nacional')
-                      if (orderMetodoPago === 'contra_entrega') {
-                        setOrderMetodoPago('transferencia')
-                      }
                     }}
                     className={`py-2.5 px-3 rounded-xl border text-xs font-bold cursor-pointer ${orderTipoCiudad === 'nacional' ? 'border-sky-500 bg-sky-50 text-sky-800' : 'border-slate-200 text-slate-600'
                       }`}
                   >
-                    🚚 Otra Ciudad de Colombia
+                    🚚 Otras Ciudades (≥$300k gratis)
                   </button>
                 </div>
 
@@ -1845,7 +1859,7 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                     onChange={(e) => setOrderMetodoPago(e.target.value as 'contra_entrega' | 'transferencia' | 'addi' | 'sistecredito')}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm"
                   >
-                    {orderTipoCiudad === 'local' && <option value="contra_entrega">Pago Contra Entrega en Efectivo</option>}
+                    <option value="contra_entrega">Pago Contra Entrega en Efectivo</option>
                     <option value="transferencia">Transferencia Bre-B / Nequi antes del despacho</option>
                     <option value="addi">Crédito Addi (3 cuotas 0% interés — desde $50.000)</option>
                     <option value="sistecredito">Crédito Sistecrédito (cuotas quincenales)</option>
@@ -1870,11 +1884,11 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                     <span className="font-semibold text-slate-800">{fmtPrice(orderSubtotalProducto)}</span>
                   </div>
                   <div className="flex items-center justify-between text-slate-600">
-                    <span>Envío ({orderTipoCiudad === 'local' ? 'Domicilio local' : 'Nacional'})</span>
+                    <span>Envío ({orderTipoCiudad === 'local' ? 'Domicilio regional' : 'Nacional'})</span>
                     {orderTipoCiudad === 'local' ? (
                       <span className="font-semibold text-slate-800">
                         {orderEnvioEstimado === 0 ? (
-                          <span className="text-emerald-700 font-bold">¡Gratis!</span>
+                          <span className="text-emerald-700 font-bold">¡Gratis! (≥ $150.000)</span>
                         ) : (
                           <>
                             {fmtPrice(orderEnvioEstimado)}{' '}
@@ -1882,15 +1896,17 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                           </>
                         )}
                       </span>
+                    ) : orderSubtotalProducto >= 300000 ? (
+                      <span className="text-emerald-700 font-bold">¡Gratis! (≥ $300.000)</span>
                     ) : (
-                      <span className="font-semibold text-slate-800">Flete al cobro (transportadora)</span>
+                      <span className="font-semibold text-slate-800">Flete al cobro (Gratis desde $300.000)</span>
                     )}
                   </div>
                   <div className="pt-1.5 border-t border-slate-200 flex items-center justify-between text-slate-900 font-black text-sm">
                     <span>Total a cobrar al cliente</span>
                     <span>
                       {fmtPrice(orderTotalCliente)}
-                      {orderTipoCiudad === 'nacional' ? ' + flete' : ''}
+                      {orderTipoCiudad === 'nacional' && orderSubtotalProducto < 300000 ? ' + flete' : ''}
                     </span>
                   </div>
                 </div>
@@ -2093,7 +2109,7 @@ export function AliadosPortalPage({ onBack, API_BASE, storeSlug }: AliadosPortal
                 Nequi / Bre-B
               </span>
               <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 font-bold">
-                Contra entrega (Cali y alred.)
+                Contra entrega
               </span>
               <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 font-bold">
                 Envíos Colombia

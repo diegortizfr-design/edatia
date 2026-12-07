@@ -94,11 +94,11 @@ export function QuickTrustBar({ onOpenLocation, onOpenBnplInfo }: QuickTrustBarP
 
         {/* 5. Pago Contra Entrega & Envíos */}
         <div
-          title="Pago contra entrega en Cali, Candelaria y alrededores · Envíos a toda Colombia"
+          title="Pago contra entrega en todo Colombia · Paga al recibir"
           className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full bg-white border border-slate-200/90 text-slate-700 shadow-2xs font-bold select-none"
         >
           <Truck size={14} className="text-sky-500" />
-          <span>Contra Entrega (Cali y alred.)</span>
+          <span>Contra Entrega</span>
         </div>
       </div>
     </section>

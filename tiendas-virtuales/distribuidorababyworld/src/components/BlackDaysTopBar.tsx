@@ -28,13 +28,13 @@ const MARQUEE_ITEMS = [
   {
     icon: '🚚',
     highlight: 'ENVÍO GRATIS:',
-    text: 'En compras desde $150.000 en Cali, Candelaria y alrededores',
+    text: 'Desde $150.000 en Cali, Palmira, Buga, Tuluá y alrededores • Desde $300.000 a toda Colombia',
     action: 'Aprovechar →',
   },
   {
     icon: '🤝',
     highlight: 'PAGO CONTRA ENTREGA:',
-    text: 'En Cali, Candelaria y alrededores • Envíos a toda Colombia',
+    text: 'Recibe tu pedido y paga en casa • Envíos a toda Colombia',
     action: 'Comprar ahora →',
   },
   {

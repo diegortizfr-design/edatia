@@ -443,7 +443,7 @@ export function ProductDetailPage({
                       Agotado temporalmente
                     </span>
                   )}
-                  <span className="text-slate-400 font-medium">• Contra entrega (Cali y alred.) • Envíos nacionales</span>
+                  <span className="text-slate-400 font-medium">• Pago contra entrega</span>
                 </div>
 
                 {/* Bloque de Precio Compacto */}
@@ -663,7 +663,7 @@ export function ProductDetailPage({
                     )}
                     <div className="p-2 bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center gap-1">
                       <HeartHandshake size={15} className="text-pink-500" />
-                      <span className="leading-tight">Contra Entrega<span className="block text-[9px] text-slate-400 font-medium">(Cali y alrededores)</span></span>
+                      <span>Pago Contra Entrega</span>
                     </div>
                   </div>
 
@@ -916,7 +916,7 @@ export function ProductDetailPage({
                 <span className="text-[9px] font-bold text-slate-400 uppercase">COP</span>
               </div>
               <p className={`text-[10px] font-semibold truncate mt-0.5 ${isAgotado ? 'text-rose-600' : 'text-emerald-600'}`}>
-                {isAgotado ? 'Agotado temporalmente' : 'Contra entrega local · Envíos Col.'}
+                {isAgotado ? 'Agotado temporalmente' : 'Pago contra entrega'}
               </p>
             </div>
 
