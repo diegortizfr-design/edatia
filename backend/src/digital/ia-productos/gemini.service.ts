@@ -424,8 +424,8 @@ Reglas:
       ? producto.facilidadesPagoTexto.trim()
       : esBabyWorld
       ? precioNum >= 50000
-        ? `cuotas sin tarjeta con Addi (hasta 3 cuotas de ${cuotaAddiFmt} sin interés) o Sistecrédito, Nequi/transferencia o pago contra entrega en Cali y alrededores (envíos a toda Colombia)`
-        : 'cuotas con Sistecrédito, Addi (en compras desde $50.000), Nequi/transferencia o pago contra entrega en Cali y alrededores (envíos a toda Colombia)'
+        ? `pago contra entrega en toda Colombia, Nequi/transferencia o a cuotas sin tarjeta con Addi (hasta 3 cuotas de ${cuotaAddiFmt} sin interés) y Sistecrédito (envío gratis desde $150.000 en Cali, Palmira, Buga, Tuluá y alrededores, y desde $300.000 a toda Colombia)`
+        : 'pago contra entrega en toda Colombia, Nequi/transferencia, Sistecrédito o Addi en compras desde $50.000 (envío gratis desde $150.000 en Cali, Palmira, Buga, Tuluá y alrededores, y desde $300.000 a toda Colombia)'
       : `transferencia, pago en línea y envíos a toda Colombia${producto.ciudad?.trim() ? ` (domicilio en ${producto.ciudad.trim()})` : ''}`;
 
     const buildFallback = (): CopyRedesAliado => {

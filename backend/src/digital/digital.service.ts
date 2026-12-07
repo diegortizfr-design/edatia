@@ -892,9 +892,6 @@ export class DigitalService {
   }
 
   private buildMensajeErrorContraEntrega(config: any): string {
-    if (!config || config.slugTienda === 'distribuidorababyworld') {
-      return 'El pago contra entrega en efectivo solo está disponible para Cali y alrededores (Cali, Candelaria, Ciudad del Campo, Poblado Campestre, Palmira, Jamundí y Yumbo). Para envíos nacionales, por favor selecciona Transferencia o Mercado Pago.';
-    }
     const zonas = this.obtenerZonasLocales(config);
     if (zonas.length > 0) {
       return `El pago contra entrega solo está disponible para cobertura local (${zonas.join(', ')}). Para envíos nacionales, selecciona otro medio de pago.`;
