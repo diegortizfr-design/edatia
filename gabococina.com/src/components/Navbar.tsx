@@ -21,9 +21,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenBooking }) => {
   const navLinks = [
     { label: 'Filosofía', href: '#sobre-gabo' },
     { label: 'Creaciones', href: '#creaciones' },
+    { label: 'En Vivo', href: '#galeria-vivo' },
     { label: 'Experiencias', href: '#servicios' },
     { label: 'Cotizador', href: '#cotizador' },
-    { label: 'Testimonios', href: '#testimonios' },
     { label: 'Contacto', href: '#contacto' },
   ];
 

@@ -41,7 +41,7 @@ export const ServicesSection: React.FC<ServicesSectionProps> = ({ onSelectServic
                   <img
                     src={srv.image}
                     alt={srv.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    className={`w-full h-full object-cover ${srv.imagePosition || 'object-center'} group-hover:scale-105 transition-transform duration-500`}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-stone-950/40 via-transparent to-transparent"></div>
                 </div>

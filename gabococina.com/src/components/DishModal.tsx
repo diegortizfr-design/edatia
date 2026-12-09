@@ -38,7 +38,7 @@ export const DishModal: React.FC<DishModalProps> = ({ dish, onClose }) => {
             <img
               src={dish.image}
               alt={dish.name}
-              className="w-full h-full object-cover"
+              className={`w-full h-full object-cover ${dish.imagePosition || 'object-center'}`}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-stone-950/50 via-transparent to-transparent"></div>
             {dish.tag && (

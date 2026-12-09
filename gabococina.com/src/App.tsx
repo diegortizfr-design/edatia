@@ -4,6 +4,7 @@ import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { AboutSection } from './components/AboutSection';
 import { CreationsGallery } from './components/CreationsGallery';
+import { BehindTheFireGallery } from './components/BehindTheFireGallery';
 import { ServicesSection } from './components/ServicesSection';
 import { PrivateDiningCalculator } from './components/PrivateDiningCalculator';
 import { TestimonialsSection } from './components/TestimonialsSection';
@@ -40,6 +41,9 @@ export const App: React.FC = () => {
 
       {/* Creations Menu Gallery */}
       <CreationsGallery onSelectDish={(dish) => setSelectedDish(dish)} />
+
+      {/* Real Video & Behind the Fire Photo Gallery */}
+      <BehindTheFireGallery />
 
       {/* Services & Formats */}
       <ServicesSection onSelectService={handleSelectService} />

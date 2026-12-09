@@ -68,7 +68,7 @@ export const CreationsGallery: React.FC<CreationsGalleryProps> = ({ onSelectDish
                 <img
                   src={dish.image}
                   alt={dish.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                  className={`w-full h-full object-cover ${dish.imagePosition || 'object-center'} group-hover:scale-105 transition-transform duration-700`}
                   loading="lazy"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-stone-950/50 via-transparent to-transparent"></div>

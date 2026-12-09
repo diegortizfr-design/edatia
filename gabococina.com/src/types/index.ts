@@ -1,13 +1,20 @@
+export type DishCategory =
+  | 'Brasas & Carnes'
+  | 'Mar & Paellas'
+  | 'Entradas & Huerta'
+  | 'Eventos & Crudos';
+
 export interface Dish {
   id: string;
   name: string;
   subtitle: string;
-  category: 'Entradas' | 'Platos Fuertes' | 'Postres' | 'Coctelería & Maridaje';
+  category: DishCategory;
   description: string;
   story: string;
   ingredients: string[];
   pairing: string;
   image: string;
+  imagePosition?: string;
   tag?: string;
   prepTechnique: string;
 }
@@ -21,6 +28,7 @@ export interface ExperienceService {
   idealFor: string;
   features: string[];
   image: string;
+  imagePosition?: string;
   priceNote: string;
 }
 
@@ -31,4 +39,13 @@ export interface Testimonial {
   occasion: string;
   quote: string;
   rating: number;
+}
+
+export interface GalleryItem {
+  id: string;
+  src: string;
+  title: string;
+  caption: string;
+  group: 'Fuego & Josper' | 'En Cocina Privada' | 'Emplatado' | 'Platos';
+  imagePosition?: string;
 }

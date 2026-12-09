@@ -8,22 +8,22 @@ interface HeroProps {
 
 export const Hero: React.FC<HeroProps> = ({ onOpenBooking }) => {
   return (
-    <section className="relative min-h-[90vh] lg:min-h-screen flex items-center justify-center overflow-hidden bg-gradient-to-b from-warm-100 via-warm-50 to-white pt-24 pb-16">
-      {/* Delicate background pattern and ambient gastronomy photo */}
+    <section className="relative min-h-[92vh] lg:min-h-screen flex items-center justify-center overflow-hidden bg-gradient-to-b from-warm-100 via-warm-50 to-white pt-24 pb-16">
+      {/* Real charcoal fire backdrop from Chef Gabo */}
       <div className="absolute inset-0 z-0">
         <img
-          src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=1920&auto=format&fit=crop&q=80"
-          alt="Alta Gastronomía Gabo Cocina"
-          className="w-full h-full object-cover object-center opacity-10 filter blur-[1px]"
+          src="/media/img_6150.jpg"
+          alt="Chef Gabo al fuego vivo"
+          className="w-full h-full object-cover object-[50%_35%] opacity-15 filter blur-[1px]"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-warm-50 via-warm-50/90 to-warm-100/90"></div>
+        <div className="absolute inset-0 bg-gradient-to-t from-warm-50 via-warm-50/88 to-warm-100/90"></div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center py-12">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center py-10">
         {/* Subtle pill tag */}
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-600/20 text-amber-900 text-xs sm:text-sm font-semibold tracking-widest uppercase mb-6 animate-in fade-in slide-in-from-bottom duration-500">
           <Flame className="w-4 h-4 text-amber-600" />
-          <span>Gastronomía Sensorial & Cenas Privadas a Domicilio</span>
+          <span>Fuegos Vivos · Villas & Cenas Privadas de Autor</span>
         </div>
 
         {/* Grand Headline */}
@@ -34,18 +34,19 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking }) => {
 
         {/* Narrative Subtitle */}
         <p className="text-stone-600 text-base sm:text-lg md:text-xl max-w-2xl mx-auto font-light leading-relaxed mb-10">
-          Transformo ingredientes de origen colombiano y técnicas de vanguardia en veladas irrepetibles. El restaurante de alta cocina ahora en la intimidad de tu hogar.
+          Chuletones a la brasa, mariscos al Josper, paellas mediterráneas y menús degustación cocinados en vivo. La experiencia de alta cocina internacional en la intimidad de tu hogar o villa.
         </p>
 
         {/* CTAs */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
-          <a
-            href="#cotizador"
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-14">
+          <button
+            type="button"
+            onClick={onOpenBooking}
             className="w-full sm:w-auto px-8 py-4 rounded-full bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-amber-600/20 active:scale-95 transition-all flex items-center justify-center gap-2"
           >
             <Sparkles className="w-4 h-4 fill-current text-amber-200" />
             <span>Diseñar mi Cena Privada</span>
-          </a>
+          </button>
 
           <a
             href="#creaciones"
@@ -53,6 +54,45 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking }) => {
           >
             <span>Ver Menú de Creaciones</span>
             <ArrowRight className="w-4 h-4 text-amber-700 group-hover:translate-x-1 transition-transform" />
+          </a>
+        </div>
+
+        {/* Real Culinary Showcase Triptych */}
+        <div className="grid grid-cols-3 gap-3 sm:gap-5 max-w-4xl mx-auto mb-10">
+          <a href="#creaciones" className="group relative aspect-[4/3] rounded-2xl overflow-hidden shadow-xl border-2 border-white">
+            <img
+              src="/media/img_5393.jpg"
+              alt="Chuletón a la brasa con pimientos de Padrón"
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-stone-950/75 via-transparent to-transparent"></div>
+            <span className="absolute bottom-2.5 left-3 text-left font-serif text-[11px] sm:text-sm font-bold text-white">
+              Brasas & Cortes
+            </span>
+          </a>
+
+          <a href="#creaciones" className="group relative aspect-[4/3] rounded-2xl overflow-hidden shadow-xl border-2 border-white">
+            <img
+              src="/media/img_6686.jpg"
+              alt="Paella Mediterránea frente a terraza"
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-stone-950/75 via-transparent to-transparent"></div>
+            <span className="absolute bottom-2.5 left-3 text-left font-serif text-[11px] sm:text-sm font-bold text-white">
+              Paellas en Villa
+            </span>
+          </a>
+
+          <a href="#galeria-vivo" className="group relative aspect-[4/3] rounded-2xl overflow-hidden shadow-xl border-2 border-white">
+            <img
+              src="/media/img_5749.jpg"
+              alt="Langosta al carbón por Chef Gabo"
+              className="w-full h-full object-cover object-[50%_70%] group-hover:scale-105 transition-transform duration-700"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-stone-950/75 via-transparent to-transparent"></div>
+            <span className="absolute bottom-2.5 left-3 text-left font-serif text-[11px] sm:text-sm font-bold text-white">
+              Mar & Josper
+            </span>
           </a>
         </div>
 

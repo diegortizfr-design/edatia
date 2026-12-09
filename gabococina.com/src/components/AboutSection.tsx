@@ -8,16 +8,16 @@ export const AboutSection: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           
-          {/* Left Column: Visual Composition with Chef/Gastronomy */}
-          <div className="lg:col-span-5 relative">
+          {/* Left Column: Visual Composition with Real Chef Gabo Photos */}
+          <div className="lg:col-span-5 relative space-y-4">
             <div className="relative rounded-2xl overflow-hidden border border-stone-200 shadow-2xl bg-white p-2">
               <div className="relative rounded-xl overflow-hidden">
                 <img
-                  src="https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=800&auto=format&fit=crop&q=80"
-                  alt="Chef Gabo en acción culinaria"
-                  className="w-full h-[450px] sm:h-[500px] object-cover hover:scale-105 transition-transform duration-700"
+                  src="/media/img_6231.jpg"
+                  alt="Chef Gabo emplatando en cena privada"
+                  className="w-full h-[460px] sm:h-[520px] object-cover object-[50%_20%] hover:scale-105 transition-transform duration-700"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-stone-950/70 via-transparent to-transparent"></div>
+                <div className="absolute inset-0 bg-gradient-to-t from-stone-950/75 via-transparent to-transparent"></div>
               </div>
               
               {/* Floating quote card */}
@@ -26,8 +26,28 @@ export const AboutSection: React.FC = () => {
                   "No cocino para alimentar el cuerpo, cocino para despertar memorias y tocar el alma alrededor del fuego."
                 </p>
                 <span className="text-xs font-bold text-amber-700 mt-2 block tracking-wider uppercase">
-                  — Gabriel Martínez (Chef Gabo)
+                  — Chef Gabo · Gabo Cocina
                 </span>
+              </div>
+            </div>
+
+            {/* Secondary Real Action Thumbnails */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl overflow-hidden border border-stone-200 shadow-md bg-white p-1.5">
+                <img
+                  src="/media/img_6152.jpg"
+                  alt="Chef Gabo en horno de carbón Josper"
+                  className="w-full h-36 object-cover object-[50%_25%] rounded-lg"
+                  loading="lazy"
+                />
+              </div>
+              <div className="rounded-xl overflow-hidden border border-stone-200 shadow-md bg-white p-1.5">
+                <img
+                  src="/media/img_7065.jpg"
+                  alt="Chef Gabo en cocina privada"
+                  className="w-full h-36 object-cover object-[50%_25%] rounded-lg"
+                  loading="lazy"
+                />
               </div>
             </div>
 
