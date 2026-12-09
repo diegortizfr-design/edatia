@@ -38,9 +38,10 @@ edatia/
 │   │   ├── auth/          # JWT auth ERP (register, login, /me)
 │   │   ├── users/         # CRUD usuarios ERP
 │   │   ├── empresas/      # CRUD empresas ERP
-│   │   ├── digital/       # Catálogo digital, Open Graph y e-commerce (Baby World)
+│   │   ├── digital/       # Catálogo digital, Open Graph, Meta CAPI y e-commerce (Baby World)
 │   │   │   ├── aliados*   # Programa de Aliados Comerciales (portal /aliados, IA redes, comisiones ERP /digital/aliados)
-│   │   │   └── ia-productos/ # Catalogación asistida con Gemini + copies redes + Estandarización 1200x1200
+│   │   │   ├── meta-capi.service.ts # Meta Conversions API (Purchase server-side aislado por tienda)
+│   │   │   └── ia-productos/ # Catalogación Gemini (clave separada texto/imagen) + ia-cuota.service.ts + Sharp 1200x1200
 │   │   ├── manager-auth/  # Auth Manager (ManagerJwtStrategy, 'manager-jwt')
 │   │   ├── colaboradores/ # CRUD colaboradores internos Edatia
 │   │   ├── perfiles-cargo/# Perfiles de cargo permanentes
@@ -58,7 +59,7 @@ edatia/
 ├── frontend/              # React SPA ERP (erp.edatia.com)
 ├── manager/               # React SPA Manager (manager.edatia.com)
 │   ├── src/
-│   │   ├── pages/         # Dashboard, Login, Clientes, Colaboradores, Módulos, PerfilesCargo, Planes
+│   │   ├── pages/         # Dashboard, Login, Clientes, Colaboradores, Módulos, PerfilesCargo, Planes, ConsumoIa
 │   │   ├── components/    # AppLayout, Sidebar, EdatiaLogo, Card, Button, Input, Badge
 │   │   ├── context/       # AuthContext (usa MANAGER_JWT_SECRET)
 │   │   └── lib/           # api.ts, utils.ts
@@ -101,6 +102,8 @@ edatia/
 | `PlanCliente` | Módulos activos por cliente con precio negociado opcional |
 | `AliadoComercial` | Aliados de Social Selling (código referido, Nequi/Bre-B, PIN) |
 | `ComisionAliado` | Comisiones congeladas sobre utilidad neta (`PENDIENTE`/`APROBADA`/`PAGADA`/`ANULADA`) |
+| `CuotaIaEmpresa` | Cupos mensuales de fotos e IA de texto por empresa y paquetes bonus |
+| `ConsumoIa` | Registro de auditoría y costo estimado USD por cada operación IA |
 
 ---
 

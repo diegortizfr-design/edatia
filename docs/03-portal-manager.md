@@ -66,6 +66,7 @@ manager/src/
 │   ├── Modulos.tsx
 │   ├── Planes.tsx
 │   ├── AuditLog.tsx               # Monitor seguridad (solo ADMIN)
+│   ├── ConsumoIa.tsx              # Consumo y gestión de cuotas IA por empresa (solo ADMIN)
 │   ├── OperacionSAC.tsx           # Mis tickets SAC
 │   ├── OperacionDesarrollo.tsx    # Tickets de desarrollo
 │   ├── CoordinacionDashboard.tsx  # Dashboard coordinación
@@ -308,6 +309,7 @@ app.use(cookieParser());
 - httpOnly cookies para refresh token
 - Interceptor frontend con cola de reintentos en 401
 - AuditLog global con página de monitoreo
+- Consumo y cuotas IA por empresa (`/consumo-ia`, solo `ADMIN`: `GET /api/v1/manager/ia/consumo` y `PATCH /api/v1/manager/ia/cuotas/:empresaId` con KPIs USD/COP, estado de clave gratuita de texto, pausa/activación de IA y recarga de paquetes bonus)
 - CRUD colaboradores con control de acceso a PII
 - CRUD clientes con autorización por asesor (COMERCIAL)
 - Perfiles de cargo, módulos, planes (CRUD completo)

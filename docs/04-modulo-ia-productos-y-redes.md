@@ -120,10 +120,11 @@ docker exec -w /app edatia-backend node /app/cuadrar.js --empresa 2 --revertir -
 1. **Modelos Utilizados:**
    - **Análisis y Extracción:** `gemini-flash-lite-latest` (Ultra rápido, ~1 segundo por producto).
    - **Fondo de Estudio:** `gemini-2.5-flash-image` (Genera renderización con iluminación de catálogo y sombra de contacto suave).
-2. **Compatibilidad con Google Cloud Prepay y Clave Separada:**
+2. **Compatibilidad con Google Cloud Prepay, Clave Separada y Control de Cuotas:**
    - La API key principal (`GEMINI_API_KEY`) utiliza facturación vinculada (*Pay-As-You-Go* / prepago) para generación de imágenes (`gemini-2.5-flash-image`).
    - Opcionalmente puede configurarse `GEMINI_TEXT_API_KEY` con una clave de **Nivel gratuito** de AI Studio para que todo el texto (`TEXTO_SEO`, `ANALISIS_PRODUCTO`, `COPY_REDES`) no consuma saldo pago ni falle si se agotan los créditos de imagen.
-   - El servicio `IaCuotaService` controla cupos mensuales por empresa (`CuotaIaEmpresa`) y registra cada llamada exitosa o fallida (`ConsumoIa`, migración `20261209020000_add_consumo_y_cuota_ia`), degradando limpiamente a estandarización local sin IA cuando se agota el cupo de imágenes al crear borradores.
+   - El servicio `IaCuotaService` controla cupos mensuales por empresa (`CuotaIaEmpresa`, por defecto 100 fotos / 500 textos en plan *Premium* y 30 fotos / 200 textos en otros planes) y registra cada llamada exitosa o fallida (`ConsumoIa`, migración `20261209020000_add_consumo_y_cuota_ia`), registrando costo `$0` en `TEXTO` cuando `GEMINI_TEXT_API_KEY` está configurada por separado y degradando limpiamente a estandarización local sin IA cuando se agota el cupo de imágenes al crear borradores.
+   - En el ERP, el componente `CuotaIaBadge.tsx` muestra el cupo mensual disponible en vivo dentro de `ModalProductoIa.tsx` y `ConfigProductoDetalle.tsx`, y el portal administrativo `manager.edatia.com/consumo-ia` (`ConsumoIa.tsx`) permite monitorear costos USD/COP por empresa, pausar/activar la IA y recargar paquetes adicionales.
 3. **Resiliencia:**
    - Si la llamada de imagen falla por latencia o cuota, el sistema degrada limpiamente a la foto normalizada y centrada localmente por `sharp`, garantizando que el usuario nunca quede bloqueado.
 4. **Optimización de Escala y Encuadre (90% Close-Up):**
@@ -195,6 +196,9 @@ Para maximizar la conversión en la tienda online y aprovechar las fotos de estu
    - La modal de vista rápida (`ProductDetailModal.tsx`) cuenta con la misma visualización de descuentos promocionales que la página de detalle: badges `-X% OFF`, precio tachado y ahorro calculado en COP (`¡Ahorras $X!`).
 6. **Protección Integral contra Imágenes Rotas (`onError` Fallback):**
    - En `ProductCard.tsx`, `ProductDetailModal.tsx` y `ProductDetailPage.tsx` (incluyendo miniaturas de la galería y modal Lightbox), todos los elementos `<img>` cuentan con manejadores `onError` vinculados a `FALLBACK_IMAGE`. Si una URL externa o de Cloudinary no responde (HTTP 404), la interfaz degrada limpiamente sin dejar recuadros en blanco ni íconos rotos del navegador.
+7. **Checkout Nacional, Rescate WhatsApp y Verificación Meta Business:**
+   - `CheckoutModal.tsx` inicia cobertura por defecto en **Cali**, habilita pago **Contra Entrega** a nivel nacional (con transportadora para otras ciudades), aplica envío gratis en dos tramos (`≥ \$150.000` Valle del Cauca regional y `≥ \$300.000` nacional), envía metadatos `_fbp`/`_fbc`/`eventSourceUrl` para CAPI e incluye botón de rescate 1-clic **"Pedir este carrito por WhatsApp (1 clic)"** para reducir abandono móvil.
+   - El pie de página en `App.tsx` muestra la razón social comercial exacta (`PAÑALERA Y JUGUETERIA BABY WORLD`), NIT (`1143875756-4`), titular y ubicación según RUT DIAN para verificación de empresa en Meta.
 
 ---
 
@@ -231,7 +235,7 @@ Esto garantiza que la directiva `try_files` no intercepte prematuramente las sol
 
 * **Microdatos Open Graph (`getProductoOgHtml`):** El HTML servido a crawlers en `/producto/:slug` incluye `product:retailer_item_id`, `product:availability`, `product:condition` y `product:brand` para validación automática del catálogo en Meta.
 * **Feed XML (`?filtro=todos`):** El endpoint `meta-feed.xml?filtro=todos` normaliza los títulos en *Title Case* e incluye `<g:google_product_category>` y `<g:custom_label_1>` por categoría raíz, permitiendo segmentar conjuntos de anuncios en Meta Commerce Manager (por ejemplo *Solo Juguetería en Stock*).
-* **Alineación del Meta Pixel (`analytics.ts`):** Todos los eventos e-commerce (`ViewContent`, `AddToCart`, `InitiateCheckout`, `AddPaymentInfo`, `Purchase` y `Contact`) envían `content_ids: [sku || String(id)]` para coincidir con el `retailer_item_id` del feed, con deduplicación de `Purchase` (y diferimiento en Mercado Pago hasta `?pago=exito`) y tracking de clics a WhatsApp mediante `Contact`.
+* **Alineación del Meta Pixel y Conversions API (`analytics.ts` + `meta-capi.service.ts`):** Todos los eventos e-commerce (`ViewContent`, `AddToCart`, `InitiateCheckout`, `AddPaymentInfo`, `Purchase` y `Contact`) envían `content_ids: [sku || String(id)]` para coincidir con el `retailer_item_id` del feed, con deduplicación exacta (`eventID = purchase_<numero>`) en `Purchase` (diferido en Mercado Pago hasta `?pago=exito` o webhook aprobado). En backend, `MetaCapiService` (`backend/src/digital/meta-capi.service.ts`) envía `Purchase` server-side aislado por tienda (`META_CAPI_TOKEN_<SLUG>` / `META_PIXEL_ID_<SLUG>`) con datos normalizados en `SHA-256` (teléfono `57...`, nombre, apellido, ciudad, ignorando emails sintéticos `@cliente.babyworld.com`), cookies `_fbp`/`_fbc`, IP y `User-Agent`.
 
 ---
 
