@@ -1140,9 +1140,14 @@ export function App() {
 
           {/* Copyright */}
           <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left text-xs text-slate-400">
-            <p>
-              © {new Date().getFullYear()} <b>Baby-World</b>. Todos los derechos reservados. Tienda Virtual por <b>Edatia</b>.
-            </p>
+            <div className="space-y-1">
+              <p>
+                © {new Date().getFullYear()} <b>PAÑALERA Y JUGUETERIA BABY WORLD</b> (Baby-World). Todos los derechos reservados. Tienda Virtual por <b>Edatia</b>.
+              </p>
+              <p className="text-[11px] text-slate-400/90">
+                NIT 1143875756-4 · Diego Fernando Ortiz Restrepo · Villagorgona, Candelaria, Valle del Cauca
+              </p>
+            </div>
             <div className="flex items-center gap-3 text-[11px]">
               <span className="flex items-center gap-1"><Shield size={12} className="text-emerald-500" /> Compra Segura</span>
               <span>🇨🇴 Envíos a toda Colombia</span>
