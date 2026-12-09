@@ -21,6 +21,7 @@ import { ColaboradorForm } from '@/pages/ColaboradorForm';
 import { ModulosPage } from '@/pages/Modulos';
 import { PlanesPage } from '@/pages/Planes';
 import { AuditLogPage } from '@/pages/AuditLog';
+import { ConsumoIaPage } from '@/pages/ConsumoIa';
 import { ComercialDashboardPage } from '@/pages/ComercialDashboard';
 import { OperacionDashboardPage } from '@/pages/OperacionDashboard';
 import { RoleGuard } from '@/components/auth/RoleGuard';
@@ -60,6 +61,7 @@ export default function App() {
                   <Route path="/modulos"        element={<ModulosPage />} />
                   <Route path="/planes"         element={<PlanesPage />} />
                   <Route path="/auditlog"       element={<AuditLogPage />} />
+                  <Route path="/consumo-ia"     element={<ConsumoIaPage />} />
                 </Route>
 
                 {/* COMERCIAL */}

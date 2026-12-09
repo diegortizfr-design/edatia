@@ -2,7 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Briefcase, Package, Building2,
   CreditCard, LogOut, Shield, ChevronRight, ChevronDown,
-  Headphones, Code2, BarChart3, Ticket, ShieldAlert,
+  Headphones, Code2, BarChart3, Ticket, ShieldAlert, Sparkles,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
@@ -42,6 +42,7 @@ const navGroups: NavGroup[] = [
       { to: '/modulos',        icon: <Package size={18} />,         label: 'Módulos Software' },
       { to: '/planes',         icon: <CreditCard size={18} />,      label: 'Planes Base' },
       { to: '/auditlog',      icon: <ShieldAlert size={18} />,    label: 'Monitor Seguridad' },
+      { to: '/consumo-ia',    icon: <Sparkles size={18} />,       label: 'Consumo IA' },
     ],
   },
   {
