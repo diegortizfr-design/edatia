@@ -39,7 +39,8 @@ flowchart TD
 | Servicio | Archivo | Responsabilidad |
 | :--- | :--- | :--- |
 | `IaProductosService` | `ia-productos.service.ts` | Orquestador multi-empresa del pipeline: inyecta contexto real de la empresa (`obtenerContextoEmpresaIa`), resuelve/cachea el logo de la empresa (`ConfiguracionTienda.logoUrl` o `Empresa.logo`), valida archivos, invoca a Gemini, estandariza con `Sharp`, sube a Cloudinary y limpia automáticamente versiones derivadas reemplazadas (`destruirEnCloudinarySiEsDeEmpresa`). |
-| `GeminiService` | `gemini.service.ts` | Conexión con la API de Google AI Studio. Prompts 100% dinámicos por empresa (`EmpresaContextoIa`). Modelo primario de texto: `gemini-flash-lite-latest` (con failover automático). Modelo de imagen: `gemini-2.5-flash-image` con prompt de encuadre en primer plano (88-92% de ocupación del lienzo, sombra de contacto sutil y remoción de etiquetas comerciales). |
+| `GeminiService` | `gemini.service.ts` | Conexión con la API de Google AI Studio. Prompts 100% dinámicos por empresa (`EmpresaContextoIa`). Soporta clave separada opcional `GEMINI_TEXT_API_KEY` (Nivel gratuito) para texto y `GEMINI_IMAGE_API_KEY` / `GEMINI_API_KEY` para imagen (`gemini-2.5-flash-image`), con corte rápido ante `HTTP 402` sin reintentos inútiles. |
+| `IaCuotaService` | `ia-cuota.service.ts` | Control mensual por empresa (`CuotaIaEmpresa` y `ConsumoIa`): cupo automático según plan (*Tienda Virtual*: 30 fotos + 200 textos; *Premium*: 100 fotos + 500 textos), paquetes extra acumulables (`bonusImagenes` / `bonusTextos`) y estimación de costos USD/COP. |
 | `ImagenEstandarService` | `imagen-estandar.service.ts` | Corrección EXIF, decodificación HEIC (`heic-convert`), normalización optimizada (`1280px` / `mozjpeg q84`), auto-recorte de márgenes (`trim`), encuadre centrado al **90%** (1080 px en 1200×1200 px) con salida `mozjpeg q86` (~60% menos peso) y superposición opcional del logo de la empresa en esquina fija o **detección automática de esquina libre (`auto`)**. |
 
 ### 2.3 Endpoints REST
@@ -47,6 +48,15 @@ flowchart TD
 ```http
 GET    /api/v1/digital/ia/productos/logo-info
        Retorna { tieneLogo, logoUrl, nombreEmpresa } para la empresa autenticada
+
+GET    /api/v1/digital/ia/productos/cuota
+       Retorna cupo mensual y saldo extra disponible de fotos/textos IA para la empresa autenticada
+
+GET    /api/v1/manager/ia/consumo?mes=YYYY-MM
+       (Admin Manager) Listado de consumo y costos estimados USD/COP por empresa
+
+PATCH  /api/v1/manager/ia/cuotas/:empresaId
+       (Admin Manager) Ajusta cupos mensuales, pausa/reactiva la IA o agrega paquetes bonus
 
 POST   /api/v1/digital/ia/productos
        Content-Type: multipart/form-data
@@ -110,9 +120,10 @@ docker exec -w /app edatia-backend node /app/cuadrar.js --empresa 2 --revertir -
 1. **Modelos Utilizados:**
    - **Análisis y Extracción:** `gemini-flash-lite-latest` (Ultra rápido, ~1 segundo por producto).
    - **Fondo de Estudio:** `gemini-2.5-flash-image` (Genera renderización con iluminación de catálogo y sombra de contacto suave).
-2. **Compatibilidad con Google Cloud Prepay:**
-   - La API key utiliza facturación vinculada (*Pay-As-You-Go* con billetera prepago de AI Studio).
-   - Consume automáticamente los créditos promocionales del Google Developer Program ($31.635 COP mensuales) y el crédito de bienvenida de Google Cloud ($949.041 COP).
+2. **Compatibilidad con Google Cloud Prepay y Clave Separada:**
+   - La API key principal (`GEMINI_API_KEY`) utiliza facturación vinculada (*Pay-As-You-Go* / prepago) para generación de imágenes (`gemini-2.5-flash-image`).
+   - Opcionalmente puede configurarse `GEMINI_TEXT_API_KEY` con una clave de **Nivel gratuito** de AI Studio para que todo el texto (`TEXTO_SEO`, `ANALISIS_PRODUCTO`, `COPY_REDES`) no consuma saldo pago ni falle si se agotan los créditos de imagen.
+   - El servicio `IaCuotaService` controla cupos mensuales por empresa (`CuotaIaEmpresa`) y registra cada llamada exitosa o fallida (`ConsumoIa`, migración `20261209020000_add_consumo_y_cuota_ia`), degradando limpiamente a estandarización local sin IA cuando se agota el cupo de imágenes al crear borradores.
 3. **Resiliencia:**
    - Si la llamada de imagen falla por latencia o cuota, el sistema degrada limpiamente a la foto normalizada y centrada localmente por `sharp`, garantizando que el usuario nunca quede bloqueado.
 4. **Optimización de Escala y Encuadre (90% Close-Up):**

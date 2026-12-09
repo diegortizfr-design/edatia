@@ -15,6 +15,7 @@ import {
   Lock, EyeOff, Palette, Printer, Copy, FileSpreadsheet, Camera, Award
 } from 'lucide-react'
 import { CameraCaptureModal } from '../../components/CameraCaptureModal'
+import { CuotaIaBadge } from '../../components/CuotaIaBadge'
 import {
   LogoEmpresaToggle,
   EmpresaLogoInfo,
@@ -114,6 +115,7 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
   const [posicionLogo, setPosicionLogo] = useState<PosicionLogo>(initialLogoPref.posicionLogo)
   const [logoInfo, setLogoInfo] = useState<EmpresaLogoInfo | null>(null)
   const [cargandoLogo, setCargandoLogo] = useState<boolean>(false)
+  const [cuotaRefreshKey, setCuotaRefreshKey] = useState<number>(0)
 
   useEffect(() => {
     let cancelado = false
@@ -250,6 +252,7 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
       toast.error(typeof msg === 'string' ? msg : 'Error al generar información con IA', { id: 'info-ia' })
     } finally {
       setGenerandoInfo(false)
+      setCuotaRefreshKey((k) => k + 1)
     }
   }
 
@@ -288,6 +291,7 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
       toast.error(typeof msg === 'string' ? msg : 'Error al procesar la imagen', { id: 'estudio-ia' })
     } finally {
       setUploadingImg(false)
+      if (fondoEstudioIa) setCuotaRefreshKey((k) => k + 1)
     }
   }
 
@@ -363,6 +367,7 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
         toast.error(typeof msg === 'string' ? msg : 'Error al procesar la imagen', { id: 'url-estudio-ia' })
       } finally {
         setUploadingImg(false)
+        setCuotaRefreshKey((k) => k + 1)
       }
     } else {
       try {
@@ -408,6 +413,7 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
       toast.error(typeof msg === 'string' ? msg : 'Error al convertir imagen a estudio', { id: 'thumb-ia' })
     } finally {
       setProcesandoThumb(null)
+      setCuotaRefreshKey((k) => k + 1)
     }
   }
 
@@ -513,6 +519,9 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
           </label>
         ))}
       </div>
+
+      {/* Cupo IA mensual de la empresa */}
+      <CuotaIaBadge refreshKey={cuotaRefreshKey} />
 
       {/* Banner Difusión en Redes Sociales */}
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-purple-950 text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col md:flex-row items-center justify-between gap-4">

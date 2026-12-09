@@ -54,6 +54,7 @@ export interface CopyRedesAliado {
   titulo: string;
   texto: string;
   hashtags: string[];
+  usadoIa?: boolean;
 }
 
 class GeminiError extends Error {
@@ -81,12 +82,31 @@ export class GeminiService {
   readonly modeloTexto = process.env.GEMINI_TEXT_MODEL || 'gemini-flash-lite-latest';
   readonly modeloImagen = process.env.GEMINI_IMAGE_MODEL || 'gemini-2.5-flash-image';
 
-  private get apiKey(): string {
-    const key = process.env.GEMINI_API_KEY;
+  private get apiKeyTexto(): string {
+    const key = process.env.GEMINI_TEXT_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim();
     if (!key) {
-      throw new ServiceUnavailableException('Falta configurar GEMINI_API_KEY en el servidor.');
+      throw new ServiceUnavailableException('Falta configurar GEMINI_API_KEY (o GEMINI_TEXT_API_KEY) en el servidor.');
     }
     return key;
+  }
+
+  private get apiKeyImagen(): string {
+    const key = process.env.GEMINI_IMAGE_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim();
+    if (!key) {
+      throw new ServiceUnavailableException('Falta configurar GEMINI_API_KEY (o GEMINI_IMAGE_API_KEY) en el servidor.');
+    }
+    return key;
+  }
+
+  get estadoClaves(): { tieneClaveTexto: boolean; tieneClaveImagen: boolean; claveTextoSeparada: boolean } {
+    const keyBase = Boolean(process.env.GEMINI_API_KEY?.trim());
+    const keyTexto = Boolean(process.env.GEMINI_TEXT_API_KEY?.trim());
+    const keyImagen = Boolean(process.env.GEMINI_IMAGE_API_KEY?.trim());
+    return {
+      tieneClaveTexto: keyTexto || keyBase,
+      tieneClaveImagen: keyImagen || keyBase,
+      claveTextoSeparada: keyTexto,
+    };
   }
 
   // ── Análisis de producto (texto estructurado) ────────────────────────────────
@@ -185,7 +205,7 @@ ${listaCategorias}`;
 
     for (const mod of modelosATratar) {
       try {
-        json = await this.llamar(mod, body, 35_000);
+        json = await this.llamar(mod, body, 35_000, 'texto');
         if (json?.candidates?.[0]?.content?.parts) {
           break; // Éxito con este modelo
         }
@@ -245,7 +265,7 @@ ${listaCategorias}`;
 
     let json: any;
     try {
-      json = await this.llamar(this.modeloImagen, body, 25_000);
+      json = await this.llamar(this.modeloImagen, body, 25_000, 'imagen');
     } catch (e) {
       throw this.traducirError(e, 'generar la imagen');
     }
@@ -335,7 +355,7 @@ Reglas:
 
     for (const mod of modelosATratar) {
       try {
-        json = await this.llamar(mod, body, 25_000);
+        json = await this.llamar(mod, body, 25_000, 'texto');
         if (json?.candidates?.[0]?.content?.parts) break;
       } catch (e: any) {
         ultimoErr = e;
@@ -352,7 +372,7 @@ Reglas:
       };
       for (const mod of modelosATratar) {
         try {
-          json = await this.llamar(mod, bodySoloTexto, 25_000);
+          json = await this.llamar(mod, bodySoloTexto, 25_000, 'texto');
           if (json?.candidates?.[0]?.content?.parts) break;
         } catch (e: any) {
           ultimoErr = e;
@@ -417,6 +437,7 @@ Reglas:
       facilidadesPagoTexto?: string | null;
     },
     estilo: 'whatsapp' | 'marketplace' | 'instagram',
+    usarIa = true,
   ): Promise<CopyRedesAliado> {
     const precioNum = Math.round(Number(producto.precio || 0));
     const precioFmt = `$${precioNum.toLocaleString('es-CO')}`;
@@ -451,6 +472,7 @@ Reglas:
           titulo: producto.nombre.slice(0, 85),
           texto: `🛍️ ${producto.nombre} — ${precioFmt} COP\n👉 Míralo, fotos y pedido directo aquí: {{URL}}\n\n✨ ${desc}\n\n✅ Producto nuevo y garantizado.\n💳 Paga fácil con ${facilidadesPago} 🚚.`,
           hashtags: hashtagsBase,
+          usadoIa: false,
         };
       }
       if (estilo === 'instagram') {
@@ -460,16 +482,18 @@ Reglas:
           hashtags: esBabyWorld
             ? ['#JuguetesColombia', '#RegalosInfantiles', '#MamasColombia', '#BabyWorld']
             : hashtagsBase,
+          usadoIa: false,
         };
       }
       return {
         titulo: producto.nombre.slice(0, 85),
         texto: `${iconoItem} *${producto.nombre}* — *${precioFmt} COP*\n👉 Míralo o pídelo aquí: {{URL}}\n\n✨ ${desc}\n💳 Disponible con ${facilidadesPago} (${tienda}).`,
         hashtags: hashtagsBase,
+        usadoIa: false,
       };
     };
 
-    if (!process.env.GEMINI_API_KEY) {
+    if (!usarIa || !this.estadoClaves.tieneClaveTexto) {
       return buildFallback();
     }
 
@@ -530,7 +554,7 @@ Reglas estrictas:
 
     for (const mod of modelosATratar) {
       try {
-        json = await this.llamar(mod, body, 18_000);
+        json = await this.llamar(mod, body, 18_000, 'texto');
         if (json?.candidates?.[0]?.content?.parts) break;
       } catch (e: any) {
         if (this.esErrorFacturacion(e)) break;
@@ -555,6 +579,7 @@ Reglas estrictas:
         titulo: String(crudo?.titulo || producto.nombre).slice(0, 90).trim(),
         texto: texto.slice(0, 1400),
         hashtags,
+        usadoIa: true,
       };
     } catch {
       return buildFallback();
@@ -621,9 +646,14 @@ Reglas estrictas:
   }
 
   // ── Infraestructura ──────────────────────────────────────────────────────────
-  private async llamar(modelo: string, body: unknown, timeoutMs: number): Promise<any> {
+  private async llamar(
+    modelo: string,
+    body: unknown,
+    timeoutMs: number,
+    tipo: 'texto' | 'imagen' = 'texto',
+  ): Promise<any> {
     const MAX_INTENTOS = 3;
-    const apiKey = this.apiKey; // falla de inmediato (sin reintentos) si no está configurada
+    const apiKey = tipo === 'imagen' ? this.apiKeyImagen : this.apiKeyTexto; // falla de inmediato (sin reintentos) si no está configurada
     let ultimoError: unknown;
 
     for (let intento = 1; intento <= MAX_INTENTOS; intento++) {

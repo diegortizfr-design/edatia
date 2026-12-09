@@ -11,6 +11,7 @@ import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { DigitalService } from './digital.service';
 import { GeminiService } from './ia-productos/gemini.service';
+import { IaCuotaService } from './ia-productos/ia-cuota.service';
 import {
   ConfigAliadosPrograma,
   mergeConfigAliados,
@@ -36,6 +37,7 @@ export class AliadosService {
     private readonly prisma: PrismaService,
     private readonly digitalService: DigitalService,
     private readonly gemini: GeminiService,
+    private readonly iaCuota: IaCuotaService,
   ) {}
 
   private sanitizeText(val: any, maxLen = 150): string {
@@ -671,6 +673,13 @@ export class AliadosService {
     }
 
     if (!hitCache || !baseCopy) {
+      let usarIa = true;
+      try {
+        await this.iaCuota.verificarCupo(config.empresaId, 'TEXTO', 1);
+      } catch {
+        usarIa = false;
+      }
+
       const generado = await this.gemini.generarCopyRedesAliado(
         {
           nombre: nombreVisible,
@@ -684,7 +693,19 @@ export class AliadosService {
           esTiendaBabyWorld: config.slugTienda === 'distribuidorababyworld',
         },
         estilo,
+        usarIa,
       );
+
+      if (usarIa && generado.usadoIa) {
+        await this.iaCuota.registrarConsumo({
+          empresaId: config.empresaId,
+          productoId: producto.id,
+          tipo: 'COPY_REDES',
+          categoria: 'TEXTO',
+          modelo: this.gemini.modeloTexto,
+          exitoso: true,
+        });
+      }
 
       if (this.copyCache.size >= this.COPY_CACHE_MAX_SIZE) {
         const oldestKey = this.copyCache.keys().next().value;

@@ -8,6 +8,7 @@ import * as fs from 'fs';
 import { basename, join } from 'path';
 import { PrismaService } from '../../prisma/prisma.service';
 import { GeminiService, ImagenEntrada, EmpresaContextoIa } from './gemini.service';
+import { IaCuotaService } from './ia-cuota.service';
 import { ImagenEstandarService, OpcionesLogo, PosicionLogo } from './imagen-estandar.service';
 import {
   CrearProductoIaDto,
@@ -37,6 +38,7 @@ export class IaProductosService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gemini: GeminiService,
+    private readonly iaCuota: IaCuotaService,
     private readonly imagenEstandar: ImagenEstandarService,
   ) {
     cloudinary.config({
@@ -82,6 +84,10 @@ export class IaProductosService {
       ciudad: empresa?.municipio?.trim() || null,
       slugTienda: config?.slugTienda || null,
     };
+  }
+
+  async obtenerCuotaIa(empresaId: number) {
+    return this.iaCuota.obtenerResumenEmpresa(empresaId, false);
   }
 
   /**
@@ -234,6 +240,7 @@ export class IaProductosService {
     empresaId: number,
     archivos: Express.Multer.File[],
     dto: CrearProductoIaDto,
+    usuarioId?: number,
   ) {
     if (!archivos || archivos.length === 0) {
       throw new BadRequestException('Debes subir al menos una foto del producto.');
@@ -270,17 +277,40 @@ export class IaProductosService {
     const marcasLista = marcasRaw.map((m: any) => m.nombre);
 
     // 3. Analizar con Gemini
+    await this.iaCuota.verificarCupo(empresaId, 'TEXTO', 1);
     const entradasIa: ImagenEntrada[] = fotosNormalizadas.map((f) => ({
       data: f.buffer,
       mimeType: f.mimeType,
     }));
-    const aiData = await this.gemini.analizarProducto(
-      entradasIa,
-      categoriasContexto,
-      marcasLista,
-      dto.notas,
-      contextoEmpresa,
-    );
+    let aiData;
+    try {
+      aiData = await this.gemini.analizarProducto(
+        entradasIa,
+        categoriasContexto,
+        marcasLista,
+        dto.notas,
+        contextoEmpresa,
+      );
+      await this.iaCuota.registrarConsumo({
+        empresaId,
+        usuarioId,
+        tipo: 'ANALISIS_PRODUCTO',
+        categoria: 'TEXTO',
+        modelo: this.gemini.modeloTexto,
+        exitoso: true,
+      });
+    } catch (err: any) {
+      await this.iaCuota.registrarConsumo({
+        empresaId,
+        usuarioId,
+        tipo: 'ANALISIS_PRODUCTO',
+        categoria: 'TEXTO',
+        modelo: this.gemini.modeloTexto,
+        exitoso: false,
+        errorDetalle: err?.message,
+      });
+      throw err;
+    }
 
     // 4. Resolver Categoría
     let categoriaId = aiData.categoriaId;
@@ -314,23 +344,54 @@ export class IaProductosService {
     );
     const imagenesFinalesUrls: string[] = [];
     const imagenesOriginalesUrls: string[] = [];
+    let advertenciaCupoImagen: string | null = null;
 
     for (let i = 0; i < fotosNormalizadas.length; i++) {
       const foto = fotosNormalizadas[i];
       let bufferBaseEstudio = foto.buffer;
       let usoIaEstudio = false;
 
-      // Intentar transformación de estudio con Gemini
+      let cupoImagenOk = false;
       try {
-        bufferBaseEstudio = await this.gemini.generarImagenEstudio({
-          data: foto.buffer,
-          mimeType: foto.mimeType,
-        });
-        usoIaEstudio = true;
+        await this.iaCuota.verificarCupo(empresaId, 'IMAGEN', 1);
+        cupoImagenOk = true;
       } catch (err: any) {
-        this.logger.warn(
-          `No se pudo generar fondo de estudio con Gemini para imagen ${i + 1}: ${err.message}. Se usará la foto normalizada centrada en blanco.`,
-        );
+        if (!advertenciaCupoImagen) {
+          advertenciaCupoImagen = err?.message || 'Cupo mensual de fotos de estudio con IA agotado.';
+        }
+        this.logger.warn(`Cupo imagen IA agotado para empresaId ${empresaId}: ${advertenciaCupoImagen}`);
+      }
+
+      if (cupoImagenOk) {
+        // Intentar transformación de estudio con Gemini
+        try {
+          bufferBaseEstudio = await this.gemini.generarImagenEstudio({
+            data: foto.buffer,
+            mimeType: foto.mimeType,
+          });
+          usoIaEstudio = true;
+          await this.iaCuota.registrarConsumo({
+            empresaId,
+            usuarioId,
+            tipo: 'IMAGEN_ESTUDIO',
+            categoria: 'IMAGEN',
+            modelo: this.gemini.modeloImagen,
+            exitoso: true,
+          });
+        } catch (err: any) {
+          await this.iaCuota.registrarConsumo({
+            empresaId,
+            usuarioId,
+            tipo: 'IMAGEN_ESTUDIO',
+            categoria: 'IMAGEN',
+            modelo: this.gemini.modeloImagen,
+            exitoso: false,
+            errorDetalle: err?.message,
+          });
+          this.logger.warn(
+            `No se pudo generar fondo de estudio con Gemini para imagen ${i + 1}: ${err.message}. Se usará la foto normalizada centrada en blanco.`,
+          );
+        }
       }
 
       // Estandarizar imagen (cuadrada 1:1, centrada, fondo blanco limpio y logo opcional)
@@ -366,6 +427,9 @@ export class IaProductosService {
     const baseSlug = slugify(aiData.nombre);
     const slug = `${baseSlug}-${sku.toLowerCase()}`;
 
+    const advertenciaFinal =
+      [aiData.advertencia, advertenciaCupoImagen].filter(Boolean).join(' · ') || null;
+
     // 9. Guardar Producto en BD
     const metadataWeb = {
       imagenes: imagenesFinalesUrls,
@@ -379,7 +443,7 @@ export class IaProductosService {
         modeloTexto: this.gemini.modeloTexto,
         modeloImagen: this.gemini.modeloImagen,
         fecha: new Date().toISOString(),
-        advertencia: aiData.advertencia || null,
+        advertencia: advertenciaFinal,
       },
       compartido: {
         whatsapp: null,
@@ -420,7 +484,7 @@ export class IaProductosService {
 
     return {
       producto: productoCreado,
-      advertencia: aiData.advertencia || null,
+      advertencia: advertenciaFinal,
       imagenesGeneradas: imagenesFinalesUrls,
       imagenesOriginales: imagenesOriginalesUrls,
     };
@@ -435,6 +499,7 @@ export class IaProductosService {
     empresaId: number,
     productoId: number,
     dto: RegenerarImagenIaDto,
+    usuarioId?: number,
   ) {
     const producto = await (this.prisma as any).producto.findFirst({
       where: { id: productoId, empresaId },
@@ -468,10 +533,34 @@ export class IaProductosService {
 
     let bufferProcesar: Buffer = origBuffer;
     if (dto.modo === 'ia') {
-      bufferProcesar = await this.gemini.generarImagenEstudio(
-        { data: origBuffer, mimeType: 'image/jpeg' },
-        dto.instruccion,
-      );
+      await this.iaCuota.verificarCupo(empresaId, 'IMAGEN', 1);
+      try {
+        bufferProcesar = await this.gemini.generarImagenEstudio(
+          { data: origBuffer, mimeType: 'image/jpeg' },
+          dto.instruccion,
+        );
+        await this.iaCuota.registrarConsumo({
+          empresaId,
+          usuarioId,
+          productoId,
+          tipo: 'IMAGEN_ESTUDIO',
+          categoria: 'IMAGEN',
+          modelo: this.gemini.modeloImagen,
+          exitoso: true,
+        });
+      } catch (err: any) {
+        await this.iaCuota.registrarConsumo({
+          empresaId,
+          usuarioId,
+          productoId,
+          tipo: 'IMAGEN_ESTUDIO',
+          categoria: 'IMAGEN',
+          modelo: this.gemini.modeloImagen,
+          exitoso: false,
+          errorDetalle: err?.message,
+        });
+        throw err;
+      }
     }
 
     const opcionesLogo = await this.resolverOpcionesLogo(
@@ -608,7 +697,12 @@ export class IaProductosService {
    * Genera textos optimizados de publicación web (nombreWeb, slug, etiquetaSeo, metaDescripcion, descripcionWeb)
    * a partir de los datos registrados del producto y de su imagen (si existe) utilizando Gemini.
    */
-  async generarInfoPublicacion(empresaId: number, productoId: number, imageUrlParam?: string) {
+  async generarInfoPublicacion(
+    empresaId: number,
+    productoId: number,
+    imageUrlParam?: string,
+    usuarioId?: number,
+  ) {
     const producto = await (this.prisma as any).producto.findFirst({
       where: { id: productoId, empresaId },
       include: {
@@ -617,6 +711,8 @@ export class IaProductosService {
       },
     });
     if (!producto) throw new NotFoundException('Producto no encontrado');
+
+    await this.iaCuota.verificarCupo(empresaId, 'TEXTO', 1);
 
     const precio = Number(
       producto.precioWeb ||
@@ -666,17 +762,41 @@ export class IaProductosService {
 
     const contextoEmpresa = await this.obtenerContextoEmpresaIa(empresaId);
 
-    return this.gemini.generarInfoPublicacion({
-      nombre: producto.nombre,
-      descripcion: producto.descripcion,
-      descripcionAlterna: producto.descripcionAlterna,
-      marca: producto.marca?.nombre,
-      categoria: producto.categoria?.nombre,
-      sku: producto.sku,
-      precio,
-      imagen: imagenEntrada,
-      empresa: contextoEmpresa,
-    });
+    try {
+      const info = await this.gemini.generarInfoPublicacion({
+        nombre: producto.nombre,
+        descripcion: producto.descripcion,
+        descripcionAlterna: producto.descripcionAlterna,
+        marca: producto.marca?.nombre,
+        categoria: producto.categoria?.nombre,
+        sku: producto.sku,
+        precio,
+        imagen: imagenEntrada,
+        empresa: contextoEmpresa,
+      });
+      await this.iaCuota.registrarConsumo({
+        empresaId,
+        usuarioId,
+        productoId,
+        tipo: 'TEXTO_SEO',
+        categoria: 'TEXTO',
+        modelo: this.gemini.modeloTexto,
+        exitoso: true,
+      });
+      return info;
+    } catch (err: any) {
+      await this.iaCuota.registrarConsumo({
+        empresaId,
+        usuarioId,
+        productoId,
+        tipo: 'TEXTO_SEO',
+        categoria: 'TEXTO',
+        modelo: this.gemini.modeloTexto,
+        exitoso: false,
+        errorDetalle: err?.message,
+      });
+      throw err;
+    }
   }
 
   /**
@@ -691,8 +811,10 @@ export class IaProductosService {
     imageUrl?: string,
     incluirLogo?: boolean,
     posicionLogo?: PosicionLogo,
+    usuarioId?: number,
   ) {
     const producto = await this.obtenerProducto(empresaId, productoId);
+    await this.iaCuota.verificarCupo(empresaId, 'IMAGEN', 1);
     const [bufferOriginal, opcionesLogo] = await Promise.all([
       this.obtenerBufferEntrada(empresaId, bufferEntrada, imageUrl),
       this.resolverOpcionesLogo(empresaId, incluirLogo, posicionLogo, false),
@@ -702,10 +824,34 @@ export class IaProductosService {
     const bufferNormalizado = await this.imagenEstandar.normalizarEntrada(bufferOriginal);
 
     // 2. Generar imagen de estudio con Gemini
-    const bufferIa = await this.gemini.generarImagenEstudio({
-      data: bufferNormalizado,
-      mimeType: 'image/jpeg',
-    });
+    let bufferIa: Buffer;
+    try {
+      bufferIa = await this.gemini.generarImagenEstudio({
+        data: bufferNormalizado,
+        mimeType: 'image/jpeg',
+      });
+      await this.iaCuota.registrarConsumo({
+        empresaId,
+        usuarioId,
+        productoId,
+        tipo: 'IMAGEN_ESTUDIO',
+        categoria: 'IMAGEN',
+        modelo: this.gemini.modeloImagen,
+        exitoso: true,
+      });
+    } catch (err: any) {
+      await this.iaCuota.registrarConsumo({
+        empresaId,
+        usuarioId,
+        productoId,
+        tipo: 'IMAGEN_ESTUDIO',
+        categoria: 'IMAGEN',
+        modelo: this.gemini.modeloImagen,
+        exitoso: false,
+        errorDetalle: err?.message,
+      });
+      throw err;
+    }
 
     // 3. Componer a 1200x1200 cuadrado centrado con fondo blanco puro (#FFFFFF) y logo opcional
     const { imagen: bufferFinal } = await this.imagenEstandar.componer(bufferIa, opcionesLogo);

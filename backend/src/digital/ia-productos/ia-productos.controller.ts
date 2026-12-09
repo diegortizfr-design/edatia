@@ -41,6 +41,14 @@ export class IaProductosController {
   }
 
   /**
+   * Retorna el cupo mensual de IA disponible y consumido para la empresa autenticada.
+   */
+  @Get('cuota')
+  async obtenerCuotaIa(@GetUser() user: JwtPayload) {
+    return this.iaProductosService.obtenerCuotaIa(user.empresaId!);
+  }
+
+  /**
    * Genera un producto borrador a partir de 1 a 3 fotos y el precio de venta.
    */
   @Post()
@@ -74,7 +82,7 @@ export class IaProductosController {
     if (!archivos || archivos.length === 0) {
       throw new BadRequestException('Debes adjuntar al menos una foto del producto.');
     }
-    return this.iaProductosService.crearBorrador(user.empresaId!, archivos, dto);
+    return this.iaProductosService.crearBorrador(user.empresaId!, archivos, dto, user.sub);
   }
 
   /**
@@ -87,7 +95,7 @@ export class IaProductosController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: RegenerarImagenIaDto,
   ) {
-    return this.iaProductosService.regenerarImagen(user.empresaId!, id, dto);
+    return this.iaProductosService.regenerarImagen(user.empresaId!, id, dto, user.sub);
   }
 
   /**
@@ -124,7 +132,7 @@ export class IaProductosController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto?: GenerarInfoPublicacionDto,
   ) {
-    return this.iaProductosService.generarInfoPublicacion(user.empresaId!, id, dto?.imageUrl);
+    return this.iaProductosService.generarInfoPublicacion(user.empresaId!, id, dto?.imageUrl, user.sub);
   }
 
   /**
@@ -167,6 +175,7 @@ export class IaProductosController {
       dto?.imageUrl,
       dto?.incluirLogo,
       dto?.posicionLogo,
+      user.sub,
     );
   }
 

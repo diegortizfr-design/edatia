@@ -95,6 +95,8 @@ model Empresa {
   configuracionDigital ConfiguracionTienda?
   aliadosComerciales   AliadoComercial[]
   comisionesAliados    ComisionAliado[]
+  cuotaIa              CuotaIaEmpresa?
+  consumosIa           ConsumoIa[]
   
   usuarios  User[]
   createdAt DateTime @default(now())
@@ -2941,4 +2943,46 @@ model ComisionAliado {
   @@index([empresaId, estado])
   @@index([empresaId, aliadoId])
   @@index([pedidoId])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MÓDULO IA — Cuotas mensuales y registro de consumo por empresa
+// ─────────────────────────────────────────────────────────────────────────────
+
+model CuotaIaEmpresa {
+  id                    Int      @id @default(autoincrement())
+  empresaId             Int      @unique
+  empresa               Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  limiteImagenesMes     Int      @default(30)
+  limiteTextosMes       Int      @default(200)
+  bonusImagenes         Int      @default(0)
+  bonusTextos           Int      @default(0)
+  iaActiva              Boolean  @default(true)
+  notas                 String?
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
+
+model ConsumoIa {
+  id                 Int      @id @default(autoincrement())
+  empresaId          Int
+  empresa            Empresa  @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  usuarioId          Int?
+  productoId         Int?
+
+  tipo               String   // IMAGEN_ESTUDIO | TEXTO_SEO | ANALISIS_PRODUCTO | COPY_REDES
+  categoria          String   // IMAGEN | TEXTO
+  modelo             String
+  cantidad           Int      @default(1)
+  usoBonus           Boolean  @default(false)
+  costoEstimadoUsd   Decimal  @default(0) @db.Decimal(10, 6)
+  exitoso            Boolean  @default(true)
+  errorDetalle       String?
+
+  createdAt          DateTime @default(now())
+
+  @@index([empresaId, categoria, createdAt])
+  @@index([empresaId, createdAt])
 }

@@ -9,6 +9,7 @@ import { descargarImagen } from '../utils/descargarImagen'
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
 import { CameraCaptureModal } from './CameraCaptureModal'
+import { CuotaIaBadge } from './CuotaIaBadge'
 import {
   LogoEmpresaToggle,
   EmpresaLogoInfo,
@@ -43,6 +44,7 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
   const [posicionLogo, setPosicionLogo] = useState<PosicionLogo>(initialLogoPref.posicionLogo)
   const [logoInfo, setLogoInfo] = useState<EmpresaLogoInfo | null>(null)
   const [cargandoLogo, setCargandoLogo] = useState<boolean>(false)
+  const [cuotaRefreshKey, setCuotaRefreshKey] = useState<number>(0)
 
   // Estado del proceso
   const [progresoMensaje, setProgresoMensaje] = useState<string>('Iniciando...')
@@ -69,6 +71,7 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
   // Cargar información del logo de la empresa autenticada al abrir el modal
   useEffect(() => {
     if (!isOpen) return
+    setCuotaRefreshKey((k) => k + 1)
     let cancelado = false
     setCargandoLogo(true)
     api
@@ -220,8 +223,10 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
       setIndiceFotoActiva(0)
       setPaso('revision')
       toast.success('¡Borrador generado con éxito!')
+      setCuotaRefreshKey((k) => k + 1)
       if (onSuccess) onSuccess(producto)
     } catch (err: any) {
+      setCuotaRefreshKey((k) => k + 1)
       console.error('Error al generar producto con IA:', err)
       setPaso('formulario')
       const msg = err?.response?.data?.message || err.message || 'Error al procesar el producto con IA'
@@ -255,6 +260,7 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
       toast.error(msg)
     } finally {
       setRegenerando(false)
+      if (modo === 'ia') setCuotaRefreshKey((k) => k + 1)
     }
   }
 
@@ -366,7 +372,8 @@ export function ModalProductoIa({ isOpen, onClose, onSuccess }: ModalProductoIaP
         </div>
 
         {/* Contenido según el paso */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          <CuotaIaBadge refreshKey={cuotaRefreshKey} compact />
           {/* PASO 1: FORMULARIO */}
           {paso === 'formulario' && (
             <form onSubmit={handleSubmit} className="space-y-5">
