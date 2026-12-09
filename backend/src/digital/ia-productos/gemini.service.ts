@@ -191,6 +191,10 @@ ${listaCategorias}`;
         }
       } catch (e: any) {
         ultimoErr = e;
+        if (this.esErrorFacturacion(e)) {
+          this.logger.warn(`Modelo ${mod} detenido por facturación/créditos (${e?.message || e}).`);
+          break;
+        }
         this.logger.warn(`Modelo ${mod} no disponible (${e?.message || e}). Probando siguiente alternativa...`);
       }
     }
@@ -335,11 +339,12 @@ Reglas:
         if (json?.candidates?.[0]?.content?.parts) break;
       } catch (e: any) {
         ultimoErr = e;
+        if (this.esErrorFacturacion(e)) break;
       }
     }
 
     // Fallback de seguridad: si falló con la foto, reintentar con solo texto
-    if (!json?.candidates?.[0]?.content?.parts && tieneImagen) {
+    if (!json?.candidates?.[0]?.content?.parts && tieneImagen && !this.esErrorFacturacion(ultimoErr)) {
       this.logger.warn(`Llamada multimodal falló (${ultimoErr?.message || ultimoErr}). Reintentando generación con solo texto...`);
       const bodySoloTexto = {
         ...body,
@@ -351,6 +356,7 @@ Reglas:
           if (json?.candidates?.[0]?.content?.parts) break;
         } catch (e: any) {
           ultimoErr = e;
+          if (this.esErrorFacturacion(e)) break;
         }
       }
     }
@@ -526,7 +532,8 @@ Reglas estrictas:
       try {
         json = await this.llamar(mod, body, 18_000);
         if (json?.candidates?.[0]?.content?.parts) break;
-      } catch {
+      } catch (e: any) {
+        if (this.esErrorFacturacion(e)) break;
         // continúa con el siguiente fallback
       }
     }
@@ -643,9 +650,16 @@ Reglas estrictas:
     throw ultimoError;
   }
 
+  private esErrorFacturacion(e: unknown): boolean {
+    if (!(e instanceof GeminiError)) return false;
+    if (e.status === 402) return true;
+    return e.status === 429 && RE_SIN_FACTURACION.test(e.message);
+  }
+
   private esReintentable(e: unknown): boolean {
+    if (this.esErrorFacturacion(e)) return false;
     if (!(e instanceof GeminiError)) return true; // errores de red
-    if (e.status === 429) return !RE_SIN_FACTURACION.test(e.message);
+    if (e.status === 429) return true;
     return e.status >= 500;
   }
 
@@ -653,6 +667,11 @@ Reglas estrictas:
     if (e instanceof ServiceUnavailableException) return e;
     if (e instanceof GeminiError) {
       this.logger.error(`Gemini (${accion}) → ${e.status}: ${e.message}`);
+      if (e.status === 402) {
+        return new ServiceUnavailableException(
+          'Se agotaron los créditos de Gemini AI Studio. Recarga saldo en Google AI Studio (Billing) para continuar usando la IA.',
+        );
+      }
       if (e.status === 429 && RE_SIN_FACTURACION.test(e.message)) {
         return new ServiceUnavailableException(
           'La clave de Gemini no tiene facturación activa para esta función. Actívala en Google AI Studio (Billing) e intenta de nuevo.',
