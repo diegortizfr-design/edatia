@@ -5,6 +5,8 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install
 COPY . .
+ARG VITE_BEHOLD_FEED_URL=""
+ENV VITE_BEHOLD_FEED_URL=$VITE_BEHOLD_FEED_URL
 RUN if [ -f public/media/villa-raw.mov ]; then \
       ffmpeg -y -i public/media/villa-raw.mov \
         -c:v libx264 -preset fast -crf 26 \

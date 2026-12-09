@@ -78,7 +78,7 @@ export const ContactSection: React.FC = () => {
               </a>
 
               <a
-                href="https://instagram.com"
+                href={CHEF_INFO.instagramUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center gap-4 p-4 rounded-xl bg-warm-50 border border-stone-200 hover:border-amber-400 transition-colors group shadow-2xs"
@@ -88,7 +88,7 @@ export const ContactSection: React.FC = () => {
                 </div>
                 <div>
                   <span className="text-[11px] text-stone-500 uppercase tracking-wider block">
-                    Instagram Oficial
+                    Instagram Oficial · {CHEF_INFO.followers} Seguidores
                   </span>
                   <span className="font-semibold text-stone-900 text-sm">
                     {CHEF_INFO.instagram}

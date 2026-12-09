@@ -1,53 +1,50 @@
 import React from 'react';
-import { Flame, Compass, HeartHandshake, CheckCircle2 } from 'lucide-react';
+import { Flame, Compass, HeartHandshake, CheckCircle2, Instagram, ArrowUpRight } from 'lucide-react';
 import { CHEF_INFO } from '../data/chef-creations';
 
-export const AboutSection: React.FC = () => {
+interface AboutSectionProps {
+  onOpenContent?: () => void;
+}
+
+export const AboutSection: React.FC<AboutSectionProps> = ({ onOpenContent }) => {
   return (
     <section id="sobre-gabo" className="py-20 md:py-28 bg-[#f9f7f2] border-t border-b border-stone-200/80 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           
-          {/* Left Column: Visual Composition with Real Chef Gabo Photos */}
-          <div className="lg:col-span-5 relative space-y-4">
+          {/* Left Column: Clean Culinary Dish Frame + Creator Manifesto Card */}
+          <div className="lg:col-span-5 relative">
             <div className="relative rounded-2xl overflow-hidden border border-stone-200 shadow-2xl bg-white p-2">
-              <div className="relative rounded-xl overflow-hidden">
+              <div className="relative aspect-[4/5] rounded-xl overflow-hidden">
                 <img
-                  src="/media/img_6231.jpg"
-                  alt="Chef Gabo emplatando en cena privada"
-                  className="w-full h-[460px] sm:h-[520px] object-cover object-[50%_20%] hover:scale-105 transition-transform duration-700"
+                  src="/media/img_6145.jpg"
+                  alt="Emplatado de mariscos al carbón por Gabriel Cárdenas"
+                  className="w-full h-full object-cover object-[50%_75%] hover:scale-105 transition-transform duration-700"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-stone-950/75 via-transparent to-transparent"></div>
+                <div className="absolute inset-0 bg-gradient-to-t from-stone-950/80 via-stone-950/15 to-transparent"></div>
               </div>
               
               {/* Floating quote card */}
               <div className="absolute bottom-6 left-6 right-6 p-5 rounded-xl bg-white/95 border border-stone-200/90 shadow-xl backdrop-blur-md">
                 <p className="font-serif italic text-sm text-stone-800 leading-snug">
-                  "No cocino para alimentar el cuerpo, cocino para despertar memorias y tocar el alma alrededor del fuego."
+                  "Tradición, aromas, técnica y pasión por el fuego. No cocino solo para servir un plato, sino para crear memorias alrededor de la mesa."
                 </p>
-                <span className="text-xs font-bold text-amber-700 mt-2 block tracking-wider uppercase">
-                  — Chef Gabo · Gabo Cocina
-                </span>
-              </div>
-            </div>
-
-            {/* Secondary Real Action Thumbnails */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-xl overflow-hidden border border-stone-200 shadow-md bg-white p-1.5">
-                <img
-                  src="/media/img_6152.jpg"
-                  alt="Chef Gabo en horno de carbón Josper"
-                  className="w-full h-36 object-cover object-[50%_25%] rounded-lg"
-                  loading="lazy"
-                />
-              </div>
-              <div className="rounded-xl overflow-hidden border border-stone-200 shadow-md bg-white p-1.5">
-                <img
-                  src="/media/img_7065.jpg"
-                  alt="Chef Gabo en cocina privada"
-                  className="w-full h-36 object-cover object-[50%_25%] rounded-lg"
-                  loading="lazy"
-                />
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-amber-700 tracking-wider uppercase">
+                    — {CHEF_INFO.fullName} ({CHEF_INFO.instagram})
+                  </span>
+                  {onOpenContent && (
+                    <button
+                      type="button"
+                      onClick={onOpenContent}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-stone-700 hover:text-amber-700 transition-colors"
+                    >
+                      <Instagram className="w-3.5 h-3.5 text-pink-600" />
+                      <span>Mi Contenido</span>
+                      <ArrowUpRight className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 

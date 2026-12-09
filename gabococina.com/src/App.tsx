@@ -1,29 +1,62 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { AboutSection } from './components/AboutSection';
 import { CreationsGallery } from './components/CreationsGallery';
-import { BehindTheFireGallery } from './components/BehindTheFireGallery';
 import { ServicesSection } from './components/ServicesSection';
 import { PrivateDiningCalculator } from './components/PrivateDiningCalculator';
 import { TestimonialsSection } from './components/TestimonialsSection';
 import { ContactSection } from './components/ContactSection';
 import { Footer } from './components/Footer';
 import { DishModal } from './components/DishModal';
+import { MiContenidoPage } from './components/MiContenidoPage';
 import { Dish } from './types';
+
+type ActivePage = 'home' | 'mi-contenido';
+
+function resolveInitialPage(): ActivePage {
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/mi-contenido')) {
+    return 'mi-contenido';
+  }
+  return 'home';
+}
 
 export const App: React.FC = () => {
   const [selectedDish, setSelectedDish] = useState<Dish | null>(null);
+  const [activePage, setActivePage] = useState<ActivePage>(resolveInitialPage);
 
-  const handleOpenBooking = () => {
-    const el = document.getElementById('cotizador');
-    el?.scrollIntoView({ behavior: 'smooth' });
+  useEffect(() => {
+    const onPopState = () => {
+      setActivePage(resolveInitialPage());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigateToPage = (page: ActivePage, sectionId?: string) => {
+    const targetPath = page === 'mi-contenido' ? '/mi-contenido' : '/';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+    setActivePage(page);
+
+    if (page === 'home' && sectionId) {
+      setTimeout(() => {
+        const el = document.getElementById(sectionId);
+        el?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
-  const handleSelectService = (serviceTitle: string) => {
-    const el = document.getElementById('cotizador');
-    el?.scrollIntoView({ behavior: 'smooth' });
+  const handleOpenBooking = () => {
+    navigateToPage('home', 'cotizador');
+  };
+
+  const handleSelectService = (_serviceTitle: string) => {
+    navigateToPage('home', 'cotizador');
   };
 
   return (
@@ -31,31 +64,42 @@ export const App: React.FC = () => {
       <Toaster position="top-right" />
 
       {/* Navigation */}
-      <Navbar onOpenBooking={handleOpenBooking} />
+      <Navbar
+        activePage={activePage}
+        onNavigateHome={(sectionId) => navigateToPage('home', sectionId)}
+        onOpenContent={() => navigateToPage('mi-contenido')}
+        onOpenBooking={handleOpenBooking}
+      />
 
-      {/* Hero */}
-      <Hero onOpenBooking={handleOpenBooking} />
+      {activePage === 'mi-contenido' ? (
+        <MiContenidoPage
+          onBackHome={() => navigateToPage('home')}
+          onOpenBooking={handleOpenBooking}
+        />
+      ) : (
+        <>
+          {/* Hero */}
+          <Hero onOpenBooking={handleOpenBooking} />
 
-      {/* About & Philosophy */}
-      <AboutSection />
+          {/* About & Philosophy */}
+          <AboutSection onOpenContent={() => navigateToPage('mi-contenido')} />
 
-      {/* Creations Menu Gallery */}
-      <CreationsGallery onSelectDish={(dish) => setSelectedDish(dish)} />
+          {/* Creations Menu Gallery */}
+          <CreationsGallery onSelectDish={(dish) => setSelectedDish(dish)} />
 
-      {/* Real Video & Behind the Fire Photo Gallery */}
-      <BehindTheFireGallery />
+          {/* Services & Formats */}
+          <ServicesSection onSelectService={handleSelectService} />
 
-      {/* Services & Formats */}
-      <ServicesSection onSelectService={handleSelectService} />
+          {/* Interactive Event Calculator */}
+          <PrivateDiningCalculator />
 
-      {/* Interactive Event Calculator */}
-      <PrivateDiningCalculator />
+          {/* Testimonials */}
+          <TestimonialsSection />
 
-      {/* Testimonials */}
-      <TestimonialsSection />
-
-      {/* Contact & Date Booking */}
-      <ContactSection />
+          {/* Contact & Date Booking */}
+          <ContactSection />
+        </>
+      )}
 
       {/* Footer */}
       <Footer />

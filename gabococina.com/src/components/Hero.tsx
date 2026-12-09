@@ -57,13 +57,13 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking }) => {
           </a>
         </div>
 
-        {/* Real Culinary Showcase Triptych */}
+        {/* Real Culinary Showcase Triptych (solo platos puros, sin recortes ni duplicados) */}
         <div className="grid grid-cols-3 gap-3 sm:gap-5 max-w-4xl mx-auto mb-10">
           <a href="#creaciones" className="group relative aspect-[4/3] rounded-2xl overflow-hidden shadow-xl border-2 border-white">
             <img
               src="/media/img_5393.jpg"
               alt="Chuletón a la brasa con pimientos de Padrón"
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-stone-950/75 via-transparent to-transparent"></div>
             <span className="absolute bottom-2.5 left-3 text-left font-serif text-[11px] sm:text-sm font-bold text-white">
@@ -75,7 +75,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking }) => {
             <img
               src="/media/img_6686.jpg"
               alt="Paella Mediterránea frente a terraza"
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+              className="w-full h-full object-cover object-[50%_68%] group-hover:scale-105 transition-transform duration-700"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-stone-950/75 via-transparent to-transparent"></div>
             <span className="absolute bottom-2.5 left-3 text-left font-serif text-[11px] sm:text-sm font-bold text-white">
@@ -83,15 +83,15 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking }) => {
             </span>
           </a>
 
-          <a href="#galeria-vivo" className="group relative aspect-[4/3] rounded-2xl overflow-hidden shadow-xl border-2 border-white">
+          <a href="#creaciones" className="group relative aspect-[4/3] rounded-2xl overflow-hidden shadow-xl border-2 border-white">
             <img
-              src="/media/img_5749.jpg"
-              alt="Langosta al carbón por Chef Gabo"
-              className="w-full h-full object-cover object-[50%_70%] group-hover:scale-105 transition-transform duration-700"
+              src="/media/img_6688.jpg"
+              alt="Carpaccio de tomates heirloom con burrata"
+              className="w-full h-full object-cover object-[50%_62%] group-hover:scale-105 transition-transform duration-700"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-stone-950/75 via-transparent to-transparent"></div>
             <span className="absolute bottom-2.5 left-3 text-left font-serif text-[11px] sm:text-sm font-bold text-white">
-              Mar & Josper
+              Huerta & Frescura
             </span>
           </a>
         </div>

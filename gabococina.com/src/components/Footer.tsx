@@ -49,8 +49,8 @@ export const Footer: React.FC = () => {
             </h4>
             <div className="space-y-2 text-stone-400">
               <p>WhatsApp: <strong className="text-white">+57 (310) 555-9876</strong></p>
-              <p>Email: <strong className="text-white">contacto@gabococina.com</strong></p>
-              <p>Instagram: <strong className="text-amber-400">@gabococina</strong></p>
+              <p>Email: <strong className="text-white">{CHEF_INFO.email}</strong></p>
+              <p>Instagram: <strong className="text-amber-400">{CHEF_INFO.instagram}</strong></p>
             </div>
 
             <div className="pt-2 flex items-center gap-3">
@@ -64,11 +64,11 @@ export const Footer: React.FC = () => {
                 <MessageCircle className="w-4 h-4" />
               </a>
               <a
-                href="https://instagram.com"
+                href={CHEF_INFO.instagramUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="w-8 h-8 rounded-full bg-stone-900 border border-stone-700 flex items-center justify-center hover:text-pink-400 hover:border-pink-500 transition-colors"
-                title="Instagram"
+                title="Instagram @gabo_cocinav"
               >
                 <Instagram className="w-4 h-4" />
               </a>
