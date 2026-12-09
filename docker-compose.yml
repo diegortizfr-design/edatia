@@ -170,6 +170,22 @@ services:
     networks:
       - default
 
+  gabococina:
+    build:
+      context: ./gabococina.com
+      dockerfile: Dockerfile
+    container_name: edatia-gabococina
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.edatia-gabococina.rule=Host(`gabococina.com`) || Host(`www.gabococina.com`)"
+      - "traefik.http.routers.edatia-gabococina.entrypoints=websecure"
+      - "traefik.http.routers.edatia-gabococina.tls=true"
+      - "traefik.http.routers.edatia-gabococina.tls.certresolver=letsencrypt"
+      - "traefik.http.services.edatia-gabococina.loadbalancer.server.port=80"
+    networks:
+      - default
+
   prestamos:
     build:
       context: ./tiendas-virtuales/prestamos
