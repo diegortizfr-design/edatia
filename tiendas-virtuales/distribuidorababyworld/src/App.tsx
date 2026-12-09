@@ -346,6 +346,7 @@ export function App() {
               tieneVariantes: Boolean(p.tieneVariantes || (p.variantes && p.variantes.length > 0)),
               variantes: Array.isArray(p.variantes) ? p.variantes : [],
               esDestacado: !!p.esDestacado,
+              popularidadScore: Number(p.popularidadScore || 0),
               detalles: Array.isArray(p.metadataWeb?.detalles) && p.metadataWeb.detalles.length > 0
                 ? p.metadataWeb.detalles
                 : [
@@ -367,6 +368,19 @@ export function App() {
             if (a.stock <= 0 && b.stock > 0) return 1
             return 0
           })
+
+          // Marcar los 4 productos con mayor demanda real en últimos 30 días (score >= 20 y con stock)
+          const topTendenciaIds = new Set(
+            mapped
+              .filter((item: Product) => item.stock > 0 && (item.popularidadScore || 0) >= 20)
+              .sort((a: Product, b: Product) => (b.popularidadScore || 0) - (a.popularidadScore || 0))
+              .slice(0, 4)
+              .map((item: Product) => item.id),
+          )
+          mapped.forEach((item: Product) => {
+            if (topTendenciaIds.has(item.id)) item.esTendencia = true
+          })
+
           setProducts(mapped)
         } else {
           setProducts([])

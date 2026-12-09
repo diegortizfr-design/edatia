@@ -100,6 +100,14 @@ export function ProductCard({ product, onAddToCart, onViewDetails, onShare, prio
           </div>
         </div>
 
+        {/* Badge discreto de Tendencia (Top más buscados 30 días con stock) */}
+        {product.stock > 0 && product.esTendencia && (
+          <span className="absolute bottom-2 left-2 z-10 pointer-events-none bg-amber-50/95 backdrop-blur-xs text-amber-800 border border-amber-200/90 font-extrabold text-[8px] sm:text-[9px] px-2 py-0.5 rounded-full shadow-2xs flex items-center gap-0.5">
+            <span>🔥</span>
+            <span>Tendencia</span>
+          </span>
+        )}
+
         {/* Botón Flotante para Compartir en Redes Sociales */}
         {onShare && (
           <button

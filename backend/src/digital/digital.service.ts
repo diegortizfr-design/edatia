@@ -13,6 +13,8 @@ import {
 @Injectable()
 export class DigitalService {
   private readonly logger = new Logger(DigitalService.name);
+  private readonly popularidadCache = new Map<number, { scores: Map<number, number>; expiresAt: number }>();
+  private readonly POPULARIDAD_CACHE_TTL_MS = 10 * 60 * 1000;
 
   constructor(
     private prisma: PrismaService,
@@ -556,6 +558,74 @@ export class DigitalService {
     };
   }
 
+  private async obtenerPopularidadProductos30d(empresaId: number): Promise<Map<number, number>> {
+    const ahora = Date.now();
+    const cached = this.popularidadCache.get(empresaId);
+    if (cached && cached.expiresAt > ahora) {
+      return cached.scores;
+    }
+
+    const hace30d = new Date(ahora - 30 * 24 * 60 * 60 * 1000);
+    const scores = new Map<number, number>();
+    const sumar = (productoId: number | null | undefined, puntos: number) => {
+      if (!productoId || puntos <= 0) return;
+      scores.set(productoId, (scores.get(productoId) || 0) + puntos);
+    };
+
+    try {
+      const [eventos, itemsVendidos] = await Promise.all([
+        this.prisma.eventoTienda.groupBy({
+          by: ['productoId', 'tipo'],
+          where: {
+            empresaId,
+            productoId: { not: null },
+            tipo: { in: ['VER_PRODUCTO', 'AGREGAR_CARRITO', 'CONTACTO_WHATSAPP'] },
+            createdAt: { gte: hace30d },
+          },
+          _count: { _all: true },
+        }),
+        this.prisma.pedidoVentaItem.findMany({
+          where: {
+            pedido: {
+              empresaId,
+              estado: { not: 'ANULADO' },
+              createdAt: { gte: hace30d },
+            },
+          },
+          select: { productoId: true },
+        }),
+      ]);
+
+      const pesosEvento: Record<string, number> = {
+        VER_PRODUCTO: 1,
+        AGREGAR_CARRITO: 5,
+        CONTACTO_WHATSAPP: 8,
+      };
+      for (const ev of eventos) {
+        const peso = pesosEvento[ev.tipo] || 0;
+        const count = Number((ev as any)._count?._all || 0);
+        sumar(ev.productoId, count * peso);
+      }
+
+      for (const item of itemsVendidos) {
+        sumar(item.productoId, 15);
+      }
+    } catch (err: any) {
+      this.logger.warn(`No se pudo calcular popularidad 30d para empresaId ${empresaId}: ${err?.message || err}`);
+    }
+
+    if (this.popularidadCache.size >= 50) {
+      const oldestKey = this.popularidadCache.keys().next().value;
+      if (oldestKey !== undefined) this.popularidadCache.delete(oldestKey);
+    }
+    this.popularidadCache.set(empresaId, {
+      scores,
+      expiresAt: ahora + this.POPULARIDAD_CACHE_TTL_MS,
+    });
+
+    return scores;
+  }
+
   async getProductosWebPublic(slug: string) {
     await this.autoInitializeBabyWorld(slug);
 
@@ -576,7 +646,8 @@ export class DigitalService {
       throw new NotFoundException('Tienda no encontrada o inactiva');
     }
 
-    const productos = await this.prisma.producto.findMany({
+    const [productos, popularidadMap] = await Promise.all([
+      this.prisma.producto.findMany({
       where: { empresaId: config.empresaId, publicadoWeb: true, activo: true },
       select: {
         id: true,
@@ -649,7 +720,9 @@ export class DigitalService {
           }
         }
       }
-    });
+    }),
+      this.obtenerPopularidadProductos30d(config.empresaId),
+    ]);
 
     const bodegasFiltro = Array.isArray(config.bodegasIds) && config.bodegasIds.length > 0
       ? (config.bodegasIds as any[]).map((bid: any) => Number(bid)).filter((bid: number) => !isNaN(bid))
@@ -723,6 +796,7 @@ export class DigitalService {
           tieneDescuento: pricing.tieneDescuento,
           ivaPct: pricing.ivaPct,
           tipoIvaEfectivo: pricing.tipoIva,
+          popularidadScore: popularidadMap.get(p.id) || 0,
         };
       })
       .sort((a, b) => {

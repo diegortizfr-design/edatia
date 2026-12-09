@@ -13,21 +13,25 @@ interface FeaturedCarouselProps {
 export function FeaturedCarousel({ products, onAddToCart, onViewDetails, onShare }: FeaturedCarouselProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
 
-  // Selección inteligente de productos para el carrusel de recomendados:
-  // 1. Prioriza productos destacados con stock disponible.
-  // 2. Si casi todos los destacados están agotados, complementa con referencias que sí tengan stock.
+  // Selección híbrida inteligente para "Lo Más Recomendado":
+  // 1. Prioriza productos con stock disponible ordenados por popularidad real (30d) + boost para destacados del ERP.
+  // 2. Si casi no hay stock en la tienda, complementa al final con destacados agotados.
   const featured = useMemo(() => {
-    const destacados = products.filter(p => p.esDestacado)
-    const destacadosConStock = destacados.filter(p => p.stock > 0)
-    const destacadosSinStock = destacados.filter(p => p.stock <= 0)
-
-    if (destacadosConStock.length >= 6) {
-      return [...destacadosConStock, ...destacadosSinStock].slice(0, 16)
+    const scoreHibrido = (p: Product) => (p.popularidadScore || 0) + (p.esDestacado ? 25 : 0)
+    const ordenarRecomendados = (a: Product, b: Product) => {
+      const diff = scoreHibrido(b) - scoreHibrido(a)
+      if (diff !== 0) return diff
+      if (Boolean(b.esDestacado) !== Boolean(a.esDestacado)) return b.esDestacado ? 1 : -1
+      return (b.stock || 0) - (a.stock || 0)
     }
 
-    // Complementar con productos con inventario disponible para no mostrar una vitrina agotada
-    const otrosConStock = products.filter(p => !p.esDestacado && p.stock > 0)
-    return [...destacadosConStock, ...otrosConStock, ...destacadosSinStock].slice(0, 16)
+    const conStock = products.filter(p => p.stock > 0).sort(ordenarRecomendados)
+    if (conStock.length >= 6) {
+      return conStock.slice(0, 14)
+    }
+
+    const destacadosSinStock = products.filter(p => p.esDestacado && p.stock <= 0)
+    return [...conStock, ...destacadosSinStock].slice(0, 14)
   }, [products])
 
   if (featured.length === 0) return null
@@ -51,7 +55,7 @@ export function FeaturedCarousel({ products, onAddToCart, onViewDetails, onShare
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-extrabold text-slate-800 leading-tight">Lo Más Recomendado</h2>
-              <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium">Los favoritos de las mamás</p>
+              <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium">Los más buscados y favoritos del momento</p>
             </div>
           </div>
           

@@ -46,6 +46,8 @@ export interface Product {
   esDestacado?: boolean
   esOferta?: boolean
   esNovedad?: boolean
+  popularidadScore?: number
+  esTendencia?: boolean
   detalles: string[]
   especificaciones?: { [key: string]: string }
 }
