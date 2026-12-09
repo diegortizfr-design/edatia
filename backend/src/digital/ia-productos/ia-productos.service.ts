@@ -349,7 +349,6 @@ export class IaProductosService {
     for (let i = 0; i < fotosNormalizadas.length; i++) {
       const foto = fotosNormalizadas[i];
       let bufferBaseEstudio = foto.buffer;
-      let usoIaEstudio = false;
 
       let cupoImagenOk = false;
       try {
@@ -369,7 +368,6 @@ export class IaProductosService {
             data: foto.buffer,
             mimeType: foto.mimeType,
           });
-          usoIaEstudio = true;
           await this.iaCuota.registrarConsumo({
             empresaId,
             usuarioId,

@@ -329,7 +329,11 @@ export class IaCuotaService {
       }
 
       const costoUnitario =
-        params.categoria === 'IMAGEN' ? COSTO_IMAGEN_USD : COSTO_TEXTO_USD;
+        params.categoria === 'IMAGEN'
+          ? COSTO_IMAGEN_USD
+          : this.gemini.estadoClaves.claveTextoSeparada
+          ? 0
+          : COSTO_TEXTO_USD;
 
       await this.prisma.consumoIa.create({
         data: {

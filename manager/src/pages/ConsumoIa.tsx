@@ -280,7 +280,7 @@ export function ConsumoIaPage() {
             {data?.totales.totalImagenes ?? 0}
           </p>
           <p className="mt-0.5 text-xs text-gray-400 dark:text-slate-500">
-            Modelo `gemini-2.5-flash-image`
+            Modelo <code className="font-mono">gemini-2.5-flash-image</code>
           </p>
         </div>
 
