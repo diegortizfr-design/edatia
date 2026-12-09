@@ -232,10 +232,12 @@ const enviarGA = (evento: string, params?: Record<string, unknown>) => {
   if (window.gtag) window.gtag('event', evento, params)
 }
 
-const enviarFB = (evento: string, params?: Record<string, unknown>) => {
+const enviarFB = (evento: string, params?: Record<string, unknown>, eventID?: string) => {
   try {
     if (typeof window !== 'undefined' && typeof window.fbq === 'function') {
-      if (params) {
+      if (eventID) {
+        window.fbq('track', evento, params || {}, { eventID })
+      } else if (params) {
         window.fbq('track', evento, params)
       } else {
         window.fbq('track', evento)
@@ -244,6 +246,41 @@ const enviarFB = (evento: string, params?: Record<string, unknown>) => {
   } catch {
     /* la analítica de Meta nunca debe interrumpir la navegación del usuario */
   }
+}
+
+const getCookieValue = (name: string): string | undefined => {
+  try {
+    if (typeof document === 'undefined' || !document.cookie) return undefined
+    const prefix = `${name}=`
+    const match = document.cookie
+      .split(';')
+      .map((c) => c.trim())
+      .find((c) => c.startsWith(prefix))
+    return match ? decodeURIComponent(match.slice(prefix.length)) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export const getMetaTrackingContext = (): {
+  fbp?: string
+  fbc?: string
+  eventSourceUrl?: string
+} => {
+  const fbp = getCookieValue('_fbp')
+  let fbc = getCookieValue('_fbc')
+  if (!fbc && typeof window !== 'undefined') {
+    try {
+      const fbclid = new URLSearchParams(window.location.search).get('fbclid')
+      if (fbclid) {
+        fbc = `fb.1.${Date.now()}.${fbclid}`
+      }
+    } catch {
+      /* ignora query inválida */
+    }
+  }
+  const eventSourceUrl = typeof window !== 'undefined' ? window.location.href : undefined
+  return { fbp, fbc, eventSourceUrl }
 }
 
 export const analytics = {
@@ -336,12 +373,13 @@ export const analytics = {
         /* sin sessionStorage: se envía igualmente */
       }
     }
+    const eventId = orderId ? `purchase_${orderId}` : `purchase_${Date.now()}`
     enviarGA('purchase', { currency: 'COP', value: valor, transaction_id: orderId || `bw-${Date.now()}` })
     enviarFB('Purchase', {
       ...buildFbItemsPayload(opts?.items),
       value: valor,
       currency: 'COP',
-    })
+    }, eventId)
   },
   contactoWhatsApp(producto?: { id: number; sku?: string; nombre: string; precio: number; agotado?: boolean }) {
     enviarEventoPropio('CONTACTO_WHATSAPP', producto?.id)

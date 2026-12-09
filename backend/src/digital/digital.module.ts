@@ -6,6 +6,7 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { ManagerAuthModule } from '../manager-auth/manager-auth.module';
 import { MercadoPagoService } from './mercadopago.service';
 import { OrderWebhookService } from './order-webhook.service';
+import { MetaCapiService } from './meta-capi.service';
 import { AnaliticaService } from './analitica.service';
 import { IaProductosController } from './ia-productos/ia-productos.controller';
 import { IaAdminController } from './ia-productos/ia-admin.controller';
@@ -31,6 +32,7 @@ import { AliadosAdminController } from './aliados-admin.controller';
     DigitalService,
     MercadoPagoService,
     OrderWebhookService,
+    MetaCapiService,
     AnaliticaService,
     IaProductosService,
     GeminiService,

@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, ConflictException, BadRequestException, 
 import { PrismaService } from '../prisma/prisma.service';
 import { MercadoPagoService } from './mercadopago.service';
 import { OrderWebhookService, OrderWebhookInput } from './order-webhook.service';
+import { MetaCapiService } from './meta-capi.service';
 import {
   mergeConfigAliados,
   normalizarTelefonoCol,
@@ -17,6 +18,7 @@ export class DigitalService {
     private prisma: PrismaService,
     private mp: MercadoPagoService,
     private orderWebhook: OrderWebhookService,
+    private metaCapi: MetaCapiService,
   ) {}
 
   async getConfig(empresaId: number) {
@@ -928,7 +930,7 @@ export class DigitalService {
     return String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
   }
 
-  async crearPedidoWeb(slug: string, dto: any) {
+  async crearPedidoWeb(slug: string, dto: any, clientMeta?: { ip?: string; userAgent?: string }) {
     const config = await this.prisma.configuracionTienda.findFirst({
       where: {
         OR: [
@@ -1111,6 +1113,7 @@ export class DigitalService {
 
       return {
         productoId: p.id,
+        sku: p.sku || null,
         varianteId: variante?.id,
         nombre: nombreLinea,
         cantidad,
@@ -1560,6 +1563,28 @@ export class DigitalService {
           ? { nombre: aliadoAtribuido.nombre, codigoReferido: aliadoAtribuido.codigoReferido }
           : null,
       });
+
+      this.metaCapi.sendPurchaseAsync(config.slugTienda, {
+        orderNumero: result.numero,
+        total: total + envio,
+        storeUrl,
+        eventSourceUrl: typeof dto?.meta?.eventSourceUrl === 'string' ? dto.meta.eventSourceUrl : storeUrl,
+        items: lineas.map((l: any) => ({
+          id: l.sku || String(l.productoId),
+          quantity: l.cantidad,
+          item_price: l.precioTotal,
+        })),
+        cliente: {
+          nombre,
+          telefono,
+          email: email || null,
+          ciudad: ciudad || null,
+        },
+        fbp: typeof dto?.meta?.fbp === 'string' ? dto.meta.fbp : undefined,
+        fbc: typeof dto?.meta?.fbc === 'string' ? dto.meta.fbc : undefined,
+        clientIp: clientMeta?.ip,
+        clientUserAgent: clientMeta?.userAgent,
+      });
     }
 
     return {
@@ -1677,7 +1702,13 @@ export class DigitalService {
 
     const pedido = await this.prisma.pedidoVenta.findFirst({
       where: { id: orderId, empresaId: config.empresaId },
-      include: { cliente: true, items: { orderBy: { orden: 'asc' } } },
+      include: {
+        cliente: true,
+        items: {
+          orderBy: { orden: 'asc' },
+          include: { producto: { select: { sku: true } } },
+        },
+      },
     });
     if (!pedido) return { received: true, ignored: true };
 
@@ -1745,6 +1776,25 @@ export class DigitalService {
           },
         }),
       );
+
+      const storeUrl = this.mp.getStoreUrl(config.slugTienda, (config as any).dominioPropio);
+      this.metaCapi.sendPurchaseAsync(config.slugTienda, {
+        orderNumero: pedido.numero,
+        total: Number(pago.transaction_amount || esperado),
+        storeUrl,
+        eventSourceUrl: storeUrl,
+        items: (pedido.items || []).map((i: any) => ({
+          id: i.producto?.sku || String(i.productoId),
+          quantity: Number(i.cantidad || 1),
+          item_price: Number(i.total || 0) / Math.max(1, Number(i.cantidad || 1)),
+        })),
+        cliente: {
+          nombre: pedido.cliente?.nombreComercial || pedido.cliente?.nombre || null,
+          telefono: pedido.cliente?.telefono || null,
+          email: pedido.cliente?.email || null,
+          ciudad: pedido.cliente?.municipio || null,
+        },
+      });
     } else if (['rejected', 'cancelled', 'refunded', 'charged_back'].includes(pago.status)) {
       if (!(pedido.notas ?? '').includes(`${marca} ${pago.status}`)) {
         await this.prisma.pedidoVenta.update({

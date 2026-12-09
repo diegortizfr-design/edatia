@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import { Product, ProductVariant } from '../data/productos'
 import { getActiveReferralCode } from '../lib/referral'
-import { analytics } from '../lib/analytics'
+import { analytics, getMetaTrackingContext } from '../lib/analytics'
 
 interface CartItem {
   product: Product
@@ -114,7 +114,7 @@ export function CheckoutModal({
   API_BASE,
   storeSlug
 }: CheckoutModalProps) {
-  const [selectedCityZone, setSelectedCityZone] = useState('Candelaria')
+  const [selectedCityZone, setSelectedCityZone] = useState('Cali')
   const [nationalCity, setNationalCity] = useState('Bogotá D.C.')
   const [customCity, setCustomCity] = useState('')
   const [formData, setFormData] = useState({
@@ -277,6 +277,7 @@ export function CheckoutModal({
       ciudad: effectiveCity,
       medioPago: readableMethod,
       metodoPagoCodigo: paymentMethod,
+      meta: getMetaTrackingContext(),
       items: (activeCartItems.length > 0 ? activeCartItems : cartItems).map(item => ({
         productoId: item.product.id,
         varianteId: item.variante?.id,
@@ -458,6 +459,41 @@ export function CheckoutModal({
     window.open(waUrl, '_blank')
   }
 
+  const handleQuickWhatsAppRescue = () => {
+    const items = activeCartItems.length > 0 ? activeCartItems : cartItems
+    const refCode = getActiveReferralCode()
+    let msg = `¡Hola Baby-World! Quiero pedir este carrito por WhatsApp:\n\n`
+    if (refCode) msg += `[Ref: ${refCode}]\n`
+    items.forEach(i => {
+      const varSuffix = i.variante ? ` [${i.variante.nombre}]` : ''
+      msg += `• ${i.quantity}x ${i.product.nombre}${varSuffix} (${fmtPrice(getItemPrice(i) * i.quantity)})\n`
+    })
+    msg += `\n*Ciudad:* ${effectiveCity}`
+    if (formData.nombre.trim()) msg += `\n*Nombre:* ${formData.nombre.trim()}`
+    if (formData.direccion.trim()) msg += `\n*Dirección:* ${formData.direccion.trim()}`
+    msg += `\n*Subtotal productos:* ${fmtPrice(subtotal)}`
+    msg += `\n\n¿Me ayudan a confirmar mi pedido?`
+
+    const firstItem = items[0]
+    if (firstItem) {
+      analytics.contactoWhatsApp({
+        id: firstItem.product.id,
+        sku: firstItem.product.sku,
+        nombre: firstItem.product.nombre,
+        precio: getItemPrice(firstItem),
+      })
+    } else {
+      analytics.contactoWhatsApp()
+    }
+
+    const waUrl = `https://api.whatsapp.com/send?phone=573136546975&text=${encodeURIComponent(msg)}`
+    try {
+      window.open(waUrl, '_blank')
+    } catch {
+      window.location.href = waUrl
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       {/* Backdrop */}
@@ -481,7 +517,7 @@ export function CheckoutModal({
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <span className="text-[10px] font-extrabold uppercase text-sky-600 tracking-wider">
-                Baby-World Candelaria
+                Baby-World · Envíos a Cali y toda Colombia
               </span>
               <h2 className="text-xl font-black text-slate-900 leading-snug">Finalizar Pedido</h2>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -531,8 +567,8 @@ export function CheckoutModal({
                       className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-sky-300 focus:bg-white transition-all cursor-pointer"
                     >
                       <optgroup label="📍 Valle del Cauca (Envío $8.000 / Gratis ≥ $150k)">
-                        <option value="Candelaria">Candelaria</option>
                         <option value="Cali">Cali</option>
+                        <option value="Candelaria">Candelaria</option>
                         <option value="Poblado Campestre">Poblado Campestre</option>
                         <option value="Ciudad del Campo">Ciudad del Campo</option>
                         <option value="Palmira">Palmira</option>
@@ -926,6 +962,20 @@ export function CheckoutModal({
               </span>
               <ArrowRight size={14} />
             </button>
+
+            <div className="pt-2 border-t border-slate-100 text-center space-y-2">
+              <p className="text-[11px] text-slate-400 font-medium">
+                ¿Dudas o prefieres pedirlo sin llenar el formulario?
+              </p>
+              <button
+                type="button"
+                onClick={handleQuickWhatsAppRescue}
+                className="w-full py-2.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+              >
+                <MessageCircle size={15} className="text-emerald-600" />
+                <span>Pedir este carrito por WhatsApp (1 clic)</span>
+              </button>
+            </div>
           </form>
         ) : (
           /* ==============================================================

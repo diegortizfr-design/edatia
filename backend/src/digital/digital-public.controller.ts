@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Param, Body, Query, Headers, Header, HttpCode, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Body, Query, Headers, Header, HttpCode, ParseIntPipe, Req } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { DigitalService } from './digital.service';
 import { AnaliticaService } from './analitica.service';
@@ -92,8 +92,17 @@ export class DigitalPublicController {
   // Límite estricto para evitar spam de pedidos falsos
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post(':slug/pedidos')
-  async crearPedidoPublic(@Param('slug') slug: string, @Body() body: any) {
-    return this.digitalService.crearPedidoWeb(slug, body);
+  async crearPedidoPublic(@Param('slug') slug: string, @Body() body: any, @Req() req: any) {
+    const xff = req?.headers?.['x-forwarded-for'];
+    const clientIp =
+      (Array.isArray(xff) ? xff[0] : String(xff || '')).split(',')[0].trim() ||
+      req?.ip ||
+      undefined;
+    const userAgent =
+      typeof req?.headers?.['user-agent'] === 'string'
+        ? req.headers['user-agent']
+        : undefined;
+    return this.digitalService.crearPedidoWeb(slug, body, { ip: clientIp, userAgent });
   }
 
   // Resolución de stream de video limpio sin marcas de agua
