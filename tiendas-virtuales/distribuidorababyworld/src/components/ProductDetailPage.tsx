@@ -411,7 +411,11 @@ export function ProductDetailPage({
                       Agotado temporalmente
                     </span>
                   )}
-                  <span className="text-slate-400 font-medium">• Pago contra entrega</span>
+                  <span className="text-slate-500 font-semibold">
+                    {effectiveStock > 0
+                      ? '• ⚡ Entrega 24h Cali y alrededores · Contra entrega'
+                      : '• Envíos a toda Colombia'}
+                  </span>
                 </div>
 
                 {/* Bloque de Precio Compacto */}
@@ -884,7 +888,7 @@ export function ProductDetailPage({
                 <span className="text-[9px] font-bold text-slate-400 uppercase">COP</span>
               </div>
               <p className={`text-[10px] font-semibold truncate mt-0.5 ${isAgotado ? 'text-rose-600' : 'text-emerald-600'}`}>
-                {isAgotado ? 'Agotado temporalmente' : 'Pago contra entrega'}
+                {isAgotado ? 'Agotado temporalmente' : 'Entrega 24h Cali · Contra entrega'}
               </p>
             </div>
 
