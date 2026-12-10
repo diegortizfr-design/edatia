@@ -206,10 +206,10 @@ export function ProductDetailPage({
     <div className="min-h-screen bg-[#F8FAFC] pb-24 lg:pb-16 animate-in fade-in duration-200">
       {/* Top Breadcrumb & Navigation Bar */}
       <div className="bg-white border-b border-slate-100 sticky top-14 sm:top-20 z-30 shadow-sm">
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-1.5 flex items-center justify-between">
           <button
             onClick={onBack}
-            className="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-sky-600 bg-slate-100 hover:bg-slate-200/80 px-3 py-1.5 rounded-full transition-all active:scale-95"
+            className="flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-sky-600 bg-slate-100 hover:bg-slate-200/80 px-3 py-1 rounded-full transition-all active:scale-95"
           >
             <ArrowLeft size={15} />
             <span>Volver al Catálogo</span>
@@ -231,7 +231,7 @@ export function ProductDetailPage({
           {/* Quick Share */}
           <button
             onClick={handleShare}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-700 hover:text-sky-600 bg-slate-100 hover:bg-sky-50 border border-slate-200 hover:border-sky-300 rounded-full transition-all shadow-2xs active:scale-95 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1 text-xs font-bold text-slate-700 hover:text-sky-600 bg-slate-100 hover:bg-sky-50 border border-slate-200 hover:border-sky-300 rounded-full transition-all shadow-2xs active:scale-95 cursor-pointer"
             title="Compartir producto en redes sociales"
           >
             <Share2 size={14} className="text-sky-500" />
@@ -241,12 +241,12 @@ export function ProductDetailPage({
       </div>
 
       {/* Main Product Container */}
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-5">
-        <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-6 lg:p-7">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-8 items-start">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-2 sm:pt-2.5">
+        <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-3.5 sm:p-4 lg:p-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-6 items-start">
 
             {/* Product Image Stage con Lupa Circular Localizada */}
-            <div className="lg:col-span-6 lg:col-start-1 lg:row-start-1 space-y-3">
+            <div className="lg:col-span-6 lg:col-start-1 lg:row-start-1 space-y-2">
               <ProductZoomImage
                 src={getOptimizedImageUrl(currentImage, 1200, 'auto:best')}
                 zoomSrc={getOptimizedImageUrl(currentImage, 1600, 'auto:best')}
@@ -256,7 +256,7 @@ export function ProductDetailPage({
                   setLightboxIndex(currentIdx >= 0 ? currentIdx : 0)
                   setIsLightboxOpen(true)
                 }}
-                className="w-full h-[290px] sm:h-[380px] lg:h-[430px] xl:h-[465px] rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs cursor-zoom-in"
+                className="w-full h-[260px] sm:h-[330px] lg:h-[360px] xl:h-[385px] rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs cursor-zoom-in"
                 imgClassName="p-3 sm:p-4"
               >
                 {/* Floating Badges */}
@@ -310,14 +310,14 @@ export function ProductDetailPage({
 
               {/* Media Thumbnails: Imágenes y Videos */}
               {((product.imagenes && product.imagenes.length > 1) || (product.videos && product.videos.length > 0)) && (
-                <div className="flex items-center gap-3 overflow-x-auto pb-2 snap-x">
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 snap-x">
                   {/* Videos de demostración con badge Play */}
                   {product.videos && product.videos.map((vid, vidIdx) => (
                     <button
                       key={`vid-${vidIdx}`}
                       type="button"
                       onClick={() => setVideoModalIndex(vidIdx)}
-                      className="relative w-20 h-20 shrink-0 rounded-2xl overflow-hidden border-2 border-rose-400 hover:border-rose-500 bg-slate-900 shadow-sm transition-all cursor-pointer group snap-start"
+                      className="relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-xl overflow-hidden border-2 border-rose-400 hover:border-rose-500 bg-slate-900 shadow-sm transition-all cursor-pointer group snap-start"
                       title={`Ver video: ${vid.titulo || product.nombre}`}
                     >
                       <img
@@ -332,7 +332,7 @@ export function ProductDetailPage({
                         }}
                       />
                       <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
-                        <span className="w-8 h-8 rounded-full bg-white text-rose-500 shadow-md flex items-center justify-center group-hover:scale-110 transition-transform">
+                        <span className="w-7 h-7 rounded-full bg-white text-rose-500 shadow-md flex items-center justify-center group-hover:scale-110 transition-transform">
                           <Play size={13} fill="currentColor" className="ml-0.5" />
                         </span>
                       </div>
@@ -347,7 +347,7 @@ export function ProductDetailPage({
                     <button
                       key={`img-${idx}`}
                       onClick={() => setCurrentImage(img)}
-                      className={`relative w-20 h-20 shrink-0 rounded-2xl overflow-hidden border-2 transition-all cursor-pointer snap-start ${currentImage === img
+                      className={`relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-xl overflow-hidden border-2 transition-all cursor-pointer snap-start ${currentImage === img
                           ? 'border-sky-500 ring-2 ring-sky-200 shadow-sm'
                           : 'border-slate-200/80 hover:border-slate-300 bg-white'
                         }`}
@@ -372,11 +372,11 @@ export function ProductDetailPage({
             </div>
 
             {/* Product Info & Actions (Zona de Compra Sticky en Desktop) */}
-            <div className="lg:col-span-6 lg:col-start-7 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24 space-y-3 sm:space-y-3.5">
-              <div className="space-y-2.5">
+            <div className="lg:col-span-6 lg:col-start-7 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24 space-y-2">
+              <div className="space-y-2">
                 {/* Category & Rating */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-[11px] sm:text-xs font-bold bg-sky-50 text-sky-700 border border-sky-100 px-3 py-1 rounded-full uppercase tracking-wider">
+                  <span className="text-[11px] sm:text-xs font-bold bg-sky-50 text-sky-700 border border-sky-100 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
                     {product.subcategoria ? `${product.categoria} • ${product.subcategoria}` : product.categoria}
                   </span>
 
@@ -391,7 +391,7 @@ export function ProductDetailPage({
                 </div>
 
                 {/* Title */}
-                <h1 className="text-lg sm:text-2xl font-bold text-slate-900 leading-snug">
+                <h1 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight">
                   {product.nombre}
                 </h1>
 
@@ -415,7 +415,7 @@ export function ProductDetailPage({
                 </div>
 
                 {/* Bloque de Precio Compacto */}
-                <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-3 sm:p-3.5 space-y-1.5">
+                <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-2.5 space-y-1">
                   {effectivePrecioAnterior && effectivePrecioAnterior > effectivePrice && (
                     <div className="flex items-center justify-between gap-1.5 flex-wrap text-xs text-amber-950 bg-gradient-to-r from-amber-50 to-amber-100/60 border border-amber-200/80 px-2.5 py-1 rounded-xl font-bold">
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -433,7 +433,7 @@ export function ProductDetailPage({
 
                   <div className="flex items-baseline justify-between gap-2 flex-wrap">
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl sm:text-[28px] font-black text-slate-900 tracking-tight leading-none">
+                      <span className="text-2xl sm:text-[26px] font-black text-slate-900 tracking-tight leading-none">
                         {fmtPrice(effectivePrice)}
                       </span>
                       <span className="text-[10px] text-slate-400 font-bold uppercase">COP</span>
@@ -452,11 +452,11 @@ export function ProductDetailPage({
                 </div>
 
                 {/* Resumen inline de cuotas Addi y Sistecrédito (abre modal informativo) */}
-                <BnplCreditSimulator price={effectivePrice} variant="pill" className="my-1" />
+                <BnplCreditSimulator price={effectivePrice} variant="pill" className="my-0" />
 
                 {/* Selector de Variantes (Colores y Tallas) */}
                 {product.variantes && product.variantes.length > 0 && (
-                  <div className="pt-3 pb-1 space-y-2.5">
+                  <div className="pt-1.5 pb-0.5 space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                         <Sparkles size={14} className="text-sky-500" />
@@ -484,7 +484,7 @@ export function ProductDetailPage({
                               setSelectedVariant(v)
                               setQuantity(1)
                             }}
-                            className={`group relative flex items-center gap-2.5 px-3.5 py-2 rounded-2xl border-2 transition-all cursor-pointer ${isSelected
+                            className={`group relative flex items-center gap-2.5 px-3 py-1.5 rounded-2xl border-2 transition-all cursor-pointer ${isSelected
                                 ? 'border-sky-500 bg-sky-50/70 shadow-sm ring-2 ring-sky-200'
                                 : inStock
                                   ? 'border-slate-200 hover:border-slate-300 bg-white'
@@ -518,14 +518,14 @@ export function ProductDetailPage({
                 )}
 
                 {/* Purchase Actions Container (Zona de Compra Inmediata) */}
-                <div className="space-y-2 pt-2 border-t border-slate-100">
+                <div className="space-y-1.5 pt-1.5 border-t border-slate-100">
                   {!isAgotado ? (
-                    <div className="space-y-2">
+                    <div className="space-y-1.5">
                       {/* Botón Principal: Comprar Ahora (Express Checkout) */}
                       <button
                         type="button"
                         onClick={handleBuyNow}
-                        className="w-full py-3 sm:py-3.5 px-4 bg-gradient-to-r from-sky-500 to-sky-600 hover:from-sky-600 hover:to-sky-700 text-white rounded-2xl font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-md shadow-sky-500/20 flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
+                        className="w-full py-2.5 px-4 bg-gradient-to-r from-sky-500 to-sky-600 hover:from-sky-600 hover:to-sky-700 text-white rounded-2xl font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-md shadow-sky-500/20 flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
                       >
                         <Zap size={16} className="fill-current text-amber-300" />
                         <span>Comprar Ahora • {fmtPrice(effectivePrice * quantity)}</span>
@@ -538,7 +538,7 @@ export function ProductDetailPage({
                           <button
                             type="button"
                             onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                            className="p-1.5 sm:p-2 text-slate-600 hover:text-slate-900 hover:bg-white rounded-xl transition-all cursor-pointer"
+                            className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white rounded-xl transition-all cursor-pointer"
                             aria-label="Disminuir"
                           >
                             <Minus size={14} />
@@ -550,7 +550,7 @@ export function ProductDetailPage({
                             type="button"
                             onClick={() => setQuantity(Math.min(Math.max(1, effectiveStock), quantity + 1))}
                             disabled={quantity >= effectiveStock}
-                            className="p-1.5 sm:p-2 text-slate-600 hover:text-slate-900 hover:bg-white rounded-xl transition-all disabled:opacity-40 cursor-pointer"
+                            className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white rounded-xl transition-all disabled:opacity-40 cursor-pointer"
                             aria-label="Aumentar"
                           >
                             <Plus size={14} />
@@ -561,7 +561,7 @@ export function ProductDetailPage({
                         <button
                           type="button"
                           onClick={handleAdd}
-                          className="flex-1 py-2.5 sm:py-3 px-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl font-bold text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer"
+                          className="flex-1 py-2 px-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl font-bold text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer"
                         >
                           <ShoppingBag size={15} />
                           <span>Añadir a mi Bolsa</span>
@@ -587,19 +587,19 @@ export function ProductDetailPage({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={handleWhatsAppClick}
-                      className={`flex-1 py-2.5 sm:py-3 px-3.5 text-white rounded-2xl font-bold text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 active:scale-95 transition-all ${isAgotado
+                      className={`flex-1 py-2 px-3.5 text-white rounded-2xl font-bold text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 active:scale-95 transition-all ${isAgotado
                           ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25 ring-2 ring-emerald-500/20'
                           : 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-500/20'
                         }`}
                     >
-                      <WhatsAppIcon size={20} />
+                      <WhatsAppIcon size={18} />
                       <span>{isAgotado ? 'Consultar disponibilidad por WhatsApp' : 'Asesoría o Pedido por WhatsApp'}</span>
                     </a>
 
                     <button
                       type="button"
                       onClick={handleShare}
-                      className="py-2.5 sm:py-3 px-3.5 bg-slate-50 hover:bg-sky-50/70 border border-slate-200/90 hover:border-sky-300 text-slate-700 hover:text-sky-700 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-2xs group cursor-pointer active:scale-95 shrink-0"
+                      className="py-2 px-3.5 bg-slate-50 hover:bg-sky-50/70 border border-slate-200/90 hover:border-sky-300 text-slate-700 hover:text-sky-700 rounded-2xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-2xs group cursor-pointer active:scale-95 shrink-0"
                       title="Compartir en WhatsApp, Facebook, Telegram o X"
                     >
                       <Share2 size={15} className="text-sky-500 group-hover:scale-110 transition-transform" />
@@ -608,35 +608,32 @@ export function ProductDetailPage({
                   </div>
 
                   {/* Trust Badges */}
-                  <div className="grid grid-cols-3 gap-2 pt-1 text-center text-[10px] sm:text-[11px] text-slate-500 font-medium">
-                    <div className="p-2 bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center gap-1">
-                      <Truck size={15} className="text-sky-500" />
+                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-0.5 text-center text-[10px] sm:text-[11px] text-slate-500 font-medium">
+                    <div className="p-1.5 sm:py-1.5 sm:px-2 bg-slate-50 rounded-xl border border-slate-100 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5">
+                      <Truck size={14} className="text-sky-500 shrink-0" />
                       <span>Envíos Nacionales</span>
                     </div>
                     {onOpenLocation ? (
                       <button
                         type="button"
                         onClick={onOpenLocation}
-                        className="p-2 bg-rose-50/70 hover:bg-rose-100/80 border border-rose-100 rounded-xl flex flex-col items-center gap-1 text-rose-800 transition-all cursor-pointer group"
+                        className="p-1.5 sm:py-1.5 sm:px-2 bg-rose-50/70 hover:bg-rose-100/80 border border-rose-100 rounded-xl flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 text-rose-800 transition-all cursor-pointer group"
                         title="Ver ubicación en Poblado Campestre y cómo llegar"
                       >
-                        <LocationPinIcon size={16} className="group-hover:scale-110 transition-transform" />
+                        <LocationPinIcon size={15} className="group-hover:scale-110 transition-transform shrink-0" />
                         <span className="font-bold">Tienda Física</span>
                       </button>
                     ) : (
-                      <div className="p-2 bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center gap-1">
-                        <LocationPinIcon size={16} />
+                      <div className="p-1.5 sm:py-1.5 sm:px-2 bg-slate-50 rounded-xl border border-slate-100 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5">
+                        <LocationPinIcon size={15} className="shrink-0" />
                         <span>Tienda Física</span>
                       </div>
                     )}
-                    <div className="p-2 bg-slate-50 rounded-xl border border-slate-100 flex flex-col items-center gap-1">
-                      <HeartHandshake size={15} className="text-pink-500" />
+                    <div className="p-1.5 sm:py-1.5 sm:px-2 bg-slate-50 rounded-xl border border-slate-100 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5">
+                      <HeartHandshake size={14} className="text-pink-500 shrink-0" />
                       <span>Pago Contra Entrega</span>
                     </div>
                   </div>
-
-                  {/* Simulador completo de Cuotas Addi y Sistecrédito */}
-                  <BnplCreditSimulator price={effectivePrice} className="pt-1" />
                 </div>
               </div>
             </div>
@@ -644,7 +641,7 @@ export function ProductDetailPage({
             {/* ═══════════════════════════════════════════════════════════════════ */}
             {/* SECCIÓN DETALLADA: DESCRIPCIÓN, CARACTERÍSTICAS Y FICHA TÉCNICA   */}
             {/* ═══════════════════════════════════════════════════════════════════ */}
-            {(product.descripcion || product.descripcionLarga || (product.detalles && product.detalles.length > 0) || (product.especificaciones && Object.keys(product.especificaciones).length > 0)) && (
+            {(product.descripcion || product.descripcionLarga || (product.detalles && product.detalles.length > 0) || (product.especificaciones && Object.keys(product.especificaciones).length > 0) || effectivePrice > 0) && (
               <div className="lg:col-span-6 lg:col-start-1 lg:row-start-2 pt-6 border-t border-slate-100 space-y-6">
 
                 {/* Descripción Larga */}
@@ -701,6 +698,9 @@ export function ProductDetailPage({
                     </div>
                   </div>
                 )}
+
+                {/* Simulador completo de Cuotas Addi y Sistecrédito */}
+                <BnplCreditSimulator price={effectivePrice} />
               </div>
             )}
           </div>
