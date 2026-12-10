@@ -379,7 +379,7 @@ export function DigitalDashboard() {
           <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider">Por Confirmar</p>
           <p className="text-2xl font-extrabold text-slate-800 mt-1">{kpis.pedidosPorConfirmar ?? 0}</p>
           <p className="text-xs text-slate-400 mt-1">
-            {kpis.pedidosAbandonados ?? 0} abandonado(s) (&gt;24h) · {kpis.pedidosAprobados ?? 0} aprobado(s)
+            {kpis.pedidosAbandonados ?? 0} sin confirmar (&gt;24h) · {kpis.pedidosAprobados ?? 0} aprobado(s)
           </p>
         </button>
 
@@ -450,7 +450,7 @@ export function DigitalDashboard() {
                   : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
               }`}
             >
-              <span>Por Confirmar / Abandonados</span>
+              <span>Por Confirmar</span>
               <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
                 tab === 'POR_CONFIRMAR' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'
               }`}>
