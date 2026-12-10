@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Body, Patch, Param, Query, ParseIntPipe, UseGuards, Request } from '@nestjs/common';
 import { DigitalService } from './digital.service';
 import { AnaliticaService } from './analitica.service';
+import { CarritoAbandonadoService } from './carrito-abandonado.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('digital')
@@ -9,6 +10,7 @@ export class DigitalController {
   constructor(
     private readonly digitalService: DigitalService,
     private readonly analiticaService: AnaliticaService,
+    private readonly carritoAbandonadoService: CarritoAbandonadoService,
   ) {}
 
   @Get('analitica')
@@ -90,5 +92,23 @@ export class DigitalController {
     @Body('estado') estado: string,
   ) {
     return this.digitalService.cambiarEstadoPedidoWeb(req.user.empresaId, id, estado);
+  }
+
+  @Get('carritos-abandonados')
+  getCarritosAbandonados(
+    @Request() req: any,
+    @Query('estado') estado?: string,
+    @Query('q') q?: string,
+  ) {
+    return this.carritoAbandonadoService.listarCarritos(req.user.empresaId, { estado, q });
+  }
+
+  @Patch('carritos-abandonados/:id/estado')
+  cambiarEstadoCarritoAbandonado(
+    @Request() req: any,
+    @Param('id', ParseIntPipe) id: number,
+    @Body('estado') estado: string,
+  ) {
+    return this.carritoAbandonadoService.cambiarEstado(req.user.empresaId, id, estado);
   }
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { 
   X, CheckCircle, Truck, ShieldCheck,
   ArrowRight, CreditCard, Smartphone, Banknote, Copy, Check, Info, Clock,
@@ -146,6 +146,7 @@ export function CheckoutModal({
   const [serverEnvio, setServerEnvio] = useState<number | null>(null)
   const [serverTotal, setServerTotal] = useState<number | null>(null)
   const [submitError, setSubmitError] = useState('')
+  const lastCapturedSigRef = useRef<string>('')
 
   useEffect(() => {
     saveCheckoutCustomer(storeSlug, {
@@ -163,6 +164,78 @@ export function CheckoutModal({
     formData.telefono,
     formData.direccion,
     formData.barrio,
+    selectedCityZone,
+    nationalCity,
+    customCity,
+  ])
+
+  useEffect(() => {
+    if (!isOpen || isSuccess || cartItems.length === 0) return
+    const phoneDigits = formData.telefono.replace(/\D/g, '')
+    if (phoneDigits.length < 10 || phoneDigits.length > 15) return
+
+    const ciudadActual =
+      selectedCityZone === 'OTRA'
+        ? nationalCity === 'OTRO_MUNICIPIO'
+          ? customCity.trim() || 'Colombia'
+          : nationalCity
+        : selectedCityZone
+
+    let visitorId = ''
+    try {
+      visitorId = window.localStorage.getItem('bw_visitor_id') || ''
+    } catch {
+      visitorId = ''
+    }
+
+    const mappedItems = cartItems.map((item) => ({
+      productoId: item.product.id,
+      varianteId: item.variante?.id,
+      nombre: item.product.nombre,
+      varianteNombre: item.variante?.nombre,
+      cantidad: item.quantity,
+      precioUnitario:
+        item.variante && typeof item.variante.precio === 'number' && item.variante.precio > 0
+          ? item.variante.precio
+          : item.product.precio,
+    }))
+
+    const capturePayload = {
+      visitorId: visitorId || undefined,
+      nombre: formData.nombre.trim() || undefined,
+      telefono: formData.telefono.trim(),
+      ciudad: ciudadActual,
+      barrio: formData.barrio.trim() || undefined,
+      direccion: formData.direccion.trim() || undefined,
+      codigoAliado: getActiveReferralCode() || undefined,
+      items: mappedItems,
+    }
+
+    const signature = JSON.stringify(capturePayload)
+    if (signature === lastCapturedSigRef.current) return
+
+    const timer = window.setTimeout(() => {
+      lastCapturedSigRef.current = signature
+      fetch(`${API_BASE}/public/tiendas/${storeSlug}/carritos-abandonados`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(capturePayload),
+      }).catch(() => {
+        // Captura silenciosa: no interrumpe al comprador
+      })
+    }, 2500)
+
+    return () => window.clearTimeout(timer)
+  }, [
+    isOpen,
+    isSuccess,
+    cartItems,
+    API_BASE,
+    storeSlug,
+    formData.nombre,
+    formData.telefono,
+    formData.barrio,
+    formData.direccion,
     selectedCityZone,
     nationalCity,
     customCity,
@@ -290,9 +363,16 @@ export function CheckoutModal({
     }
 
     const readableMethod = getPaymentMethodLabel()
+    let visitorId = ''
+    try {
+      visitorId = window.localStorage.getItem('bw_visitor_id') || ''
+    } catch {
+      visitorId = ''
+    }
 
     const payload = {
       orderId: orderId || undefined,
+      visitorId: visitorId || undefined,
       refCodigo: getActiveReferralCode() || undefined,
       nombre: formData.nombre,
       email: `${formData.telefono}@cliente.babyworld.com`,
@@ -593,6 +673,9 @@ export function CheckoutModal({
                   placeholder="Ej. 320 123 4567"
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-sky-300 focus:bg-white transition-all"
                 />
+                <p className="text-[10px] text-slate-400 mt-1">
+                  Usaremos tu WhatsApp solo para confirmar o ayudarte con este pedido.
+                </p>
               </div>
 
               <div className="space-y-2">

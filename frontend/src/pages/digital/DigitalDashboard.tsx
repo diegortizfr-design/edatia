@@ -19,13 +19,16 @@ import {
   RefreshCw,
   Search,
   ShoppingBag,
+  ShoppingCart,
   Store,
   User,
   X,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import {
+  cambiarEstadoCarritoAbandonado,
   cambiarEstadoDigitalPedido,
+  getCarritosAbandonados,
   getDigitalPedidos,
   probarWebhookPedidos,
 } from '../../services/ventas.service'
@@ -37,7 +40,51 @@ import {
   getPagoMeta,
 } from '../../lib/pedidos'
 
-type TabPedidos = 'CONFIRMADOS' | 'POR_CONFIRMAR' | 'ANULADO'
+type TabPedidos = 'CONFIRMADOS' | 'POR_CONFIRMAR' | 'CARRITOS_ABANDONADOS' | 'ANULADO'
+type FiltroCarrito = 'ACTIVOS' | 'ABANDONADO' | 'CONTACTADO' | 'RECUPERADO' | 'DESCARTADO'
+
+const CARRITO_ESTADO_META: Record<string, { label: string; badgeClass: string }> = {
+  ABANDONADO: {
+    label: 'Sin contactar',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+  },
+  CONTACTADO: {
+    label: 'Contactado WA',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+  },
+  RECUPERADO: {
+    label: 'Recuperado',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  },
+  DESCARTADO: {
+    label: 'Descartado',
+    badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+  },
+}
+
+const SUBFILTROS_CARRITOS: { key: FiltroCarrito; label: string }[] = [
+  { key: 'ACTIVOS', label: 'Activos (Por recuperar)' },
+  { key: 'ABANDONADO', label: 'Sin contactar' },
+  { key: 'CONTACTADO', label: 'Contactados' },
+  { key: 'RECUPERADO', label: 'Recuperados' },
+  { key: 'DESCARTADO', label: 'Descartados' },
+]
+
+function buildCarritoWhatsAppUrl(carrito: any, nombreTienda: string): string | null {
+  const digits = String(carrito?.telefono || '').replace(/\D/g, '')
+  if (digits.length < 10) return null
+  const waPhone = digits.length === 10 ? `57${digits}` : digits
+  const items: any[] = Array.isArray(carrito?.items) ? carrito.items : []
+  const itemsText = items
+    .slice(0, 2)
+    .map((it) => `${it.cantidad}x ${it.nombre}${it.varianteNombre ? ` (${it.varianteNombre})` : ''}`)
+    .join(', ')
+  const extra = items.length > 2 ? ` y ${items.length - 2} producto(s) más` : ''
+  const saludo = carrito?.nombre ? `¡Hola ${carrito.nombre}!` : '¡Hola!'
+  const resumen = itemsText ? `${itemsText}${extra}` : 'unos productos'
+  const msg = `${saludo} 👋 Te escribimos de ${nombreTienda}. Vimos que dejaste ${resumen} en tu bolsa por ${formatCOP(Number(carrito?.totalEstimado || 0))}. ¿Te quedó alguna duda con el envío o pago contra entrega? Si quieres te ayudamos a apartarlo.`
+  return `https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(msg)}`
+}
 
 const SUBFILTROS_CONFIRMADOS = [
   { key: 'TODOS', label: 'Todos' },
@@ -55,6 +102,7 @@ export function DigitalDashboard() {
 
   const [tab, setTab] = useState<TabPedidos>('CONFIRMADOS')
   const [subEstadoConfirmado, setSubEstadoConfirmado] = useState<string>('TODOS')
+  const [subFiltroCarrito, setSubFiltroCarrito] = useState<FiltroCarrito>('ACTIVOS')
   const [search, setSearch] = useState('')
   const [detallePedido, setDetallePedido] = useState<any | null>(null)
 
@@ -64,6 +112,29 @@ export function DigitalDashboard() {
     queryKey: ['digital-pedidos'],
     queryFn: () => getDigitalPedidos(),
     refetchInterval: 60_000,
+  })
+
+  const {
+    data: carritosData,
+    isLoading: isLoadingCarritos,
+    isFetching: isFetchingCarritos,
+    refetch: refetchCarritos,
+  } = useQuery<any>({
+    queryKey: ['digital-carritos-abandonados'],
+    queryFn: () => getCarritosAbandonados(),
+    refetchInterval: 60_000,
+  })
+
+  const mutEstadoCarrito = useMutation({
+    mutationFn: ({ id, estado }: { id: number; estado: string }) =>
+      cambiarEstadoCarritoAbandonado(id, estado),
+    onSuccess: (_updated, vars) => {
+      toast.success(`Carrito marcado como ${CARRITO_ESTADO_META[vars.estado]?.label || vars.estado}`)
+      qc.invalidateQueries({ queryKey: ['digital-carritos-abandonados'] })
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || 'No se pudo actualizar el estado del carrito')
+    },
   })
 
   const mutEstado = useMutation({
@@ -113,6 +184,37 @@ export function DigitalDashboard() {
     visitantesHoy: 0,
   }
   const rawPedidos: any[] = data?.pedidos ?? []
+  const carritosKpis = carritosData?.kpis ?? {
+    abandonados: 0,
+    contactados: 0,
+    recuperados: 0,
+    descartados: 0,
+    activos: 0,
+    valorEnRiesgo: 0,
+    valorRecuperado: 0,
+  }
+  const rawCarritos: any[] = carritosData?.carritos ?? []
+
+  const carritosFiltrados = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return rawCarritos.filter((c) => {
+      if (subFiltroCarrito === 'ACTIVOS') {
+        if (c.estado !== 'ABANDONADO' && c.estado !== 'CONTACTADO') return false
+      } else if (c.estado !== subFiltroCarrito) {
+        return false
+      }
+
+      if (!q) return true
+      const matchNombre = String(c.nombre || '').toLowerCase().includes(q)
+      const matchTel = String(c.telefono || '').toLowerCase().includes(q)
+      const matchCiudad = String(c.ciudad || '').toLowerCase().includes(q)
+      const matchBarrio = String(c.barrio || '').toLowerCase().includes(q)
+      const matchItem = (Array.isArray(c.items) ? c.items : []).some((it: any) =>
+        String(it?.nombre || '').toLowerCase().includes(q),
+      )
+      return matchNombre || matchTel || matchCiudad || matchBarrio || matchItem
+    })
+  }, [rawCarritos, subFiltroCarrito, search])
 
   // Abrir detalle automáticamente si viene ?pedido=<id> en la URL (ej. desde la campana)
   const queryPedidoId = searchParams.get('pedido')
@@ -198,11 +300,14 @@ export function DigitalDashboard() {
 
           <button
             type="button"
-            onClick={() => refetch()}
+            onClick={() => {
+              refetch()
+              refetchCarritos()
+            }}
             className="px-3.5 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl text-sm font-medium hover:bg-slate-50 transition-colors flex items-center gap-2 shadow-sm"
-            title="Actualizar pedidos"
+            title="Actualizar pedidos y carritos"
           >
-            <RefreshCw size={15} className={isFetching ? 'animate-spin text-indigo-600' : ''} />
+            <RefreshCw size={15} className={(isFetching || isFetchingCarritos) ? 'animate-spin text-indigo-600' : ''} />
             <span>Refrescar</span>
           </button>
 
@@ -345,6 +450,28 @@ export function DigitalDashboard() {
 
             <button
               type="button"
+              onClick={() => setTab('CARRITOS_ABANDONADOS')}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border inline-flex items-center gap-2 ${
+                tab === 'CARRITOS_ABANDONADOS'
+                  ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              <ShoppingCart size={13} />
+              <span>Carritos Abandonados</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                tab === 'CARRITOS_ABANDONADOS'
+                  ? 'bg-white/20 text-white'
+                  : carritosKpis.abandonados > 0
+                  ? 'bg-rose-100 text-rose-700'
+                  : 'bg-slate-200 text-slate-700'
+              }`}>
+                {carritosKpis.abandonados ?? 0}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setTab('ANULADO')}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all border inline-flex items-center gap-2 ${
                 tab === 'ANULADO'
@@ -394,11 +521,195 @@ export function DigitalDashboard() {
             })}
           </div>
         )}
+        {tab === 'CARRITOS_ABANDONADOS' && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <div className="flex flex-wrap gap-1.5">
+              {SUBFILTROS_CARRITOS.map((f) => {
+                const active = subFiltroCarrito === f.key
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setSubFiltroCarrito(f.key)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all border ${
+                      active
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 font-semibold">
+                Por recuperar: <strong>{formatCOP(carritosKpis.valorEnRiesgo || 0)}</strong>
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
+                Recuperados ({carritosKpis.recuperados || 0}): <strong>{formatCOP(carritosKpis.valorRecuperado || 0)}</strong>
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Listado de Pedidos */}
+      {/* Listado de Pedidos o Carritos Abandonados */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        {isLoading ? (
+        {tab === 'CARRITOS_ABANDONADOS' ? (
+          isLoadingCarritos ? (
+            <div className="flex flex-col items-center justify-center py-16 text-slate-400 gap-2">
+              <RefreshCw size={24} className="animate-spin text-rose-500" />
+              <span className="text-sm">Cargando carritos abandonados...</span>
+            </div>
+          ) : carritosFiltrados.length === 0 ? (
+            <div className="p-14 text-center space-y-2">
+              <ShoppingCart size={40} className="mx-auto text-slate-300" />
+              <h3 className="text-base font-bold text-slate-700">No hay carritos abandonados en esta vista</h3>
+              <p className="text-xs text-slate-400 max-w-md mx-auto">
+                Cuando un comprador escriba su celular en el formulario de compra pero no finalice el pedido, aparecerá aquí para que puedas contactarlo por WhatsApp.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead>
+                  <tr className="text-[11px] font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200 bg-slate-50/80">
+                    <th className="px-4 py-3.5">Cliente y Contacto</th>
+                    <th className="px-4 py-3.5">Productos en Bolsa</th>
+                    <th className="px-4 py-3.5">Total Estimado</th>
+                    <th className="px-4 py-3.5">Estado</th>
+                    <th className="px-4 py-3.5 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {carritosFiltrados.map((c) => {
+                    const meta = CARRITO_ESTADO_META[c.estado] ?? {
+                      label: c.estado,
+                      badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+                    }
+                    const waUrl = buildCarritoWhatsAppUrl(c, tienda.nombre)
+                    const itemsArr: any[] = Array.isArray(c.items) ? c.items : []
+                    const primerItem = itemsArr[0]
+                    const restantes = Math.max(0, itemsArr.length - 1)
+
+                    return (
+                      <tr key={c.id} className="hover:bg-slate-50/70 transition-colors align-top">
+                        <td className="px-4 py-3.5 min-w-[200px]">
+                          <p className="font-semibold text-slate-800 text-xs">
+                            {c.nombre || 'Comprador sin nombre'}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-500">
+                            <span className="font-mono font-semibold text-slate-700">{c.telefono}</span>
+                            {c.ciudad && (
+                              <>
+                                <span>·</span>
+                                <span className="inline-flex items-center gap-0.5">
+                                  <MapPin size={10} />
+                                  {c.ciudad}{c.barrio ? ` (${c.barrio})` : ''}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          <p className="text-[10.5px] text-slate-400 mt-0.5">
+                            Última actividad: {formatDateTime(c.updatedAt)}
+                          </p>
+                        </td>
+
+                        <td className="px-4 py-3.5 min-w-[220px]">
+                          {primerItem ? (
+                            <div className="text-xs">
+                              <span className="font-bold text-indigo-600 mr-1">
+                                {primerItem.cantidad}x
+                              </span>
+                              <span className="text-slate-700 font-medium">
+                                {primerItem.nombre}
+                                {primerItem.varianteNombre ? ` (${primerItem.varianteNombre})` : ''}
+                              </span>
+                              {restantes > 0 && (
+                                <span className="block text-[11px] text-slate-400 mt-0.5">
+                                  + {restantes} producto(s) más ({c.cantidadItems} uds.)
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-400">{c.cantidadItems} uds.</span>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <p className="font-extrabold text-slate-800 text-sm">
+                            {formatCOP(c.totalEstimado || 0)}
+                          </p>
+                          <p className="text-[10.5px] text-slate-400">
+                            {c.cantidadItems} {c.cantidadItems === 1 ? 'unidad' : 'unidades'}
+                          </p>
+                        </td>
+
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${meta.badgeClass}`}>
+                            {meta.label}
+                          </span>
+                          {c.contactadoAt && (
+                            <p className="text-[10px] text-slate-400 mt-1">
+                              Contactado: {formatDateTime(c.contactadoAt)}
+                            </p>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            {waUrl && (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => {
+                                  if (c.estado === 'ABANDONADO') {
+                                    mutEstadoCarrito.mutate({ id: c.id, estado: 'CONTACTADO' })
+                                  }
+                                }}
+                                className="px-2.5 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors inline-flex items-center gap-1 shadow-sm"
+                              >
+                                <MessageCircle size={13} />
+                                <span>Escribir por WhatsApp</span>
+                              </a>
+                            )}
+
+                            {c.estado !== 'RECUPERADO' && (
+                              <button
+                                type="button"
+                                disabled={mutEstadoCarrito.isLoading}
+                                onClick={() => mutEstadoCarrito.mutate({ id: c.id, estado: 'RECUPERADO' })}
+                                className="px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors inline-flex items-center gap-1"
+                                title="Marcar como recuperado"
+                              >
+                                <Check size={13} />
+                                <span>Recuperado</span>
+                              </button>
+                            )}
+
+                            {c.estado !== 'DESCARTADO' && c.estado !== 'RECUPERADO' && (
+                              <button
+                                type="button"
+                                disabled={mutEstadoCarrito.isLoading}
+                                onClick={() => mutEstadoCarrito.mutate({ id: c.id, estado: 'DESCARTADO' })}
+                                className="px-2 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors inline-flex items-center gap-1"
+                                title="Descartar carrito"
+                              >
+                                <Ban size={13} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : isLoading ? (
           <div className="flex flex-col items-center justify-center py-16 text-slate-400 gap-2">
             <RefreshCw size={24} className="animate-spin text-indigo-500" />
             <span className="text-sm">Cargando pedidos de la tienda...</span>

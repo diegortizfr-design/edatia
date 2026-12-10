@@ -2,12 +2,14 @@ import { Controller, Get, Post, Patch, Param, Body, Query, Headers, Header, Http
 import { Throttle } from '@nestjs/throttler';
 import { DigitalService } from './digital.service';
 import { AnaliticaService } from './analitica.service';
+import { CarritoAbandonadoService } from './carrito-abandonado.service';
 
 @Controller('public/tiendas')
 export class DigitalPublicController {
   constructor(
     private readonly digitalService: DigitalService,
     private readonly analiticaService: AnaliticaService,
+    private readonly carritoAbandonadoService: CarritoAbandonadoService,
   ) {}
 
   // Feed XML para Meta Commerce Manager (Facebook / Instagram Shopping)
@@ -59,6 +61,14 @@ export class DigitalPublicController {
   @HttpCode(202)
   async registrarEvento(@Param('slug') slug: string, @Body() body: any) {
     return this.analiticaService.registrarEvento(slug, body);
+  }
+
+  // Captura silenciosa de carrito cuando el comprador escribe su celular en el checkout
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @Post(':slug/carritos-abandonados')
+  @HttpCode(202)
+  async capturarCarritoAbandonado(@Param('slug') slug: string, @Body() body: any) {
+    return this.carritoAbandonadoService.capturarCarrito(slug, body);
   }
 
   @Get(':slug/productos')

@@ -100,3 +100,9 @@ export const cambiarEstadoDigitalPedido = (id: number, estado: string) =>
   api.patch(`/digital/pedidos/${id}/estado`, { estado }).then(r => r.data)
 export const probarWebhookPedidos = () =>
   api.post('/digital/pedidos/probar-webhook').then(r => r.data)
+
+// ── Carritos Abandonados ──────────────────────────────────────────────────────
+export const getCarritosAbandonados = (params?: { estado?: string; q?: string }) =>
+  api.get('/digital/carritos-abandonados', { params }).then(r => r.data)
+export const cambiarEstadoCarritoAbandonado = (id: number, estado: string) =>
+  api.patch(`/digital/carritos-abandonados/${id}/estado`, { estado }).then(r => r.data)

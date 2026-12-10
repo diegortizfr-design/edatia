@@ -8,6 +8,7 @@ import { MercadoPagoService } from './mercadopago.service';
 import { OrderWebhookService } from './order-webhook.service';
 import { MetaCapiService } from './meta-capi.service';
 import { AnaliticaService } from './analitica.service';
+import { CarritoAbandonadoService } from './carrito-abandonado.service';
 import { IaProductosController } from './ia-productos/ia-productos.controller';
 import { IaAdminController } from './ia-productos/ia-admin.controller';
 import { IaProductosService } from './ia-productos/ia-productos.service';
@@ -34,12 +35,13 @@ import { AliadosAdminController } from './aliados-admin.controller';
     OrderWebhookService,
     MetaCapiService,
     AnaliticaService,
+    CarritoAbandonadoService,
     IaProductosService,
     GeminiService,
     IaCuotaService,
     ImagenEstandarService,
     AliadosService,
   ],
-  exports: [DigitalService, IaProductosService, IaCuotaService, AliadosService],
+  exports: [DigitalService, IaProductosService, IaCuotaService, AliadosService, CarritoAbandonadoService],
 })
 export class DigitalModule {}

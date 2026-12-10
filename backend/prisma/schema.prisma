@@ -938,6 +938,32 @@ model EventoTienda {
   @@index([empresaId, codigoAliado, createdAt])
 }
 
+// Carritos abandonados capturados cuando el comprador escribe su teléfono en el checkout sin confirmar
+model CarritoAbandonado {
+  id                  Int       @id @default(autoincrement())
+  empresaId           Int
+  visitorId           String    @db.VarChar(80)
+  nombre              String?   @db.VarChar(120)
+  telefono            String    @db.VarChar(32)
+  telefonoNormalizado String    @db.VarChar(20)
+  ciudad              String?   @db.VarChar(80)
+  barrio              String?   @db.VarChar(80)
+  direccion           String?   @db.VarChar(200)
+  items               Json
+  cantidadItems       Int       @default(0)
+  totalEstimado       Decimal   @default(0) @db.Decimal(14, 2)
+  estado              String    @default("ABANDONADO") // ABANDONADO | CONTACTADO | RECUPERADO | DESCARTADO
+  pedidoConvertidoId  Int?
+  codigoAliado        String?   @db.VarChar(32)
+  contactadoAt        DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([empresaId, estado, updatedAt])
+  @@index([empresaId, telefonoNormalizado])
+  @@index([empresaId, visitorId])
+}
+
 model Bodega {
   id          Int      @id @default(autoincrement())
   empresaId   Int

@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MercadoPagoService } from './mercadopago.service';
 import { OrderWebhookService, OrderWebhookInput } from './order-webhook.service';
 import { MetaCapiService } from './meta-capi.service';
+import { CarritoAbandonadoService } from './carrito-abandonado.service';
 import {
   mergeConfigAliados,
   normalizarTelefonoCol,
@@ -21,6 +22,7 @@ export class DigitalService {
     private mp: MercadoPagoService,
     private orderWebhook: OrderWebhookService,
     private metaCapi: MetaCapiService,
+    private carritoAbandonado: CarritoAbandonadoService,
   ) {}
 
   async getConfig(empresaId: number) {
@@ -1564,6 +1566,12 @@ export class DigitalService {
       }
 
       return { orderId: order.id, numero: orderNum, notasPedido, condicionesPago };
+    });
+
+    void this.carritoAbandonado.marcarConvertidoPorPedido(config.empresaId, {
+      telefono,
+      visitorId: typeof dto?.visitorId === 'string' ? dto.visitorId : undefined,
+      pedidoId: result.orderId,
     });
 
     const nombreTienda = this.resolverNombreTienda(config);
