@@ -40,6 +40,7 @@ edatia/
 │   │   ├── empresas/      # CRUD empresas ERP
 │   │   ├── digital/       # Catálogo digital, Open Graph, Meta CAPI y e-commerce (Baby World)
 │   │   │   ├── aliados*   # Programa de Aliados Comerciales (portal /aliados, IA redes, comisiones ERP /digital/aliados)
+│   │   │   ├── carrito-abandonado.service.ts # Captura silenciosa, rescate WA 15 min y conversión automática
 │   │   │   ├── meta-capi.service.ts # Meta Conversions API (Purchase server-side aislado por tienda)
 │   │   │   └── ia-productos/ # Catalogación Gemini (clave separada texto/imagen) + ia-cuota.service.ts + Sharp 1200x1200
 │   │   ├── manager-auth/  # Auth Manager (ManagerJwtStrategy, 'manager-jwt')
@@ -102,6 +103,7 @@ edatia/
 | `PlanCliente` | Módulos activos por cliente con precio negociado opcional |
 | `AliadoComercial` | Aliados de Social Selling (código referido, Nequi/Bre-B, PIN) |
 | `ComisionAliado` | Comisiones congeladas sobre utilidad neta (`PENDIENTE`/`APROBADA`/`PAGADA`/`ANULADA`) |
+| `CarritoAbandonado` | Borradores de checkout con teléfono capturados antes de confirmar y alertas WhatsApp vía n8n |
 | `CuotaIaEmpresa` | Cupos mensuales de fotos e IA de texto por empresa y paquetes bonus |
 | `ConsumoIa` | Registro de auditoría y costo estimado USD por cada operación IA |
 

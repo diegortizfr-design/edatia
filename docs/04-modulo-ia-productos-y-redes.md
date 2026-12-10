@@ -196,8 +196,11 @@ Para maximizar la conversión en la tienda online y aprovechar las fotos de estu
    - La modal de vista rápida (`ProductDetailModal.tsx`) cuenta con la misma visualización de descuentos promocionales que la página de detalle: badges `-X% OFF`, precio tachado y ahorro calculado en COP (`¡Ahorras $X!`).
 6. **Protección Integral contra Imágenes Rotas (`onError` Fallback):**
    - En `ProductCard.tsx`, `ProductDetailModal.tsx` y `ProductDetailPage.tsx` (incluyendo miniaturas de la galería y modal Lightbox), todos los elementos `<img>` cuentan con manejadores `onError` vinculados a `FALLBACK_IMAGE`. Si una URL externa o de Cloudinary no responde (HTTP 404), la interfaz degrada limpiamente sin dejar recuadros en blanco ni íconos rotos del navegador.
-7. **Checkout Nacional, Rescate WhatsApp y Verificación Meta Business:**
-   - `CheckoutModal.tsx` inicia cobertura por defecto en **Cali**, habilita pago **Contra Entrega** a nivel nacional (con transportadora para otras ciudades), aplica envío gratis en dos tramos (`≥ \$150.000` Valle del Cauca regional y `≥ \$300.000` nacional), envía metadatos `_fbp`/`_fbc`/`eventSourceUrl` para CAPI e incluye botón de rescate 1-clic **"Pedir este carrito por WhatsApp (1 clic)"** para reducir abandono móvil.
+7. **Checkout Nacional, Rescate WhatsApp, Experiencia de Ficha y Persistencia:**
+   - **Lupa HD y Ficha Sin Scroll (`ProductDetailPage.tsx`, `ProductZoomImage.tsx`, `WhatsAppIcon.tsx`):** La ficha usa proporción equilibrada `6/6`, lupa circular localizada con zoom de alta definición (`q_auto:best`), ícono oficial de WhatsApp unificado en toda la tienda (`ProductDetailPage.tsx`, `ProductDetailModal.tsx`, `CheckoutModal.tsx`, `CartDrawer.tsx`), *Trust Badges* horizontales compactos y distribución vertical ajustada para visualizar toda la foto, miniaturas y zona de compra completa *above the fold* sin scroll en escritorio.
+   - **Ranking Híbrido de Tendencias (`FeaturedCarousel.tsx` + `DigitalService.getProductosWebPublic`):** Calcula demanda real de los últimos 30 días en caché (10 min) y etiqueta con badge `🔥 Tendencia` los productos de mayor rotación real con stock.
+   - **Persistencia del Carrito y Datos de Entrega (`cartStorage.ts`, `App.tsx`, `CheckoutModal.tsx`):** La bolsa se conserva en `localStorage` por 7 días (`bw_cart_v1_<slug>`) con sincronización entre pestañas, re-sincronización automática contra precios/descuentos/stock vigentes del ERP al cargar y recordatorio de datos básicos de entrega por 30 días (nunca cédula de crédito ni notas).
+   - `CheckoutModal.tsx` inicia cobertura por defecto en **Cali**, habilita pago **Contra Entrega** a nivel nacional (con transportadora para otras ciudades), aplica envío gratis en dos tramos (`≥ \$150.000` Valle del Cauca regional y `≥ \$300.000` nacional), envía metadatos `_fbp`/`_fbc`/`eventSourceUrl` para CAPI, ubica el acceso discreto de rescate por WhatsApp en una sola línea debajo de *Finalizar Pedido* y ejecuta captura silenciosa de carritos abandonados.
    - El pie de página en `App.tsx` muestra la razón social comercial exacta (`PAÑALERA Y JUGUETERIA BABY WORLD`), NIT (`1143875756-4`), titular y ubicación según RUT DIAN para verificación de empresa en Meta.
 
 ---
@@ -234,7 +237,7 @@ Esto garantiza que la directiva `try_files` no intercepte prematuramente las sol
 ### 6.1 Microdatos Meta Commerce, Píxel y Feed XML (`meta-feed.xml`)
 
 * **Microdatos Open Graph (`getProductoOgHtml`):** El HTML servido a crawlers en `/producto/:slug` incluye `product:retailer_item_id`, `product:availability`, `product:condition` y `product:brand` para validación automática del catálogo en Meta.
-* **Feed XML (`?filtro=todos`):** El endpoint `meta-feed.xml?filtro=todos` normaliza los títulos en *Title Case* e incluye `<g:google_product_category>` y `<g:custom_label_1>` por categoría raíz, permitiendo segmentar conjuntos de anuncios en Meta Commerce Manager (por ejemplo *Solo Juguetería en Stock*).
+* **Feed XML (`meta-feed.xml`):** Genera títulos comerciales usando `nombreWeb` en *Title Case* (en lugar de nombres cortos internos del ERP), imagen principal sincronizada con la galería web + imágenes adicionales deduplicadas, stock numérico exacto (`<g:inventory>`), precios de oferta (`<g:sale_price>`), `<g:google_product_category>` y `<g:custom_label_1>` por categoría raíz. El parámetro por defecto (`alto_margen`) alimenta las campañas activas de Meta Ads (`Catalogo_Baby_World`), mientras que `?filtro=todos` expone los 132 productos completos para un catálogo separado en WhatsApp (`Catalogo_WhatsApp_Baby_World`) sin alterar la segmentación ni el aprendizaje de anuncios.
 * **Alineación del Meta Pixel y Conversions API (`analytics.ts` + `meta-capi.service.ts`):** Todos los eventos e-commerce (`ViewContent`, `AddToCart`, `InitiateCheckout`, `AddPaymentInfo`, `Purchase` y `Contact`) envían `content_ids: [sku || String(id)]` para coincidir con el `retailer_item_id` del feed, con deduplicación exacta (`eventID = purchase_<numero>`) en `Purchase` (diferido en Mercado Pago hasta `?pago=exito` o webhook aprobado). En backend, `MetaCapiService` (`backend/src/digital/meta-capi.service.ts`) envía `Purchase` server-side aislado por tienda (`META_CAPI_TOKEN_<SLUG>` / `META_PIXEL_ID_<SLUG>`) con datos normalizados en `SHA-256` (teléfono `57...`, nombre, apellido, ciudad, ignorando emails sintéticos `@cliente.babyworld.com`), cookies `_fbp`/`_fbc`, IP y `User-Agent`.
 
 ---
@@ -278,7 +281,20 @@ Definidos en `backend/prisma/schema.prisma` y migraciones idempotentes `20261125
 
 ---
 
-## 8. Verificación y Calidad
+## 8. Módulo de Carritos Abandonados y Alertas WhatsApp
+
+Captura automáticamente compradores que llegan al checkout, ingresan su celular y abandonan antes de finalizar el pedido, separándolos completamente de `PedidoVenta` para no contaminar métricas de ventas:
+
+* **Modelo y Migraciones:** `CarritoAbandonado` en `backend/prisma/schema.prisma` (`20261210020000_add_carrito_abandonado` y `20261210023000_add_alerta_enviada_carrito`) con `visitorId`, teléfono normalizado, ciudad/barrio/dirección, `items` JSON, `totalEstimado` calculado en servidor, `estado` (`ABANDONADO | CONTACTADO | RECUPERADO | DESCARTADO`), `pedidoConvertidoId` y `alertaEnviadaAt`.
+* **Endpoints:**
+  * Público con rate-limit (`20 req/min`): `POST /api/v1/public/tiendas/:slug/carritos-abandonados`.
+  * ERP (`JwtAuthGuard`, aislado por `empresaId`): `GET /api/v1/digital/carritos-abandonados` y `PATCH /api/v1/digital/carritos-abandonados/:id/estado`.
+* **Captura, Deduplicación y Auto-Recuperación:** `CheckoutModal.tsx` dispara la captura tras debounce de 2,5 s con teléfono válido (10–15 dígitos) mostrando aviso de uso de WhatsApp. `CarritoAbandonadoService` deduplica por `telefonoNormalizado` o `visitorId` en ventana de 24 h y, al completarse `DigitalService.crearPedidoWeb`, marca el carrito como `RECUPERADO` automáticamente.
+* **Alertas Automáticas WhatsApp (n8n) y Tablero ERP:** Un monitor interno (`setInterval` cada 3 min) detecta carritos `ABANDONADO` sin confirmar tras `CARRITO_ABANDONADO_ALERTA_MINUTOS` (por defecto `15` min) y `CARRITO_ABANDONADO_MIN_ALERTA` (por defecto `0`), ejecuta *claim* atómico sobre `alertaEnviadaAt` y envía `evento: CARRITO_ABANDONADO` vía `OrderWebhookService` con enlace WhatsApp prellenado hacia el cliente y acceso directo a `/digital/dashboard?tab=carritos`. En `DigitalDashboard.tsx`, la pestaña **Carritos Abandonados** permanece separada de **Por Confirmar** (pedidos reales pendientes) con botón **"Escribir por WhatsApp"** en 1 clic.
+
+---
+
+## 9. Verificación y Calidad
 
 - **Sin logs residuales:** Sin llamadas de depuración (`console.log`, `var_dump`) en el código de producción.
 - **Seguridad:** `.env` verificado en `.gitignore`; clave de API protegida exclusivamente en el backend; borrado en Cloudinary validado estrictamente con prefijo `edatia_erp/empresa_<empresaId>/`.
