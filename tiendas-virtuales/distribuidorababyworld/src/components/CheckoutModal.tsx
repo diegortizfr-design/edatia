@@ -526,6 +526,22 @@ export function CheckoutModal({
               </p>
             </div>
 
+            {/* Acceso discreto a pedido por WhatsApp sin formulario */}
+            <div className="flex items-center justify-between gap-2 px-3 py-2 bg-emerald-50/70 border border-emerald-100 rounded-xl">
+              <span className="text-[11px] text-slate-600 font-medium leading-tight">
+                ¿Prefieres no llenar el formulario?
+              </span>
+              <button
+                type="button"
+                onClick={handleQuickWhatsAppRescue}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg font-bold text-[11px] shrink-0 transition-all shadow-2xs cursor-pointer active:scale-95"
+              >
+                <WhatsAppIcon size={15} />
+                <span>Pedir por WhatsApp</span>
+                <ArrowRight size={12} />
+              </button>
+            </div>
+
             {/* Form Fields: Datos de Entrega */}
             <div className="space-y-3">
               <div>
@@ -963,20 +979,6 @@ export function CheckoutModal({
               </span>
               <ArrowRight size={14} />
             </button>
-
-            <div className="pt-2 border-t border-slate-100 text-center space-y-2">
-              <p className="text-[11px] text-slate-400 font-medium">
-                ¿Dudas o prefieres pedirlo sin llenar el formulario?
-              </p>
-              <button
-                type="button"
-                onClick={handleQuickWhatsAppRescue}
-                className="w-full py-2.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
-              >
-                <WhatsAppIcon size={18} />
-                <span>Pedir este carrito por WhatsApp (1 clic)</span>
-              </button>
-            </div>
           </form>
         ) : (
           /* ==============================================================

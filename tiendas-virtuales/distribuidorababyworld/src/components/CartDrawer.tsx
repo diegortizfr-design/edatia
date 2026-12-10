@@ -1,5 +1,6 @@
 import React from 'react'
-import { X, Trash2, Plus, Minus, ShoppingBag, MessageCircle, ArrowRight, Truck } from 'lucide-react'
+import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Truck } from 'lucide-react'
+import { WhatsAppIcon } from './WhatsAppIcon'
 import { Product, ProductVariant } from '../data/productos'
 import { getOptimizedImageUrl } from '../lib/imageOptimizer'
 import { extraerAtributosVisuales, buscarHexColor } from '../lib/variantesColores'
@@ -315,7 +316,7 @@ export function CartDrawer({
                   onClick={handleWhatsAppOrder}
                   className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold text-xs transition-all shadow-sm flex items-center justify-center gap-2 active:scale-95"
                 >
-                  <MessageCircle size={15} />
+                  <WhatsAppIcon size={17} />
                   <span>Pedir Directo por WhatsApp</span>
                 </button>
               </div>
