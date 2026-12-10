@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
 import { 
-  X, CheckCircle, Truck, ShieldCheck, MessageCircle, 
+  X, CheckCircle, Truck, ShieldCheck,
   ArrowRight, CreditCard, Smartphone, Banknote, Copy, Check, Info, Clock,
   RefreshCw, Edit3, QrCode, Download, KeyRound, Sparkles
 } from 'lucide-react'
+import { WhatsAppIcon } from './WhatsAppIcon'
 import { Product, ProductVariant } from '../data/productos'
 import { getActiveReferralCode } from '../lib/referral'
 import { analytics, getMetaTrackingContext } from '../lib/analytics'
@@ -972,7 +973,7 @@ export function CheckoutModal({
                 onClick={handleQuickWhatsAppRescue}
                 className="w-full py-2.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-95"
               >
-                <MessageCircle size={15} className="text-emerald-600" />
+                <WhatsAppIcon size={18} />
                 <span>Pedir este carrito por WhatsApp (1 clic)</span>
               </button>
             </div>
@@ -1499,7 +1500,7 @@ export function CheckoutModal({
                 }`}
               >
                 <div className="flex items-center gap-2">
-                  <MessageCircle size={17} />
+                  <WhatsAppIcon size={18} />
                   <span>
                     {paymentMethod === 'transferencia'
                       ? 'Enviar Comprobante por WhatsApp'

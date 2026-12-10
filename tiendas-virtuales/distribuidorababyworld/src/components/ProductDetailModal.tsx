@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react'
-import { X, Star, CheckCircle2, ShoppingBag, MessageCircle, Plus, Minus, Sparkles, ZoomIn } from 'lucide-react'
+import { X, Star, CheckCircle2, ShoppingBag, Plus, Minus, Sparkles } from 'lucide-react'
 import { Product, ProductVariant } from '../data/productos'
 import { BnplCreditSimulator } from './BnplCreditSimulator'
 import { getOptimizedImageUrl, FALLBACK_IMAGE } from '../lib/imageOptimizer'
+import { ProductZoomImage } from './ProductZoomImage'
+import { WhatsAppIcon } from './WhatsAppIcon'
 import { extraerAtributosVisuales, buscarHexColor } from '../lib/variantesColores'
 import { appendRefToWhatsAppMessage } from '../lib/referral'
 import { analytics } from '../lib/analytics'
@@ -17,14 +19,11 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
   const [quantity, setQuantity] = useState(1)
   const [currentImage, setCurrentImage] = useState(product?.imagen)
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null)
-  const [isHovering, setIsHovering] = useState(false)
-  const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 })
 
   useEffect(() => {
     if (product) {
       setCurrentImage(product.imagen)
       setQuantity(1)
-      setIsHovering(false)
       if (product.variantes && product.variantes.length > 0) {
         const firstInStock = product.variantes.find(v => v.stockDisponible > 0) || product.variantes[0]
         setSelectedVariant(firstInStock)
@@ -33,13 +32,6 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
       }
     }
   }, [product])
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100))
-    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100))
-    setZoomPos({ x, y })
-  }
 
   if (!product) return null
 
@@ -127,29 +119,15 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
 
         {/* Product Image Stage */}
         <div className="w-full sm:w-1/2 flex flex-col gap-3 flex-shrink-0">
-          <div 
-            onMouseEnter={() => setIsHovering(true)}
-            onMouseLeave={() => setIsHovering(false)}
-            onMouseMove={handleMouseMove}
-            className="aspect-square bg-white rounded-2xl overflow-hidden relative shadow-inner border border-slate-200/90 cursor-crosshair select-none flex items-center justify-center group"
+          <ProductZoomImage
+            src={getOptimizedImageUrl(currentImage, 1100, 'auto:best')}
+            zoomSrc={getOptimizedImageUrl(currentImage, 1600, 'auto:best')}
+            alt={product.nombre}
+            lensSize={150}
+            zoomFactor={2.0}
+            className="w-full h-[280px] sm:h-[360px] rounded-2xl shadow-inner border border-slate-200/90 cursor-zoom-in"
+            imgClassName="p-2"
           >
-            <img
-              src={getOptimizedImageUrl(currentImage, 900)}
-              alt={product.nombre}
-              style={{
-                transformOrigin: `${zoomPos.x}% ${zoomPos.y}%`,
-                transform: isHovering ? 'scale(2.2)' : 'scale(1)',
-              }}
-              className="w-full h-full object-contain p-2 transition-transform duration-150 ease-out pointer-events-none"
-              loading="eager"
-              decoding="async"
-              onError={(e) => {
-                const target = e.currentTarget
-                if (target.src !== FALLBACK_IMAGE) {
-                  target.src = FALLBACK_IMAGE
-                }
-              }}
-            />
             {isAgotado && (
               <span className="absolute top-3 left-3 bg-slate-900/90 backdrop-blur-md text-white font-black text-[10px] px-2.5 py-1 rounded-full shadow-md tracking-wider pointer-events-none z-10">
                 Agotado
@@ -160,12 +138,7 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
                 {product.etapa}
               </span>
             )}
-            {/* Pill indicador de lupa */}
-            <div className="absolute bottom-2.5 right-2.5 bg-slate-900/75 backdrop-blur-md text-white text-[10px] font-medium px-2.5 py-1 rounded-full pointer-events-none flex items-center gap-1.5 opacity-90 group-hover:opacity-100 transition-opacity z-10">
-              <ZoomIn size={12} className="text-sky-300" />
-              <span>{isHovering ? 'Pasa el cursor' : 'Lupa zoom'}</span>
-            </div>
-          </div>
+          </ProductZoomImage>
           
           {/* Thumbnails */}
           {product.imagenes && product.imagenes.length > 1 && (
@@ -392,7 +365,7 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
                 }`}
                 title={isAgotado ? 'Consultar reposición por WhatsApp' : 'Consultar por WhatsApp'}
               >
-                <MessageCircle size={18} />
+                <WhatsAppIcon size={20} />
                 {isAgotado && <span className="hidden sm:inline">Preguntar llegada</span>}
               </a>
             </div>

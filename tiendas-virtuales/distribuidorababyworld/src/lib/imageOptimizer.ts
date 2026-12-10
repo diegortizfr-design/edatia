@@ -8,7 +8,8 @@ export const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1515488042361-e
 
 export function getOptimizedImageUrl(
   url: string | null | undefined,
-  width: number = 500
+  width: number = 500,
+  quality: 'auto' | 'auto:good' | 'auto:best' = 'auto'
 ): string {
   if (!url || typeof url !== 'string' || !url.trim()) {
     return FALLBACK_IMAGE
@@ -16,14 +17,14 @@ export function getOptimizedImageUrl(
 
   const cleanUrl = url.trim()
 
-  // 1. Cloudinary: Inyectar transformaciones (f_auto, q_auto, w_X, c_limit)
+  // 1. Cloudinary: Inyectar transformaciones (f_auto, q_X, w_X, c_limit)
   if (cleanUrl.includes('res.cloudinary.com') && cleanUrl.includes('/upload/')) {
     // Si ya contiene parámetros de transformación previos, no duplicarlos
     if (cleanUrl.includes('/upload/f_auto') || cleanUrl.includes('/upload/q_auto')) {
       return cleanUrl
     }
 
-    const transformation = `f_auto,q_auto,w_${width},c_limit`
+    const transformation = `f_auto,q_${quality},w_${width},c_limit`
     return cleanUrl.replace('/upload/', `/upload/${transformation}/`)
   }
 
@@ -34,7 +35,7 @@ export function getOptimizedImageUrl(
       parsed.searchParams.set('w', width.toString())
       parsed.searchParams.set('auto', 'format')
       parsed.searchParams.set('fit', 'crop')
-      parsed.searchParams.set('q', '80')
+      parsed.searchParams.set('q', quality === 'auto:best' ? '92' : '80')
       return parsed.toString()
     } catch {
       return cleanUrl

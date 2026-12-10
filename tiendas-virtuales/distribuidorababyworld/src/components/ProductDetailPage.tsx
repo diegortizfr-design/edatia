@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react'
 import {
-  ArrowLeft, Star, ShoppingBag, MessageCircle, CheckCircle2,
+  ArrowLeft, Star, ShoppingBag, CheckCircle2,
   Truck, HeartHandshake, Share2, Plus, Minus,
   ChevronRight, ChevronLeft, PackageCheck, Sparkles,
-  ZoomIn, Maximize2, X, Play, Zap
+  Maximize2, X, Play, Zap
 } from 'lucide-react'
 import { LocationPinIcon } from './LocationPinIcon'
+import { WhatsAppIcon } from './WhatsAppIcon'
+import { ProductZoomImage } from './ProductZoomImage'
 import { Product, ProductVariant } from '../data/productos'
 import { ProductCard } from './ProductCard'
 import { BnplCreditSimulator } from './BnplCreditSimulator'
@@ -42,8 +44,6 @@ export function ProductDetailPage({
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null)
   const [isLightboxOpen, setIsLightboxOpen] = useState(false)
   const [lightboxIndex, setLightboxIndex] = useState(0)
-  const [isHovering, setIsHovering] = useState(false)
-  const [zoomPos, setZoomPos] = useState({ x: 50, y: 50 })
   const [videoModalIndex, setVideoModalIndex] = useState<number | null>(null)
   const [isShareModalOpen, setIsShareModalOpen] = useState(false)
   const [sharingRelatedProduct, setSharingRelatedProduct] = useState<Product | null>(null)
@@ -57,7 +57,6 @@ export function ProductDetailPage({
     window.scrollTo({ top: 0, behavior: 'smooth' })
     setQuantity(1)
     setCurrentImage(product.imagen)
-    setIsHovering(false)
     if (product.variantes && product.variantes.length > 0) {
       const firstInStock = product.variantes.find(v => v.stockDisponible > 0) || product.variantes[0]
       setSelectedVariant(firstInStock)
@@ -81,13 +80,6 @@ export function ProductDetailPage({
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isLightboxOpen, gallery.length])
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100))
-    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100))
-    setZoomPos({ x, y })
-  }
 
   const fmtPrice = (val: number) => {
     return new Intl.NumberFormat('es-CO', {
@@ -253,37 +245,20 @@ export function ProductDetailPage({
         <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-4 sm:p-6 lg:p-7">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-8 items-start">
 
-            {/* Product Image Stage con Lupa Interactiva */}
-            <div className="lg:col-span-7 lg:col-start-1 lg:row-start-1 space-y-4">
-              <div
+            {/* Product Image Stage con Lupa Circular Localizada */}
+            <div className="lg:col-span-6 lg:col-start-1 lg:row-start-1 space-y-3">
+              <ProductZoomImage
+                src={getOptimizedImageUrl(currentImage, 1200, 'auto:best')}
+                zoomSrc={getOptimizedImageUrl(currentImage, 1600, 'auto:best')}
+                alt={product.nombre}
                 onClick={() => {
                   const currentIdx = gallery.indexOf(currentImage)
                   setLightboxIndex(currentIdx >= 0 ? currentIdx : 0)
                   setIsLightboxOpen(true)
                 }}
-                onMouseEnter={() => setIsHovering(true)}
-                onMouseLeave={() => setIsHovering(false)}
-                onMouseMove={handleMouseMove}
-                className="w-full h-[300px] sm:h-[420px] lg:h-auto lg:aspect-square bg-white rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200/90 shadow-xs flex items-center justify-center relative group cursor-crosshair select-none"
+                className="w-full h-[290px] sm:h-[380px] lg:h-[430px] xl:h-[465px] rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs cursor-zoom-in"
+                imgClassName="p-3 sm:p-4"
               >
-                <img
-                  src={getOptimizedImageUrl(currentImage, 1000)}
-                  alt={product.nombre}
-                  style={{
-                    transformOrigin: `${zoomPos.x}% ${zoomPos.y}%`,
-                    transform: isHovering ? 'scale(2.2)' : 'scale(1)',
-                  }}
-                  className="w-full h-full object-contain p-2 sm:p-4 transition-transform duration-150 ease-out pointer-events-none"
-                  loading="eager"
-                  decoding="async"
-                  onError={(e) => {
-                    const target = e.currentTarget
-                    if (target.src !== FALLBACK_IMAGE) {
-                      target.src = FALLBACK_IMAGE
-                    }
-                  }}
-                />
-
                 {/* Floating Badges */}
                 <div className="absolute top-3 left-3 flex flex-col gap-1.5 pointer-events-none z-10">
                   {isAgotado && (
@@ -331,14 +306,7 @@ export function ProductDetailPage({
                 >
                   <Maximize2 size={16} />
                 </button>
-
-                {/* Indicador inferior de lupa */}
-                <div className={`absolute bottom-3 right-3 bg-white/95 backdrop-blur-md text-slate-700 text-[10px] sm:text-xs font-bold px-3 py-1.5 rounded-full shadow-md border border-slate-200/80 flex items-center gap-1.5 pointer-events-none transition-all duration-200 z-10 ${isHovering ? 'opacity-0 scale-95' : 'opacity-100 scale-100'
-                  }`}>
-                  <ZoomIn size={13} className="text-sky-600" />
-                  <span>Pasa el cursor o clic para lupa</span>
-                </div>
-              </div>
+              </ProductZoomImage>
 
               {/* Media Thumbnails: Imágenes y Videos */}
               {((product.imagenes && product.imagenes.length > 1) || (product.videos && product.videos.length > 0)) && (
@@ -404,7 +372,7 @@ export function ProductDetailPage({
             </div>
 
             {/* Product Info & Actions (Zona de Compra Sticky en Desktop) */}
-            <div className="lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24 space-y-3 sm:space-y-3.5">
+            <div className="lg:col-span-6 lg:col-start-7 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24 space-y-3 sm:space-y-3.5">
               <div className="space-y-2.5">
                 {/* Category & Rating */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -624,7 +592,7 @@ export function ProductDetailPage({
                           : 'bg-emerald-500 hover:bg-emerald-600 shadow-emerald-500/20'
                         }`}
                     >
-                      <MessageCircle size={16} />
+                      <WhatsAppIcon size={20} />
                       <span>{isAgotado ? 'Consultar disponibilidad por WhatsApp' : 'Asesoría o Pedido por WhatsApp'}</span>
                     </a>
 
@@ -677,7 +645,7 @@ export function ProductDetailPage({
             {/* SECCIÓN DETALLADA: DESCRIPCIÓN, CARACTERÍSTICAS Y FICHA TÉCNICA   */}
             {/* ═══════════════════════════════════════════════════════════════════ */}
             {(product.descripcion || product.descripcionLarga || (product.detalles && product.detalles.length > 0) || (product.especificaciones && Object.keys(product.especificaciones).length > 0)) && (
-              <div className="lg:col-span-7 lg:col-start-1 lg:row-start-2 pt-6 border-t border-slate-100 space-y-6">
+              <div className="lg:col-span-6 lg:col-start-1 lg:row-start-2 pt-6 border-t border-slate-100 space-y-6">
 
                 {/* Descripción Larga */}
                 {(product.descripcionLarga || product.descripcion) && (
@@ -828,7 +796,7 @@ export function ProductDetailPage({
               )}
 
               <img
-                src={getOptimizedImageUrl(gallery[lightboxIndex], 1400)}
+                src={getOptimizedImageUrl(gallery[lightboxIndex], 1800, 'auto:best')}
                 alt={`${product.nombre} - ${lightboxIndex + 1}`}
                 className="max-h-[68vh] max-w-full object-contain drop-shadow-sm transition-all duration-300"
                 onError={(e) => {
@@ -931,7 +899,7 @@ export function ProductDetailPage({
                   title="Asesoría o pedido por WhatsApp"
                   aria-label="Asesoría o pedido por WhatsApp"
                 >
-                  <MessageCircle size={18} />
+                  <WhatsAppIcon size={20} />
                 </a>
                 <button
                   type="button"
@@ -950,7 +918,7 @@ export function ProductDetailPage({
                 onClick={handleWhatsAppClick}
                 className="py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm flex items-center gap-1.5 active:scale-95 transition-all shrink-0"
               >
-                <MessageCircle size={15} />
+                <WhatsAppIcon size={18} />
                 <span>Consultar por WhatsApp</span>
               </a>
             )}
