@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Toaster, toast } from 'react-hot-toast'
 import { Shield, Truck, Store, Clock, Navigation, ArrowLeft, Layers, Sparkles, ArrowRight } from 'lucide-react'
 import { Navbar } from './components/Navbar'
@@ -26,6 +26,7 @@ import { analytics, type AnalyticsCartItem } from './lib/analytics'
 import { toCategoryTitleCase, matchesCategoryName } from './lib/categoriaFormat'
 import { ACTIVE_CAMPAIGN } from './constants/seasonalCampaign'
 import { captureReferralFromUrl, getActiveReferralCode } from './lib/referral'
+import { loadStoredCart, saveStoredCart, clearStoredCart, getCartStorageKey } from './lib/cartStorage'
 
 // Lazy-loaded heavy screens & modals to minimize initial bundle size and speed up first paint
 const ProductDetailPage = React.lazy(() => import('./components/ProductDetailPage').then(m => ({ default: m.ProductDetailPage })))
@@ -74,7 +75,25 @@ export function App() {
   const [activeSubcategory, setActiveSubcategory] = useState('Todos')
   const [searchQuery, setSearchQuery] = useState('')
   const [isFullCatalogMode, setIsFullCatalogMode] = useState(false)
-  const [cart, setCart] = useState<CartItem[]>([])
+  const [cart, setCart] = useState<CartItem[]>(() => loadStoredCart(STORE_SLUG))
+  const hasSyncedCartRef = useRef(false)
+  const syncToastShownRef = useRef(false)
+
+  // Persiste el carrito en localStorage y sincroniza cambios entre pestañas
+  useEffect(() => {
+    saveStoredCart(STORE_SLUG, cart)
+  }, [cart])
+
+  useEffect(() => {
+    const cartKey = getCartStorageKey(STORE_SLUG)
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === cartKey) {
+        setCart(loadStoredCart(STORE_SLUG))
+      }
+    }
+    window.addEventListener('storage', handleStorage)
+    return () => window.removeEventListener('storage', handleStorage)
+  }, [])
   const [isCartOpen, setIsCartOpen] = useState(false)
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const [showFamiliaForm, setShowFamiliaForm] = useState<boolean>(() => {
@@ -155,6 +174,8 @@ export function App() {
     const pedido = (params.get('pedido') || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 20)
     const ref = pedido ? ` #${pedido}` : ''
     if (estado === 'exito') {
+      setCart([])
+      clearStoredCart(STORE_SLUG)
       if (pedido) {
         try {
           const storageKey = `bw_mp_pending_purchase_${pedido}`
@@ -397,6 +418,61 @@ export function App() {
       })
   }, [])
 
+  // Re-sincroniza ítems guardados en localStorage con precios, descuentos y stock reales del ERP
+  useEffect(() => {
+    if (products.length === 0 || hasSyncedCartRef.current) return
+    hasSyncedCartRef.current = true
+
+    setCart(prev => {
+      if (prev.length === 0) return prev
+      let adjusted = false
+      const synced: CartItem[] = []
+
+      for (const item of prev) {
+        const liveProduct = products.find(p => p.id === item.product.id)
+        if (!liveProduct) {
+          adjusted = true
+          continue
+        }
+
+        if (item.variante) {
+          const liveVariant = liveProduct.variantes?.find(v => v.id === item.variante!.id)
+          if (!liveVariant || liveVariant.stockDisponible <= 0) {
+            adjusted = true
+            continue
+          }
+          const clampedQty = Math.min(item.quantity, liveVariant.stockDisponible)
+          if (clampedQty !== item.quantity) adjusted = true
+          synced.push({ product: liveProduct, variante: liveVariant, quantity: clampedQty })
+        } else {
+          const requiresVariant = Boolean(
+            liveProduct.tieneVariantes && liveProduct.variantes && liveProduct.variantes.length > 0
+          )
+          if (requiresVariant || liveProduct.stock <= 0) {
+            adjusted = true
+            continue
+          }
+          const clampedQty = Math.min(item.quantity, liveProduct.stock)
+          if (clampedQty !== item.quantity) adjusted = true
+          synced.push({ product: liveProduct, quantity: clampedQty })
+        }
+      }
+
+      if (adjusted && !syncToastShownRef.current) {
+        syncToastShownRef.current = true
+        queueMicrotask(() => {
+          toast('Actualizamos tu bolsa según la disponibilidad actual.', {
+            icon: '🛍️',
+            duration: 4500,
+            style: { borderRadius: '1rem' },
+          })
+        })
+      }
+
+      return synced
+    })
+  }, [products])
+
   // Filter products by category, subcategory and search query (conectado 100% al ERP)
   const filteredProducts = products.filter(p => {
     const isCampaignFilter = ACTIVE_CAMPAIGN.active && (
@@ -523,6 +599,7 @@ export function App() {
 
   const handleCheckoutSuccess = () => {
     setCart([])
+    clearStoredCart(STORE_SLUG)
     toast.success('¡Pedido procesado con éxito en Baby-World!', {
       duration: 5000,
       icon: '🎉',

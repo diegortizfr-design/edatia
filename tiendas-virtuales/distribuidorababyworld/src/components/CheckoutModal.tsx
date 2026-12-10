@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { 
   X, CheckCircle, Truck, ShieldCheck,
   ArrowRight, CreditCard, Smartphone, Banknote, Copy, Check, Info, Clock,
@@ -8,6 +8,7 @@ import { WhatsAppIcon } from './WhatsAppIcon'
 import { Product, ProductVariant } from '../data/productos'
 import { getActiveReferralCode } from '../lib/referral'
 import { analytics, getMetaTrackingContext } from '../lib/analytics'
+import { loadCheckoutCustomer, saveCheckoutCustomer } from '../lib/cartStorage'
 
 interface CartItem {
   product: Product
@@ -115,14 +116,15 @@ export function CheckoutModal({
   API_BASE,
   storeSlug
 }: CheckoutModalProps) {
-  const [selectedCityZone, setSelectedCityZone] = useState('Cali')
-  const [nationalCity, setNationalCity] = useState('Bogotá D.C.')
-  const [customCity, setCustomCity] = useState('')
+  const initialCustomer = useMemo(() => loadCheckoutCustomer(storeSlug), [storeSlug])
+  const [selectedCityZone, setSelectedCityZone] = useState(initialCustomer?.selectedCityZone || 'Cali')
+  const [nationalCity, setNationalCity] = useState(initialCustomer?.nationalCity || 'Bogotá D.C.')
+  const [customCity, setCustomCity] = useState(initialCustomer?.customCity || '')
   const [formData, setFormData] = useState({
-    nombre: '',
-    telefono: '',
-    direccion: '',
-    barrio: '',
+    nombre: initialCustomer?.nombre || '',
+    telefono: initialCustomer?.telefono || '',
+    direccion: initialCustomer?.direccion || '',
+    barrio: initialCustomer?.barrio || '',
     notas: '',
   })
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('contra_entrega')
@@ -144,6 +146,27 @@ export function CheckoutModal({
   const [serverEnvio, setServerEnvio] = useState<number | null>(null)
   const [serverTotal, setServerTotal] = useState<number | null>(null)
   const [submitError, setSubmitError] = useState('')
+
+  useEffect(() => {
+    saveCheckoutCustomer(storeSlug, {
+      nombre: formData.nombre,
+      telefono: formData.telefono,
+      direccion: formData.direccion,
+      barrio: formData.barrio,
+      selectedCityZone,
+      nationalCity,
+      customCity,
+    })
+  }, [
+    storeSlug,
+    formData.nombre,
+    formData.telefono,
+    formData.direccion,
+    formData.barrio,
+    selectedCityZone,
+    nationalCity,
+    customCity,
+  ])
 
   if (!isOpen) return null
 
