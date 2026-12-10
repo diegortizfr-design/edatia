@@ -5,9 +5,15 @@ import {
   getOrdenCompra, aprobarOrdenCompra, rechazarOrdenCompra, anularOrdenCompra, recibirOrdenCompra,
 } from '../../services/inventario.service'
 import { getDocumentosConfig, getEmpresaConfig } from '../../services/configuracion.service'
+import { getFormatosImpresion } from '../../services/erp.service'
 import { ArrowLeft, CheckCircle, XCircle, Package, Clock, AlertTriangle, ChevronDown, ChevronUp, Printer, FileText, Download, Loader2, RotateCcw } from 'lucide-react'
-import { getApiError } from '../../services/api'
+import { getApiError, getMediaUrl } from '../../services/api'
 import { fmtCantidad } from '../../lib/utils'
+import {
+  calcularTasaIvaItem,
+  imprimirOrdenCompraEnIframe,
+  paginarItemsOC,
+} from '../../utils/ocPrintLayout'
 
 const ESTADOS: Record<string, { label: string; color: string }> = {
   BORRADOR:         { label: 'Borrador',    color: 'bg-slate-100 text-slate-600' },
@@ -88,16 +94,28 @@ export function OrdenCompraDetalle() {
     queryFn: getEmpresaConfig,
   })
 
+  const { data: formatosImpresion = [] } = useQuery({
+    queryKey: ['formatos-impresion'],
+    queryFn: getFormatosImpresion,
+  })
+
   const { data: oc, isLoading } = useQuery({
     queryKey: ['orden-compra', id],
     queryFn: () => getOrdenCompra(Number(id)),
   })
+
+  const handleImprimirOC = () => {
+    const element = document.getElementById('printable-voucher')
+    if (!element) return
+    imprimirOrdenCompraEnIframe(element, `Orden de Compra ${oc?.numero || id}`)
+  }
 
   const handleDescargarPDF = async () => {
     const element = document.getElementById('printable-voucher')
     if (!element) return
 
     setIsGeneratingPdf(true)
+    element.classList.add('oc-pdf-export')
     try {
       if (typeof (window as any).html2pdf === 'undefined') {
         await new Promise<void>((resolve, reject) => {
@@ -109,12 +127,26 @@ export function OrdenCompraDetalle() {
         })
       }
 
+      // Esperar a que el navegador aplique el modo sin espaciado entre hojas A4
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      )
+
       const opt = {
-        margin: [8, 8, 8, 8],
+        margin: 0,
         filename: `Orden_Compra_${oc?.numero || id}.pdf`,
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true, logging: false },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          logging: false,
+          width: 794,
+          windowWidth: 794,
+          scrollX: 0,
+          scrollY: 0,
+        },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak: { mode: ['css'], after: '.oc-page-break' },
       }
 
       await (window as any).html2pdf().set(opt).from(element).save()
@@ -122,6 +154,7 @@ export function OrdenCompraDetalle() {
       console.error('Error generando PDF:', err)
       setError('Hubo un inconveniente generando el archivo PDF. Puedes usar la opción Imprimir para Guardar como PDF.')
     } finally {
+      element.classList.remove('oc-pdf-export')
       setIsGeneratingPdf(false)
     }
   }
@@ -276,6 +309,56 @@ export function OrdenCompraDetalle() {
     municipio: '',
     logo: '',
   }
+
+  const formatoCarta = Array.isArray(formatosImpresion)
+    ? formatosImpresion.find((f: any) => f.tipo === 'CARTA')
+    : undefined
+  const mostrarLogoOC = formatoCarta ? formatoCarta.mostrarLogo !== false : true
+  const accentColor = formatoCarta?.colorAcento || '#4F46E5'
+  const logoEmpresaSrc = (() => {
+    const raw = empresaData.logo
+    if (!raw || typeof raw !== 'string') return ''
+    const trimmed = raw.trim()
+    if (!trimmed) return ''
+    if (trimmed.startsWith('data:') || trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed
+    }
+    return getMediaUrl(trimmed, false)
+  })()
+
+  const empresaContactoLine = [
+    empresaData.telefono ? `Tel: ${empresaData.telefono}` : null,
+    empresaData.email || empresaData.correoFacturacion
+      ? `Correo: ${empresaData.email || empresaData.correoFacturacion}`
+      : null,
+    empresaData.direccion ? `Dir: ${empresaData.direccion}` : null,
+    empresaData.municipio ? empresaData.municipio : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  const proveedorDireccion = [oc.proveedor?.direccion, oc.proveedor?.municipio]
+    .filter(Boolean)
+    .join(', ')
+  const proveedorDocCompleto = `${oc.proveedor?.tipoDocumento || 'NIT/CC'}: ${oc.proveedor?.numeroDocumento || 'N/A'}${oc.proveedor?.digitoVerificacion ? `-${oc.proveedor.digitoVerificacion}` : ''}`
+  const fechaEmisionFmt = new Date(oc.fechaEmision).toLocaleDateString('es-CO', {
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  })
+  const fechaEsperadaFmt = oc.fechaEsperada
+    ? new Date(oc.fechaEsperada).toLocaleDateString('es-CO', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      })
+    : null
+
+  const ocPages = paginarItemsOC(oc.items || [], {
+    notas: oc.notas,
+    headerExtraMm: empresaContactoLine.length > 85 ? 5 : 0,
+    proveedorExtraMm: (oc.proveedor?.nombreComercial ? 4 : 0) + (proveedorDireccion.length > 48 ? 4 : 0),
+  })
 
   return (
     <>
@@ -689,25 +772,28 @@ export function OrdenCompraDetalle() {
         </div>
       )}
 
-      {/* Vista de Impresión / Formato Gráfico (Voucher) */}
+      {/* Vista de Impresión / Formato Gráfico Multi-Página A4 */}
       {showPrintPreview && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex flex-col justify-start items-center overflow-y-auto z-50 p-4 md:p-8 select-text print:p-0 print:bg-white print:static print:inset-auto">
-          <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-4 print:shadow-none print:border-none print:my-0 print:max-w-none">
+        <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex flex-col justify-center items-center z-50 p-3 md:p-6 select-text">
+          <div className="w-full max-w-[900px] max-h-[92vh] bg-slate-100 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
             
             {/* Modal Actions Bar */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50 shrink-0 print:hidden">
-              <div className="flex items-center gap-2">
-                <FileText className="text-indigo-600" size={18} />
-                <h3 className="font-extrabold text-slate-800 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 bg-white shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <FileText className="text-indigo-600 shrink-0" size={18} />
+                <h3 className="font-extrabold text-slate-800 text-sm truncate">
                   Formato Gráfico de Orden de Compra (OC)
                 </h3>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 shrink-0">
+                  {ocPages.length} {ocPages.length === 1 ? 'hoja A4' : 'hojas A4'}
+                </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={handleImprimirOC}
                   className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95"
-                  title="Abrir vista de impresión del sistema"
+                  title="Imprimir respetando saltos de página A4"
                 >
                   <Printer size={14} /> Imprimir
                 </button>
@@ -716,7 +802,7 @@ export function OrdenCompraDetalle() {
                   onClick={handleDescargarPDF}
                   disabled={isGeneratingPdf}
                   className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all shadow-md active:scale-95 disabled:opacity-60"
-                  title="Descargar orden como archivo PDF inmediatamente"
+                  title="Descargar orden como archivo PDF multipágina A4"
                 >
                   {isGeneratingPdf ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                   {isGeneratingPdf ? 'Generando PDF...' : 'Descargar PDF'}
@@ -724,209 +810,334 @@ export function OrdenCompraDetalle() {
                 <button
                   type="button"
                   onClick={() => setShowPrintPreview(false)}
-                  className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 hover:bg-slate-100 text-slate-600 rounded-xl text-xs font-bold transition-all"
+                  className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 rounded-xl text-xs font-bold transition-all"
                 >
                   Cerrar
                 </button>
               </div>
             </div>
 
-            {/* Printable Area */}
-            <div id="printable-voucher" className="p-8 md:p-12 bg-white space-y-6 text-slate-800 select-text overflow-y-auto">
-              
-              {/* Header Grid */}
-              <div className="flex justify-between items-start border-b border-slate-200 pb-6 gap-4">
-                <div className="flex items-start gap-4">
-                  {empresaData.logo ? (
-                    <img src={empresaData.logo} alt={empresaData.nombre} className="h-14 max-w-[150px] object-contain rounded" />
-                  ) : (
-                    <div className="h-12 w-12 bg-indigo-600 text-white flex items-center justify-center rounded-xl font-black text-lg shadow-sm">
-                      {empresaData.nombre ? empresaData.nombre.charAt(0).toUpperCase() : 'E'}
-                    </div>
-                  )}
-                  <div className="space-y-1">
-                    <h2 className="text-xl md:text-2xl font-extrabold tracking-tight text-indigo-700 uppercase">
-                      {empresaData.nombre || 'EDATIA S.A.S'}
-                    </h2>
-                    <p className="text-xs text-slate-600 font-medium">
-                      NIT: {formatNit(empresaData.nit, empresaData.digitoVerificacion)} · {getRegimenFiscalLabel(empresaData)}
-                    </p>
-                    <p className="text-xs text-slate-400">
-                      {[
-                        empresaData.telefono ? `Teléfono: ${empresaData.telefono}` : null,
-                        empresaData.email || empresaData.correoFacturacion ? `Correo: ${empresaData.email || empresaData.correoFacturacion}` : null,
-                        empresaData.direccion ? `Dirección: ${empresaData.direccion}` : null,
-                        empresaData.municipio ? empresaData.municipio : null
-                      ].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right space-y-1 shrink-0">
-                  <div className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-lg text-xs font-bold inline-block border border-indigo-150">
-                    ORDEN DE COMPRA
-                  </div>
-                  <h1 className="text-xl font-bold font-mono text-slate-800 mt-1">{oc.numero}</h1>
-                  <p className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">Documento Oficial</p>
-                </div>
-              </div>
+            {/* Viewport con scroll horizontal/vertical limpio para hojas A4 exactas */}
+            <div className="flex-1 overflow-auto p-4 md:p-6 bg-slate-200/80">
+              <div
+                id="printable-voucher"
+                className="oc-sheets-stack mx-auto w-[794px] flex flex-col gap-6"
+              >
+                {ocPages.map((page) => (
+                  <section
+                    key={page.pageNumber}
+                    className={`oc-sheet w-[794px] h-[1121px] bg-white shadow-lg border border-slate-200/90 box-border px-[42px] py-[38px] flex flex-col text-slate-800 overflow-hidden ${
+                      !page.isLastPage ? 'oc-page-break' : ''
+                    }`}
+                  >
+                    {/* Encabezado Oficial (repetido en todas las hojas) */}
+                    <header className="flex justify-between items-start border-b border-slate-200 pb-3.5 mb-3.5 gap-4 shrink-0">
+                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                        {mostrarLogoOC && logoEmpresaSrc ? (
+                          <img
+                            src={logoEmpresaSrc}
+                            alt={empresaData.nombre || 'Logo'}
+                            crossOrigin="anonymous"
+                            className="h-12 max-w-[130px] object-contain rounded shrink-0"
+                          />
+                        ) : (
+                          <div
+                            className="h-11 w-11 text-white flex items-center justify-center rounded-xl font-black text-base shadow-sm shrink-0"
+                            style={{ backgroundColor: accentColor }}
+                          >
+                            {empresaData.nombre ? empresaData.nombre.charAt(0).toUpperCase() : 'E'}
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <h2
+                            className="text-[17px] leading-tight font-extrabold tracking-tight uppercase break-words"
+                            style={{ color: accentColor }}
+                          >
+                            {empresaData.nombre || 'EDATIA S.A.S'}
+                          </h2>
+                          <p className="text-[11px] text-slate-600 font-medium break-words">
+                            NIT: {formatNit(empresaData.nit, empresaData.digitoVerificacion)} · {getRegimenFiscalLabel(empresaData)}
+                          </p>
+                          {empresaContactoLine && (
+                            <p className="text-[10px] text-slate-500 leading-snug break-words">
+                              {empresaContactoLine}
+                            </p>
+                          )}
+                        </div>
+                      </div>
 
-              {/* Informative Columns */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs border-b border-slate-100 pb-6">
-                <div>
-                  <h4 className="font-bold text-slate-400 uppercase tracking-wider text-[10px] mb-2">PROVEEDOR</h4>
-                  <div className="space-y-1 text-slate-600">
-                    <p className="font-bold text-slate-800 text-sm">{oc.proveedor?.nombre}</p>
-                    {oc.proveedor?.nombreComercial && oc.proveedor.nombreComercial !== oc.proveedor.nombre && (
-                      <p className="italic text-xs text-slate-500">({oc.proveedor.nombreComercial})</p>
-                    )}
-                    <p>
-                      <strong>{oc.proveedor?.tipoDocumento || 'NIT/CC'}:</strong>{' '}
-                      {oc.proveedor?.numeroDocumento || 'N/A'}{oc.proveedor?.digitoVerificacion ? `-${oc.proveedor.digitoVerificacion}` : ''}
-                    </p>
-                    <p><strong>Correo:</strong> {oc.proveedor?.email || 'N/A'}</p>
-                    <p><strong>Teléfono:</strong> {oc.proveedor?.telefono || oc.proveedor?.celular || 'N/A'}</p>
-                    {(oc.proveedor?.direccion || oc.proveedor?.municipio) && (
-                      <p><strong>Dirección:</strong> {[oc.proveedor?.direccion, oc.proveedor?.municipio].filter(Boolean).join(', ')}</p>
-                    )}
-                  </div>
-                </div>
-                <div>
-                  <h4 className="font-bold text-slate-400 uppercase tracking-wider text-[10px] mb-2">DETALLE DE ENTREGA</h4>
-                  <div className="space-y-1 text-slate-600">
-                    <p><strong>Bodega Destino:</strong> {oc.bodega?.nombre} ({oc.bodega?.codigo})</p>
-                    <p><strong>Fecha Emisión:</strong> {new Date(oc.fechaEmision).toLocaleDateString('es-CO', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
-                    {oc.fechaEsperada && (
-                      <p><strong>Fecha Esperada:</strong> {new Date(oc.fechaEsperada).toLocaleDateString('es-CO', { day: '2-digit', month: 'long', year: 'numeric' })}</p>
-                    )}
-                    <p><strong>Estado OC:</strong> <span className="font-bold uppercase text-indigo-600">{oc.estado}</span></p>
-                  </div>
-                </div>
-              </div>
+                      <div className="text-right space-y-1 shrink-0 pl-2">
+                        <div
+                          className="px-2.5 py-0.5 rounded-md text-[10px] font-extrabold inline-block border uppercase tracking-wider"
+                          style={{
+                            color: accentColor,
+                            borderColor: `${accentColor}40`,
+                            backgroundColor: `${accentColor}12`,
+                          }}
+                        >
+                          ORDEN DE COMPRA
+                        </div>
+                        <h1 className="text-[17px] font-bold font-mono text-slate-800 leading-tight">
+                          {oc.numero}
+                        </h1>
+                        <p className="text-[9.5px] text-slate-500 uppercase tracking-wider font-bold">
+                          Página {page.pageNumber} de {page.totalPages}
+                        </p>
+                      </div>
+                    </header>
 
-              {/* Items Table */}
-              <div className="space-y-2">
-                <h4 className="font-bold text-slate-400 uppercase tracking-wider text-[10px]">Detalle de Productos Solicitados</h4>
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 border-y border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[9px]">
-                      <th className="py-2.5 px-2 text-left">SKU</th>
-                      <th className="py-2.5 px-2 text-left">Descripción del Producto</th>
-                      <th className="py-2.5 px-2 text-right">Cant.</th>
-                      <th className="py-2.5 px-2 text-right">Costo Unitario</th>
-                      <th className="py-2.5 px-2 text-right">Dcto. %</th>
-                      <th className="py-2.5 px-2 text-right">IVA %</th>
-                      <th className="py-2.5 px-2 text-right">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {oc.items.map((item: any) => {
-                      const cant = parseFloat(String(item.cantidad))
-                      const costo = parseFloat(String(item.costoUnitario))
-                      const dcto = parseFloat(String(item.descuentoPct || 0))
-                      const tasaIva = item.producto?.tipoIva === 'GRAVADO_19' ? 19 : item.producto?.tipoIva === 'GRAVADO_5' ? 5 : 0
-                      return (
-                        <tr key={item.id} className="text-slate-700">
-                          <td className="py-3 px-2 font-mono text-slate-500">{item.variante?.sku || item.producto?.sku}</td>
-                          <td className="py-3 px-2 font-semibold text-slate-800">
-                            {item.producto?.nombre}
-                            {item.variante && (
-                              <span className="ml-1.5 text-xs text-indigo-600 font-normal">
-                                [{item.variante.nombre}]
-                              </span>
+                    {/* Hoja 1: Bloque completo de Proveedor y Entrega */}
+                    {page.isFirstPage ? (
+                      <div className="grid grid-cols-2 gap-5 text-[11px] leading-snug border-b border-slate-200 pb-3.5 mb-3.5 shrink-0">
+                        <div className="min-w-0 break-words">
+                          <h4 className="font-bold text-slate-400 uppercase tracking-wider text-[9.5px] mb-1.5">
+                            PROVEEDOR
+                          </h4>
+                          <div className="space-y-0.5 text-slate-600">
+                            <p className="font-bold text-slate-800 text-[12.5px] break-words">
+                              {oc.proveedor?.nombre}
+                            </p>
+                            {oc.proveedor?.nombreComercial && oc.proveedor.nombreComercial !== oc.proveedor.nombre && (
+                              <p className="italic text-[10.5px] text-slate-500 break-words">
+                                ({oc.proveedor.nombreComercial})
+                              </p>
                             )}
-                          </td>
-                          <td className="py-3 px-2 text-right">{fmtCantidad(cant)}</td>
-                          <td className="py-3 px-2 text-right">{fmt(costo)}</td>
-                          <td className="py-3 px-2 text-right">{dcto > 0 ? `${dcto.toFixed(1)}%` : '0%'}</td>
-                          <td className="py-3 px-2 text-right">{tasaIva}%</td>
-                          <td className="py-3 px-2 text-right font-semibold text-slate-900">{fmt(Number(item.total))}</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                            <p className="break-words">
+                              <strong>{oc.proveedor?.tipoDocumento || 'NIT/CC'}:</strong>{' '}
+                              {oc.proveedor?.numeroDocumento || 'N/A'}
+                              {oc.proveedor?.digitoVerificacion ? `-${oc.proveedor.digitoVerificacion}` : ''}
+                            </p>
+                            <p className="break-words">
+                              <strong>Correo:</strong> {oc.proveedor?.email || 'N/A'}
+                            </p>
+                            <p className="break-words">
+                              <strong>Teléfono:</strong> {oc.proveedor?.telefono || oc.proveedor?.celular || 'N/A'}
+                            </p>
+                            {proveedorDireccion && (
+                              <p className="break-words">
+                                <strong>Dirección:</strong> {proveedorDireccion}
+                              </p>
+                            )}
+                          </div>
+                        </div>
 
-              {/* Totals Block */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-6 border-t border-slate-200">
-                <div className="text-xs text-slate-500 bg-slate-50 p-4 rounded-xl space-y-1">
-                  <h5 className="font-bold text-slate-400 uppercase tracking-widest text-[9px] mb-1">Notas / Observaciones</h5>
-                  <p className="italic">{oc.notas || 'Sin observaciones adicionales en esta orden de compra.'}</p>
-                </div>
-                <div className="space-y-1.5 text-xs text-slate-600 ml-auto w-full max-w-xs">
-                  <div className="flex justify-between">
-                    <span>Subtotal:</span>
-                    <span>{fmt(Number(oc.subtotal))}</span>
-                  </div>
-                  {Number(oc.descuento) > 0 && (
-                    <div className="flex justify-between text-green-600">
-                      <span>Descuento:</span>
-                      <span>-{fmt(Number(oc.descuento))}</span>
+                        <div className="min-w-0 break-words">
+                          <h4 className="font-bold text-slate-400 uppercase tracking-wider text-[9.5px] mb-1.5">
+                            DETALLE DE ENTREGA
+                          </h4>
+                          <div className="space-y-0.5 text-slate-600">
+                            <p className="break-words">
+                              <strong>Bodega Destino:</strong> {oc.bodega?.nombre} ({oc.bodega?.codigo})
+                            </p>
+                            <p>
+                              <strong>Fecha Emisión:</strong> {fechaEmisionFmt}
+                            </p>
+                            {fechaEsperadaFmt && (
+                              <p>
+                                <strong>Fecha Esperada:</strong> {fechaEsperadaFmt}
+                              </p>
+                            )}
+                            <p>
+                              <strong>Estado OC:</strong>{' '}
+                              <span className="font-bold uppercase" style={{ color: accentColor }}>
+                                {oc.estado}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      /* Hojas 2+: Barra compacta de contexto de la OC */
+                      <div className="mb-3.5 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-[10.5px] text-slate-600 shrink-0">
+                        <div className="min-w-0 truncate">
+                          <strong className="text-slate-800">Proveedor:</strong> {oc.proveedor?.nombre || 'N/A'}{' '}
+                          <span className="text-slate-400">({proveedorDocCompleto})</span>
+                          <span className="mx-1.5 text-slate-300">|</span>
+                          <strong className="text-slate-800">Bodega:</strong> {oc.bodega?.nombre || 'N/A'}
+                          <span className="mx-1.5 text-slate-300">|</span>
+                          <strong className="text-slate-800">Emisión:</strong> {fechaEmisionFmt}
+                        </div>
+                        <span
+                          className="shrink-0 font-bold uppercase text-[9px] tracking-wider px-2 py-0.5 rounded border"
+                          style={{
+                            color: accentColor,
+                            borderColor: `${accentColor}35`,
+                            backgroundColor: `${accentColor}10`,
+                          }}
+                        >
+                          Continuación
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Cuerpo principal de la hoja (ítems y/o bloque final) */}
+                    <div className="flex-1 min-h-0 flex flex-col">
+                      {page.items.length > 0 && (
+                        <div className="space-y-1.5">
+                          <h4 className="font-bold text-slate-400 uppercase tracking-wider text-[9.5px]">
+                            {page.isFirstPage
+                              ? 'Detalle de Productos Solicitados'
+                              : 'Detalle de Productos Solicitados (Continuación)'}
+                          </h4>
+                          <table className="w-full table-fixed border-collapse text-[11px]">
+                            <colgroup>
+                              <col style={{ width: '13%' }} />
+                              <col style={{ width: '35%' }} />
+                              <col style={{ width: '8%' }} />
+                              <col style={{ width: '14%' }} />
+                              <col style={{ width: '7%' }} />
+                              <col style={{ width: '7%' }} />
+                              <col style={{ width: '16%' }} />
+                            </colgroup>
+                            <thead>
+                              <tr className="bg-slate-50 border-y border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[8.5px]">
+                                <th className="py-2 px-1.5 text-left">SKU</th>
+                                <th className="py-2 px-1.5 text-left">Descripción del Producto</th>
+                                <th className="py-2 px-1.5 text-right">Cant.</th>
+                                <th className="py-2 px-1.5 text-right">Costo Unit.</th>
+                                <th className="py-2 px-1.5 text-right">Dcto. %</th>
+                                <th className="py-2 px-1.5 text-right">IVA %</th>
+                                <th className="py-2 px-1.5 text-right">Total</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {page.items.map((item: any) => {
+                                const cant = parseFloat(String(item.cantidad))
+                                const costo = parseFloat(String(item.costoUnitario))
+                                const dcto = parseFloat(String(item.descuentoPct || 0))
+                                const tasaIva = calcularTasaIvaItem(item)
+                                return (
+                                  <tr key={item.id} className="text-slate-700 align-top">
+                                    <td className="py-1.5 px-1.5 font-mono text-[10px] text-slate-500 break-words leading-snug">
+                                      {item.variante?.sku || item.producto?.sku || '—'}
+                                    </td>
+                                    <td className="py-1.5 px-1.5 font-semibold text-slate-800 break-words leading-snug">
+                                      {item.producto?.nombre}
+                                      {item.variante && (
+                                        <span className="ml-1 text-[10px] text-indigo-600 font-normal">
+                                          [{item.variante.nombre}]
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="py-1.5 px-1.5 text-right whitespace-nowrap tabular-nums">
+                                      {fmtCantidad(cant)}
+                                    </td>
+                                    <td className="py-1.5 px-1.5 text-right whitespace-nowrap tabular-nums">
+                                      {fmt(costo)}
+                                    </td>
+                                    <td className="py-1.5 px-1.5 text-right whitespace-nowrap tabular-nums">
+                                      {dcto > 0 ? `${dcto.toFixed(1)}%` : '0%'}
+                                    </td>
+                                    <td className="py-1.5 px-1.5 text-right whitespace-nowrap tabular-nums">
+                                      {tasaIva}%
+                                    </td>
+                                    <td className="py-1.5 px-1.5 text-right font-semibold text-slate-900 whitespace-nowrap tabular-nums">
+                                      {fmt(Number(item.total))}
+                                    </td>
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+
+                      {/* Aviso discreto cuando la orden continúa en la hoja siguiente */}
+                      {!page.isLastPage && (
+                        <div className="mt-auto pt-3 text-right text-[10px] italic text-slate-400">
+                          Continúa en la página {page.pageNumber + 1} de {page.totalPages} →
+                        </div>
+                      )}
+
+                      {/* Bloque Final: Notas, Totales y Firmas (solo en la última hoja, nunca cortado) */}
+                      {page.showTotalsAndSignatures && (
+                        <div className="mt-4 space-y-5 shrink-0">
+                          <div className="grid grid-cols-2 gap-4 pt-3.5 border-t border-slate-200 items-start">
+                            <div className="text-[11px] text-slate-500 bg-slate-50 border border-slate-100 p-3 rounded-xl space-y-1 min-w-0 break-words">
+                              <h5 className="font-bold text-slate-400 uppercase tracking-widest text-[8.5px]">
+                                Notas / Observaciones
+                              </h5>
+                              <p className="italic leading-snug whitespace-pre-line break-words">
+                                {oc.notas || 'Sin observaciones adicionales en esta orden de compra.'}
+                              </p>
+                            </div>
+
+                            <div className="space-y-1.5 text-[11px] text-slate-600 ml-auto w-full max-w-[270px] tabular-nums">
+                              <div className="flex justify-between gap-2">
+                                <span>Subtotal:</span>
+                                <span className="font-medium whitespace-nowrap">{fmt(Number(oc.subtotal))}</span>
+                              </div>
+                              {Number(oc.descuento) > 0 && (
+                                <div className="flex justify-between gap-2 text-green-600">
+                                  <span>Descuento:</span>
+                                  <span className="font-medium whitespace-nowrap">-{fmt(Number(oc.descuento))}</span>
+                                </div>
+                              )}
+                              <div className="flex justify-between gap-2">
+                                <span>IVA liquidado:</span>
+                                <span className="font-medium whitespace-nowrap">{fmt(Number(oc.iva))}</span>
+                              </div>
+                              <div className="flex justify-between gap-2 font-extrabold text-slate-900 text-[13px] border-t border-slate-200 pt-2">
+                                <span>Total Orden:</span>
+                                <span className="whitespace-nowrap">{fmt(Number(oc.total))}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Firmas */}
+                          <div className="grid grid-cols-2 gap-10 pt-10 text-center text-[11px] text-slate-500">
+                            <div className="space-y-1 border-t border-dashed border-slate-300 pt-2.5 max-w-[250px] mx-auto w-full">
+                              <p className="font-bold text-slate-700">Autorizado Por (Gerencia/Auditoría)</p>
+                              <p className="text-[9.5px] text-slate-400 truncate">
+                                Usuario: {oc.aprobadoPor?.nombre || oc.aprobadoPor?.usuario || 'N/A'}
+                              </p>
+                              <p className="text-[9.5px] text-slate-400">
+                                Fecha: {oc.fechaAprobacion ? new Date(oc.fechaAprobacion).toLocaleString('es-CO') : 'N/A'}
+                              </p>
+                            </div>
+                            <div className="space-y-1 border-t border-dashed border-slate-300 pt-2.5 max-w-[250px] mx-auto w-full">
+                              <p className="font-bold text-slate-700">Firma Recibido / Proveedor</p>
+                              <p className="text-[9.5px] text-slate-400">Nombre:</p>
+                              <p className="text-[9.5px] text-slate-400">Fecha aceptación:</p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  )}
-                  <div className="flex justify-between">
-                    <span>IVA liquidado:</span>
-                    <span>{fmt(Number(oc.iva))}</span>
-                  </div>
-                  <div className="flex justify-between font-bold text-slate-900 text-sm border-t border-slate-200 pt-2">
-                    <span>Total Orden:</span>
-                    <span>{fmt(Number(oc.total))}</span>
-                  </div>
-                </div>
-              </div>
 
-              {/* Signatures / Audit Log */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-12 pt-16 border-t border-slate-100 text-center text-xs text-slate-500">
-                <div className="space-y-2 border-t border-dashed border-slate-300 pt-4 max-w-xs mx-auto w-full">
-                  <p className="font-bold text-slate-700">Autorizado Por (Gerencia/Auditoría)</p>
-                  <p className="text-[10px] text-slate-400">Usuario: {oc.aprobadoPor?.nombre || oc.aprobadoPor?.usuario || 'N/A'}</p>
-                  <p className="text-[10px] text-slate-400">Fecha: {oc.fechaAprobacion ? new Date(oc.fechaAprobacion).toLocaleString('es-CO') : 'N/A'}</p>
-                </div>
-                <div className="space-y-2 border-t border-dashed border-slate-300 pt-4 max-w-xs mx-auto w-full">
-                  <p className="font-bold text-slate-700">Firma Recibido / Proveedor</p>
-                  <p className="text-[10px] text-slate-400">Nombre:</p>
-                  <p className="text-[10px] text-slate-400">Fecha aceptación:</p>
-                </div>
+                    {/* Pie de Página Fijo (respetado en TODAS las hojas) */}
+                    <footer className="mt-auto pt-2.5 border-t border-slate-200 flex items-center justify-between gap-4 text-[9.5px] text-slate-400 shrink-0">
+                      <div className="min-w-0 truncate">
+                        {empresaData.nombre || 'EDATIA S.A.S'} · NIT {formatNit(empresaData.nit, empresaData.digitoVerificacion)} · Orden de Compra {oc.numero}
+                      </div>
+                      <div className="shrink-0 font-bold text-slate-500 tabular-nums">
+                        Página {page.pageNumber} de {page.totalPages}
+                      </div>
+                    </footer>
+                  </section>
+                ))}
               </div>
-
             </div>
           </div>
 
-          {/* CSS de Impresión Dedicado para evitar solapamientos y ocultar elementos ajenos */}
+          {/* Estilos específicos para exportación exacta a PDF (sin gap ni sombras entre hojas A4) */}
           <style>{`
-            @media print {
-              /* Ocultar toda la interfaz externa del ERP */
-              body * {
-                visibility: hidden !important;
-              }
-              aside, .print\\:hidden, button {
-                display: none !important;
-              }
-              /* Hacer visible única y exclusivamente el voucher de la orden */
-              #printable-voucher, #printable-voucher * {
-                visibility: visible !important;
-              }
-              #printable-voucher {
-                position: absolute !important;
-                left: 0 !important;
-                top: 0 !important;
-                width: 100% !important;
-                margin: 0 !important;
-                padding: 10mm !important;
-                background: white !important;
-                box-shadow: none !important;
-                border: none !important;
-              }
-              thead {
-                display: table-header-group !important;
-              }
-              tr {
-                page-break-inside: avoid !important;
-              }
-              @page {
-                size: portrait;
-                margin: 8mm;
-              }
+            #printable-voucher.oc-pdf-export {
+              width: 794px !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              gap: 0 !important;
+              background: #ffffff !important;
+            }
+            #printable-voucher.oc-pdf-export .oc-sheet {
+              width: 794px !important;
+              height: 1121px !important;
+              min-height: 1121px !important;
+              max-height: 1121px !important;
+              margin: 0 !important;
+              border: none !important;
+              box-shadow: none !important;
+              border-radius: 0 !important;
             }
           `}</style>
         </div>
