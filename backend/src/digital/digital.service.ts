@@ -2412,31 +2412,39 @@ export class DigitalService {
       const slugProducto = p.slug || p.id.toString();
       const productUrl = `${baseUrl}/producto/${slugProducto}`;
 
-      // Imagen principal
-      let mainImg = p.imagen || 'https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?w=700';
-      if (mainImg.startsWith('/')) {
-        mainImg = `${baseUrl}${mainImg}`;
-      } else if (mainImg.startsWith('http://')) {
-        mainImg = mainImg.replace('http://', 'https://');
-      }
+      const normalizeFeedImg = (raw: string): string => {
+        const clean = raw.trim();
+        if (clean.startsWith('/')) return `${baseUrl}${clean}`;
+        if (clean.startsWith('http://')) return clean.replace('http://', 'https://');
+        return clean;
+      };
 
-      // Imágenes adicionales
-      const additionalImgs: string[] = [];
-      const extraList = (p.metadataWeb as any)?.imagenes;
-      if (Array.isArray(extraList)) {
-        for (const img of extraList.slice(0, 10)) {
-          if (typeof img === 'string' && img.trim() && img !== p.imagen) {
-            let fullImg = img.trim();
-            if (fullImg.startsWith('/')) fullImg = `${baseUrl}${fullImg}`;
-            else if (fullImg.startsWith('http://')) fullImg = fullImg.replace('http://', 'https://');
-            additionalImgs.push(fullImg);
+      const extraListRaw = Array.isArray((p.metadataWeb as any)?.imagenes)
+        ? (p.metadataWeb as any).imagenes.filter((img: unknown): img is string => typeof img === 'string' && img.trim().length > 0)
+        : [];
+
+      // Imagen principal sincronizada con la tienda virtual (primera foto web o imagen ERP)
+      const mainImg = normalizeFeedImg(
+        extraListRaw[0] || p.imagen || 'https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?w=700',
+      );
+
+      // Imágenes adicionales deduplicadas (máx. 10)
+      const additionalSet = new Set<string>();
+      for (const candidate of [...extraListRaw, p.imagen]) {
+        if (typeof candidate === 'string' && candidate.trim()) {
+          const fullImg = normalizeFeedImg(candidate);
+          if (fullImg !== mainImg) {
+            additionalSet.add(fullImg);
           }
         }
+        if (additionalSet.size >= 10) break;
       }
+      const additionalImgs = Array.from(additionalSet);
 
       // Stock real desde Control de Existencias
       const stockDisponible = this.calcularStockDisponible(p);
       const availability = stockDisponible > 0 ? 'in stock' : 'out of stock';
+      const inventoryCount = Math.max(0, Math.floor(stockDisponible));
 
       // Marca
       const brandName = p.marca?.nombre || (p.metadataWeb as any)?.marca || nombreTiendaMeta;
@@ -2450,15 +2458,15 @@ export class DigitalService {
       }
 
       const metaTitle = formatMetaTitle(
-        (p.metadataWeb as any)?.tituloWeb || p.nombre,
+        (p.metadataWeb as any)?.nombreWeb || (p.metadataWeb as any)?.tituloWeb || p.nombre,
         p.categoria?.nombre,
       );
-      const googleCategory = inferGoogleProductCategory(categoryTree, p.nombre);
+      const googleCategory = inferGoogleProductCategory(categoryTree, `${p.nombre} ${metaTitle}`);
 
       // Precios
       let priceTags = `<g:price>${precio.toFixed(2)} COP</g:price>`;
       if (precioAnterior && precioAnterior > precio) {
-        priceTags = `<g:price>${precioAnterior.toFixed(2)} COP</g:price>\n        <g:sale_price>${precio.toFixed(2)} COP</g:sale_price>`;
+        priceTags = `<g:price>${precioAnterior.toFixed(2)} COP</g:price>\n      <g:sale_price>${precio.toFixed(2)} COP</g:sale_price>`;
       }
 
       const isHighMargin = isHighMarginProduct(p);
@@ -2480,22 +2488,26 @@ export class DigitalService {
                       ? 'deportes'
                       : 'otros';
 
+      const optionalLines = [
+        ...additionalImgs.map((img) => `      <g:additional_image_link>${xmlEscape(img)}</g:additional_image_link>`),
+      ];
+      const gtinLine = p.codigoBarras ? `\n      <g:gtin>${xmlEscape(p.codigoBarras)}</g:gtin>` : '';
+
       return `    <item>
       <g:id>${xmlEscape(p.sku || String(p.id))}</g:id>
       <g:title><![CDATA[${cleanCdata(metaTitle, 150)}]]></g:title>
       <g:description><![CDATA[${cleanCdata(p.descripcionWeb || p.descripcion || metaTitle, 5000)}]]></g:description>
       <g:link>${xmlEscape(productUrl)}</g:link>
-      <g:image_link>${xmlEscape(mainImg)}</g:image_link>
-${additionalImgs.map((img) => `      <g:additional_image_link>${xmlEscape(img)}</g:additional_image_link>`).join('\n')}
+      <g:image_link>${xmlEscape(mainImg)}</g:image_link>${optionalLines.length > 0 ? '\n' + optionalLines.join('\n') : ''}
       <g:brand><![CDATA[${cleanCdata(brandName, 70)}]]></g:brand>
       <g:condition>new</g:condition>
       <g:availability>${availability}</g:availability>
+      <g:inventory>${inventoryCount}</g:inventory>
       ${priceTags}
       <g:product_type><![CDATA[${cleanCdata(categoryTree, 750)}]]></g:product_type>
       <g:google_product_category><![CDATA[${cleanCdata(googleCategory, 250)}]]></g:google_product_category>
       <g:custom_label_0>${customLabel}</g:custom_label_0>
-      <g:custom_label_1>${customLabel1}</g:custom_label_1>
-${p.codigoBarras ? `      <g:gtin>${xmlEscape(p.codigoBarras)}</g:gtin>` : ''}
+      <g:custom_label_1>${customLabel1}</g:custom_label_1>${gtinLine}
     </item>`;
     }).join('\n');
 
