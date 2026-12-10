@@ -3,8 +3,11 @@ import {
   NotFoundException,
   BadRequestException,
   Logger,
+  OnModuleInit,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { OrderWebhookService } from './order-webhook.service';
 
 export interface CarritoAbandonadoItemDto {
   productoId: number;
@@ -26,10 +29,30 @@ const VISITOR_REGEX = /^[A-Za-z0-9_-]{6,80}$/;
 const ALIADO_REGEX = /^[A-Z0-9_-]{3,32}$/;
 
 @Injectable()
-export class CarritoAbandonadoService {
+export class CarritoAbandonadoService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(CarritoAbandonadoService.name);
+  private intervalRef: ReturnType<typeof setInterval> | null = null;
+  private procesandoAlertas = false;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly orderWebhook: OrderWebhookService,
+  ) {}
+
+  onModuleInit() {
+    this.intervalRef = setInterval(() => {
+      void this.procesarAlertasPendientes();
+    }, 180_000);
+    this.intervalRef.unref?.();
+    this.logger.log('Monitor de alertas WhatsApp para carritos abandonados iniciado (cada 3 min).');
+  }
+
+  onModuleDestroy() {
+    if (this.intervalRef) {
+      clearInterval(this.intervalRef);
+      this.intervalRef = null;
+    }
+  }
 
   private sanitizeText(val: unknown, maxLen: number): string | null {
     if (typeof val !== 'string') return null;
@@ -350,5 +373,202 @@ export class CarritoAbandonadoService {
       ...updated,
       totalEstimado: Number(updated.totalEstimado || 0),
     };
+  }
+
+  private formatCOP(val: number): string {
+    return new Intl.NumberFormat('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      maximumFractionDigits: 0,
+    }).format(Math.round(Number(val) || 0));
+  }
+
+  private buildWhatsAppRescateUrl(
+    carrito: {
+      nombre?: string | null;
+      telefonoNormalizado: string;
+      totalEstimado: any;
+      items: any;
+    },
+    nombreTienda: string,
+  ): string | null {
+    const digits = String(carrito.telefonoNormalizado || '').replace(/\D/g, '');
+    if (digits.length < 10) return null;
+    const waPhone = digits.length === 10 ? `57${digits}` : digits;
+    const itemsArr = Array.isArray(carrito.items) ? carrito.items : [];
+    const itemsText = itemsArr
+      .slice(0, 2)
+      .map(
+        (it: any) =>
+          `${it.cantidad}x ${it.nombre}${it.varianteNombre ? ` (${it.varianteNombre})` : ''}`,
+      )
+      .join(', ');
+    const extra =
+      itemsArr.length > 2 ? ` y ${itemsArr.length - 2} producto(s) más` : '';
+    const saludo = carrito.nombre ? `¡Hola ${carrito.nombre}!` : '¡Hola!';
+    const resumen = itemsText ? `${itemsText}${extra}` : 'unos productos';
+    const msg = `${saludo} 👋 Te escribimos de ${nombreTienda}. Vimos que dejaste ${resumen} en tu bolsa por ${this.formatCOP(Number(carrito.totalEstimado || 0))}. ¿Te quedó alguna duda con el envío o pago contra entrega? Si quieres te ayudamos a apartarlo.`;
+    return `https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(msg)}`;
+  }
+
+  async procesarAlertasPendientes() {
+    if (this.procesandoAlertas) return;
+    this.procesandoAlertas = true;
+
+    try {
+      const rawMin = Number(process.env.CARRITO_ABANDONADO_ALERTA_MINUTOS);
+      const delayMin = Number.isFinite(rawMin)
+        ? Math.min(180, Math.max(5, Math.round(rawMin)))
+        : 15;
+      const rawMinValor = Number(process.env.CARRITO_ABANDONADO_MIN_ALERTA);
+      const minValor =
+        Number.isFinite(rawMinValor) && rawMinValor > 0 ? rawMinValor : 0;
+
+      const now = Date.now();
+      const cutoffOlderThan = new Date(now - delayMin * 60 * 1000);
+      const cutoff24h = new Date(now - 24 * 60 * 60 * 1000);
+
+      const pendientes = await this.prisma.carritoAbandonado.findMany({
+        where: {
+          estado: 'ABANDONADO',
+          alertaEnviadaAt: null,
+          updatedAt: {
+            lte: cutoffOlderThan,
+            gte: cutoff24h,
+          },
+          totalEstimado: { gte: minValor },
+        },
+        orderBy: { updatedAt: 'asc' },
+        take: 20,
+      });
+
+      if (pendientes.length === 0) return;
+
+      const erpBase = (
+        process.env.ERP_URL ||
+        process.env.FRONTEND_URL ||
+        'https://erp.edatia.com'
+      )
+        .trim()
+        .replace(/\/+$/, '');
+      const erpUrl = `${erpBase}/digital/dashboard?tab=carritos`;
+      const configCache = new Map<number, any>();
+
+      for (const c of pendientes) {
+        let config = configCache.get(c.empresaId);
+        if (config === undefined) {
+          config = await this.prisma.configuracionTienda.findUnique({
+            where: { empresaId: c.empresaId },
+            include: { empresa: { select: { nombre: true } } },
+          });
+          configCache.set(c.empresaId, config ?? null);
+        }
+
+        if (!config || !config.activo || !this.orderWebhook.isEnabled(config.slugTienda)) {
+          continue;
+        }
+
+        const claim = await this.prisma.carritoAbandonado.updateMany({
+          where: {
+            id: c.id,
+            estado: 'ABANDONADO',
+            alertaEnviadaAt: null,
+          },
+          data: {
+            alertaEnviadaAt: new Date(),
+          },
+        });
+        if (claim.count === 0) continue;
+
+        const nombreTienda = (
+          config.nombreTienda ||
+          config.empresa?.nombre ||
+          'Mi Tienda Virtual'
+        ).trim();
+        const storeUrl = (config as any).dominioPropio
+          ? `https://${String((config as any).dominioPropio).replace(/^https?:\/\//, '')}`
+          : `https://${config.slugTienda}.edatia.com`;
+
+        const itemsArr = Array.isArray(c.items) ? (c.items as any[]) : [];
+        const itemsWebhook = itemsArr.map((it) => {
+          const cant = Number(it.cantidad || 1);
+          const precio = Number(it.precioUnitario || 0);
+          return {
+            productoId: typeof it.productoId === 'number' ? it.productoId : null,
+            descripcion: it.varianteNombre
+              ? `${it.nombre} (${it.varianteNombre})`
+              : String(it.nombre || 'Producto'),
+            cantidad: cant,
+            precioUnitario: precio,
+            total: Math.round(precio * cant),
+          };
+        });
+
+        const totalEst = Number(c.totalEstimado || 0);
+        const ubicacion =
+          [
+            c.ciudad,
+            c.barrio ? `Barrio ${c.barrio}` : null,
+            c.direccion,
+          ]
+            .filter(Boolean)
+            .join(', ') || null;
+
+        const whatsappRescateUrl = this.buildWhatsAppRescateUrl(c, nombreTienda);
+
+        const res = await this.orderWebhook.send(config.slugTienda, {
+          evento: 'CARRITO_ABANDONADO',
+          tienda: {
+            empresaId: config.empresaId,
+            slug: config.slugTienda,
+            nombre: nombreTienda,
+            whatsappVentas: config.whatsappVentas ?? null,
+            url: storeUrl,
+          },
+          pedido: {
+            id: c.id,
+            numero: `CARRITO-${c.id}`,
+            estado: `Sin confirmar hace ~${delayMin} min`,
+            condicionesPago: null,
+            metodoPago: 'Carrito abandonado',
+            subtotal: totalEst,
+            impuesto: 0,
+            envio: 0,
+            totalProductos: totalEst,
+            totalConEnvio: totalEst,
+            notas: null,
+            erpUrl,
+          },
+          cliente: {
+            nombre: c.nombre || 'Comprador sin nombre',
+            telefono: c.telefono,
+            whatsappClienteUrl: whatsappRescateUrl,
+            email: null,
+            ciudad: c.ciudad || null,
+            direccion: ubicacion,
+          },
+          items: itemsWebhook,
+          aliado: c.codigoAliado
+            ? { nombre: c.codigoAliado, codigoReferido: c.codigoAliado }
+            : null,
+        });
+
+        if (res.sent) {
+          this.logger.log(
+            `Alerta WhatsApp de carrito abandonado enviada: id=${c.id} tienda=${config.slugTienda}`,
+          );
+        } else {
+          this.logger.warn(
+            `Fallo enviando alerta de carrito abandonado id=${c.id} tienda=${config.slugTienda}: ${res.error || 'sin detalle'}`,
+          );
+        }
+      }
+    } catch (err: any) {
+      this.logger.error(
+        `Error procesando alertas de carritos abandonados: ${err?.message || err}`,
+      );
+    } finally {
+      this.procesandoAlertas = false;
+    }
   }
 }

@@ -4,6 +4,7 @@ export type OrderWebhookEvent =
   | 'PEDIDO_WEB_CREADO'
   | 'PAGO_MERCADOPAGO_APROBADO'
   | 'PAGO_MERCADOPAGO_REVISAR'
+  | 'CARRITO_ABANDONADO'
   | 'PRUEBA_WEBHOOK';
 
 export interface OrderWebhookItem {
@@ -67,6 +68,7 @@ const TITULO_EVENTO: Record<OrderWebhookEvent, string> = {
   PEDIDO_WEB_CREADO: '🛍️ *NUEVO PEDIDO WEB*',
   PAGO_MERCADOPAGO_APROBADO: '💳 *PAGO APROBADO (MERCADO PAGO)*',
   PAGO_MERCADOPAGO_REVISAR: '⚠️ *REVISAR PAGO MERCADO PAGO*',
+  CARRITO_ABANDONADO: '🛒 *CARRITO ABANDONADO (POSIBLE VENTA)*',
   PRUEBA_WEBHOOK: '🧪 *PRUEBA DE ALERTA WHATSAPP (EDATIA)*',
 };
 
@@ -124,6 +126,45 @@ export class OrderWebhookService {
   }
 
   buildMensajeWhatsApp(data: OrderWebhookInput): string {
+    if (data.evento === 'CARRITO_ABANDONADO') {
+      const lines: string[] = [
+        TITULO_EVENTO.CARRITO_ABANDONADO,
+        `*Tienda:* ${data.tienda.nombre}`,
+        `*Estado:* ${data.pedido.estado}`,
+        '',
+        `*Cliente:* ${data.cliente.nombre}`,
+      ];
+      if (data.cliente.telefono) {
+        lines.push(`*Teléfono:* ${data.cliente.telefono}`);
+      }
+      const ubicacion = [data.cliente.ciudad, data.cliente.direccion].filter(Boolean).join(' · ');
+      if (ubicacion) {
+        lines.push(`*Ubicación:* ${ubicacion}`);
+      }
+      if (data.items.length > 0) {
+        lines.push('');
+        lines.push('*Dejó en su bolsa:*');
+        for (const it of data.items.slice(0, 10)) {
+          lines.push(`• ${it.cantidad}× ${it.descripcion} (${this.formatCOP(it.total)})`);
+        }
+        if (data.items.length > 10) {
+          lines.push(`• ... y ${data.items.length - 10} producto(s) más`);
+        }
+      }
+      lines.push('');
+      lines.push(`*Total estimado:* ${this.formatCOP(data.pedido.totalConEnvio)}`);
+      if (data.aliado) {
+        lines.push(`*Aliado:* ${data.aliado.nombre} (${data.aliado.codigoReferido})`);
+      }
+      if (data.cliente.whatsappClienteUrl) {
+        lines.push('');
+        lines.push(`💬 *Escribirle al cliente (mensaje listo):*\n${data.cliente.whatsappClienteUrl}`);
+      }
+      lines.push('');
+      lines.push(`👉 *Ver en ERP:* ${data.pedido.erpUrl}`);
+      return lines.join('\n');
+    }
+
     const lines: string[] = [
       TITULO_EVENTO[data.evento],
       `*Tienda:* ${data.tienda.nombre}`,

@@ -216,6 +216,16 @@ export function DigitalDashboard() {
     })
   }, [rawCarritos, subFiltroCarrito, search])
 
+  // Abrir pestaña de Carritos Abandonados si viene ?tab=carritos en la URL
+  const queryTab = searchParams.get('tab')
+  useEffect(() => {
+    if (queryTab !== 'carritos') return
+    setTab('CARRITOS_ABANDONADOS')
+    const next = new URLSearchParams(searchParams)
+    next.delete('tab')
+    setSearchParams(next, { replace: true })
+  }, [queryTab, searchParams, setSearchParams])
+
   // Abrir detalle automáticamente si viene ?pedido=<id> en la URL (ej. desde la campana)
   const queryPedidoId = searchParams.get('pedido')
   useEffect(() => {
@@ -650,8 +660,13 @@ export function DigitalDashboard() {
                           <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${meta.badgeClass}`}>
                             {meta.label}
                           </span>
-                          {c.contactadoAt && (
+                          {c.alertaEnviadaAt && (
                             <p className="text-[10px] text-slate-400 mt-1">
+                              Alerta WA enviada: {formatDateTime(c.alertaEnviadaAt)}
+                            </p>
+                          )}
+                          {c.contactadoAt && (
+                            <p className="text-[10px] text-slate-400 mt-0.5">
                               Contactado: {formatDateTime(c.contactadoAt)}
                             </p>
                           )}

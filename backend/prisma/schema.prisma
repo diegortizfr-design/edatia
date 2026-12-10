@@ -955,6 +955,7 @@ model CarritoAbandonado {
   estado              String    @default("ABANDONADO") // ABANDONADO | CONTACTADO | RECUPERADO | DESCARTADO
   pedidoConvertidoId  Int?
   codigoAliado        String?   @db.VarChar(32)
+  alertaEnviadaAt     DateTime?
   contactadoAt        DateTime?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
@@ -962,6 +963,7 @@ model CarritoAbandonado {
   @@index([empresaId, estado, updatedAt])
   @@index([empresaId, telefonoNormalizado])
   @@index([empresaId, visitorId])
+  @@index([estado, alertaEnviadaAt, updatedAt])
 }
 
 model Bodega {
