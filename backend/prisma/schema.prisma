@@ -322,6 +322,8 @@ model FormatoImpresion {
   empresa       Empresa  @relation(fields: [empresaId], references: [id])
 
   tipo          String   // CARTA | POS_80 | POS_58
+  tamanoHoja    String   @default("CARTA")    // CARTA | A4 | OFICIO | MEDIA_CARTA
+  orientacion   String   @default("VERTICAL") // VERTICAL | HORIZONTAL
   margenSup     Int      @default(10)
   margenInf     Int      @default(10)
   margenIzq     Int      @default(10)

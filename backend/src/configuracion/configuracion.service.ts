@@ -128,7 +128,20 @@ export class ConfiguracionService {
   }
 
   async updateFormato(empresaId: number, tipo: string, dto: any) {
-    const { id, empresaId: _eid, ...data } = dto
+    const { id, empresaId: _eid, ...rawData } = dto || {}
+    const allowedTamanos = ['CARTA', 'A4', 'OFICIO', 'MEDIA_CARTA']
+    const allowedOrientaciones = ['VERTICAL', 'HORIZONTAL']
+    const data: Record<string, any> = { ...rawData }
+    if (data.tamanoHoja !== undefined) {
+      data.tamanoHoja = allowedTamanos.includes(String(data.tamanoHoja).toUpperCase())
+        ? String(data.tamanoHoja).toUpperCase()
+        : 'CARTA'
+    }
+    if (data.orientacion !== undefined) {
+      data.orientacion = allowedOrientaciones.includes(String(data.orientacion).toUpperCase())
+        ? String(data.orientacion).toUpperCase()
+        : 'VERTICAL'
+    }
     return (this.prisma as any).formatoImpresion.upsert({
       where: { empresaId_tipo: { empresaId, tipo } },
       update: data,

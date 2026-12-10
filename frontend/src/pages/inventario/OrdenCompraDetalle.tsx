@@ -10,9 +10,11 @@ import { ArrowLeft, CheckCircle, XCircle, Package, Clock, AlertTriangle, Chevron
 import { getApiError, getMediaUrl } from '../../services/api'
 import { fmtCantidad } from '../../lib/utils'
 import {
-  calcularTasaIvaItem,
+  getPaperSpec,
   imprimirOrdenCompraEnIframe,
+  mmToPx,
   paginarItemsOC,
+  resolveSheetMargins,
 } from '../../utils/ocPrintLayout'
 
 const ESTADOS: Record<string, { label: string; color: string }> = {
@@ -99,6 +101,12 @@ export function OrdenCompraDetalle() {
     queryFn: getFormatosImpresion,
   })
 
+  const formatoCarta = Array.isArray(formatosImpresion)
+    ? formatosImpresion.find((f: any) => f.tipo === 'CARTA')
+    : undefined
+  const paperSpec = getPaperSpec(formatoCarta?.tamanoHoja, formatoCarta?.orientacion)
+  const sheetMargins = resolveSheetMargins(formatoCarta)
+
   const { data: oc, isLoading } = useQuery({
     queryKey: ['orden-compra', id],
     queryFn: () => getOrdenCompra(Number(id)),
@@ -107,7 +115,7 @@ export function OrdenCompraDetalle() {
   const handleImprimirOC = () => {
     const element = document.getElementById('printable-voucher')
     if (!element) return
-    imprimirOrdenCompraEnIframe(element, `Orden de Compra ${oc?.numero || id}`)
+    imprimirOrdenCompraEnIframe(element, `Orden de Compra ${oc?.numero || id}`, paperSpec)
   }
 
   const handleDescargarPDF = async () => {
@@ -127,7 +135,7 @@ export function OrdenCompraDetalle() {
         })
       }
 
-      // Esperar a que el navegador aplique el modo sin espaciado entre hojas A4
+      // Esperar a que el navegador aplique el modo sin espaciado entre hojas
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       )
@@ -140,12 +148,16 @@ export function OrdenCompraDetalle() {
           scale: 2,
           useCORS: true,
           logging: false,
-          width: 794,
-          windowWidth: 794,
+          width: paperSpec.widthPx,
+          windowWidth: paperSpec.widthPx,
           scrollX: 0,
           scrollY: 0,
         },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        jsPDF: {
+          unit: 'mm',
+          format: [paperSpec.widthMm, paperSpec.heightMm],
+          orientation: paperSpec.jsPdfOrientation,
+        },
         pagebreak: { mode: ['css'], after: '.oc-page-break' },
       }
 
@@ -310,11 +322,14 @@ export function OrdenCompraDetalle() {
     logo: '',
   }
 
-  const formatoCarta = Array.isArray(formatosImpresion)
-    ? formatosImpresion.find((f: any) => f.tipo === 'CARTA')
-    : undefined
   const mostrarLogoOC = formatoCarta ? formatoCarta.mostrarLogo !== false : true
   const accentColor = formatoCarta?.colorAcento || '#4F46E5'
+  const sheetPaddingPx = {
+    top: mmToPx(sheetMargins.top),
+    bottom: mmToPx(sheetMargins.bottom),
+    left: mmToPx(sheetMargins.left),
+    right: mmToPx(sheetMargins.right),
+  }
   const logoEmpresaSrc = (() => {
     const raw = empresaData.logo
     if (!raw || typeof raw !== 'string') return ''
@@ -355,6 +370,8 @@ export function OrdenCompraDetalle() {
     : null
 
   const ocPages = paginarItemsOC(oc.items || [], {
+    paperSpec,
+    margins: sheetMargins,
     notas: oc.notas,
     headerExtraMm: empresaContactoLine.length > 85 ? 5 : 0,
     proveedorExtraMm: (oc.proveedor?.nombreComercial ? 4 : 0) + (proveedorDireccion.length > 48 ? 4 : 0),
@@ -772,20 +789,23 @@ export function OrdenCompraDetalle() {
         </div>
       )}
 
-      {/* Vista de Impresión / Formato Gráfico Multi-Página A4 */}
+      {/* Vista de Impresión / Formato Gráfico Multi-Página Dinámico */}
       {showPrintPreview && (
         <div className="fixed inset-0 bg-slate-900/65 backdrop-blur-sm flex flex-col justify-center items-center z-50 p-3 md:p-6 select-text">
-          <div className="w-full max-w-[900px] max-h-[92vh] bg-slate-100 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+          <div className="w-full max-w-[1160px] max-h-[92vh] bg-slate-100 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
             
             {/* Modal Actions Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 bg-white shrink-0">
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
                 <FileText className="text-indigo-600 shrink-0" size={18} />
                 <h3 className="font-extrabold text-slate-800 text-sm truncate">
                   Formato Gráfico de Orden de Compra (OC)
                 </h3>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 shrink-0">
-                  {ocPages.length} {ocPages.length === 1 ? 'hoja A4' : 'hojas A4'}
+                <span
+                  className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 shrink-0"
+                  title="Configurado en Configuración → General → Formatos de Impresión"
+                >
+                  {paperSpec.shortLabel} · {paperSpec.orientacion === 'HORIZONTAL' ? 'Horizontal' : 'Vertical'} · {ocPages.length} {ocPages.length === 1 ? 'hoja' : 'hojas'}
                 </span>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -793,7 +813,7 @@ export function OrdenCompraDetalle() {
                   type="button"
                   onClick={handleImprimirOC}
                   className="flex items-center gap-1.5 px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95"
-                  title="Imprimir respetando saltos de página A4"
+                  title={`Imprimir en formato ${paperSpec.shortLabel} (${paperSpec.widthMm} × ${paperSpec.heightMm} mm)`}
                 >
                   <Printer size={14} /> Imprimir
                 </button>
@@ -802,7 +822,7 @@ export function OrdenCompraDetalle() {
                   onClick={handleDescargarPDF}
                   disabled={isGeneratingPdf}
                   className="flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all shadow-md active:scale-95 disabled:opacity-60"
-                  title="Descargar orden como archivo PDF multipágina A4"
+                  title={`Descargar orden como PDF en formato ${paperSpec.shortLabel}`}
                 >
                   {isGeneratingPdf ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                   {isGeneratingPdf ? 'Generando PDF...' : 'Descargar PDF'}
@@ -817,32 +837,43 @@ export function OrdenCompraDetalle() {
               </div>
             </div>
 
-            {/* Viewport con scroll horizontal/vertical limpio para hojas A4 exactas */}
+            {/* Viewport con scroll horizontal/vertical limpio para hojas exactas según formato configurado */}
             <div className="flex-1 overflow-auto p-4 md:p-6 bg-slate-200/80">
               <div
                 id="printable-voucher"
-                className="oc-sheets-stack mx-auto w-[794px] flex flex-col gap-6"
+                className="oc-sheets-stack mx-auto flex flex-col gap-6"
+                style={{ width: `${paperSpec.widthPx}px` }}
               >
                 {ocPages.map((page) => (
                   <section
                     key={page.pageNumber}
-                    className={`oc-sheet w-[794px] h-[1121px] bg-white shadow-lg border border-slate-200/90 box-border px-[42px] py-[38px] flex flex-col text-slate-800 overflow-hidden ${
+                    className={`oc-sheet bg-white shadow-lg border border-slate-200/90 box-border flex flex-col text-slate-800 overflow-hidden ${
                       !page.isLastPage ? 'oc-page-break' : ''
                     }`}
+                    style={{
+                      width: `${paperSpec.widthPx}px`,
+                      height: `${paperSpec.safeHeightPx}px`,
+                      paddingTop: `${sheetPaddingPx.top}px`,
+                      paddingBottom: `${sheetPaddingPx.bottom}px`,
+                      paddingLeft: `${sheetPaddingPx.left}px`,
+                      paddingRight: `${sheetPaddingPx.right}px`,
+                    }}
                   >
                     {/* Encabezado Oficial (repetido en todas las hojas) */}
-                    <header className="flex justify-between items-start border-b border-slate-200 pb-3.5 mb-3.5 gap-4 shrink-0">
-                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                    <header className={`flex justify-between items-start border-b border-slate-200 gap-4 shrink-0 ${
+                      paperSpec.isCompactSheet ? 'pb-2 mb-2' : 'pb-3.5 mb-3.5'
+                    }`}>
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
                         {mostrarLogoOC && logoEmpresaSrc ? (
                           <img
                             src={logoEmpresaSrc}
                             alt={empresaData.nombre || 'Logo'}
                             crossOrigin="anonymous"
-                            className="h-12 max-w-[130px] object-contain rounded shrink-0"
+                            className={`${paperSpec.isCompactSheet ? 'h-9 max-w-[105px]' : 'h-12 max-w-[130px]'} object-contain rounded shrink-0`}
                           />
                         ) : (
                           <div
-                            className="h-11 w-11 text-white flex items-center justify-center rounded-xl font-black text-base shadow-sm shrink-0"
+                            className={`${paperSpec.isCompactSheet ? 'h-9 w-9 text-sm' : 'h-11 w-11 text-base'} text-white flex items-center justify-center rounded-xl font-black shadow-sm shrink-0`}
                             style={{ backgroundColor: accentColor }}
                           >
                             {empresaData.nombre ? empresaData.nombre.charAt(0).toUpperCase() : 'E'}
@@ -850,25 +881,25 @@ export function OrdenCompraDetalle() {
                         )}
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <h2
-                            className="text-[17px] leading-tight font-extrabold tracking-tight uppercase break-words"
+                            className={`${paperSpec.isCompactSheet ? 'text-[14px]' : 'text-[17px]'} leading-tight font-extrabold tracking-tight uppercase break-words`}
                             style={{ color: accentColor }}
                           >
                             {empresaData.nombre || 'EDATIA S.A.S'}
                           </h2>
-                          <p className="text-[11px] text-slate-600 font-medium break-words">
+                          <p className={`${paperSpec.isCompactSheet ? 'text-[10px]' : 'text-[11px]'} text-slate-600 font-medium break-words`}>
                             NIT: {formatNit(empresaData.nit, empresaData.digitoVerificacion)} · {getRegimenFiscalLabel(empresaData)}
                           </p>
                           {empresaContactoLine && (
-                            <p className="text-[10px] text-slate-500 leading-snug break-words">
+                            <p className={`${paperSpec.isCompactSheet ? 'text-[9px]' : 'text-[10px]'} text-slate-500 leading-snug break-words`}>
                               {empresaContactoLine}
                             </p>
                           )}
                         </div>
                       </div>
 
-                      <div className="text-right space-y-1 shrink-0 pl-2">
+                      <div className="text-right space-y-0.5 shrink-0 pl-2">
                         <div
-                          className="px-2.5 py-0.5 rounded-md text-[10px] font-extrabold inline-block border uppercase tracking-wider"
+                          className="px-2.5 py-0.5 rounded-md text-[9.5px] font-extrabold inline-block border uppercase tracking-wider"
                           style={{
                             color: accentColor,
                             borderColor: `${accentColor}40`,
@@ -877,10 +908,10 @@ export function OrdenCompraDetalle() {
                         >
                           ORDEN DE COMPRA
                         </div>
-                        <h1 className="text-[17px] font-bold font-mono text-slate-800 leading-tight">
+                        <h1 className={`${paperSpec.isCompactSheet ? 'text-[14px]' : 'text-[17px]'} font-bold font-mono text-slate-800 leading-tight`}>
                           {oc.numero}
                         </h1>
-                        <p className="text-[9.5px] text-slate-500 uppercase tracking-wider font-bold">
+                        <p className="text-[9px] text-slate-500 uppercase tracking-wider font-bold">
                           Página {page.pageNumber} de {page.totalPages}
                         </p>
                       </div>
@@ -888,17 +919,19 @@ export function OrdenCompraDetalle() {
 
                     {/* Hoja 1: Bloque completo de Proveedor y Entrega */}
                     {page.isFirstPage ? (
-                      <div className="grid grid-cols-2 gap-5 text-[11px] leading-snug border-b border-slate-200 pb-3.5 mb-3.5 shrink-0">
+                      <div className={`grid grid-cols-2 gap-4 leading-snug border-b border-slate-200 shrink-0 ${
+                        paperSpec.isCompactSheet ? 'text-[10px] pb-2 mb-2' : 'text-[11px] pb-3.5 mb-3.5'
+                      }`}>
                         <div className="min-w-0 break-words">
-                          <h4 className="font-bold text-slate-400 uppercase tracking-wider text-[9.5px] mb-1.5">
+                          <h4 className="font-bold text-slate-400 uppercase tracking-wider text-[9px] mb-1">
                             PROVEEDOR
                           </h4>
                           <div className="space-y-0.5 text-slate-600">
-                            <p className="font-bold text-slate-800 text-[12.5px] break-words">
+                            <p className={`font-bold text-slate-800 break-words ${paperSpec.isCompactSheet ? 'text-[11px]' : 'text-[12.5px]'}`}>
                               {oc.proveedor?.nombre}
                             </p>
                             {oc.proveedor?.nombreComercial && oc.proveedor.nombreComercial !== oc.proveedor.nombre && (
-                              <p className="italic text-[10.5px] text-slate-500 break-words">
+                              <p className="italic text-[10px] text-slate-500 break-words">
                                 ({oc.proveedor.nombreComercial})
                               </p>
                             )}
@@ -922,7 +955,7 @@ export function OrdenCompraDetalle() {
                         </div>
 
                         <div className="min-w-0 break-words">
-                          <h4 className="font-bold text-slate-400 uppercase tracking-wider text-[9.5px] mb-1.5">
+                          <h4 className="font-bold text-slate-400 uppercase tracking-wider text-[9px] mb-1">
                             DETALLE DE ENTREGA
                           </h4>
                           <div className="space-y-0.5 text-slate-600">
@@ -948,7 +981,7 @@ export function OrdenCompraDetalle() {
                       </div>
                     ) : (
                       /* Hojas 2+: Barra compacta de contexto de la OC */
-                      <div className="mb-3.5 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-[10.5px] text-slate-600 shrink-0">
+                      <div className={`${paperSpec.isCompactSheet ? 'mb-2 py-1.5 text-[9.5px]' : 'mb-3.5 py-2 text-[10.5px]'} px-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-slate-600 shrink-0`}>
                         <div className="min-w-0 truncate">
                           <strong className="text-slate-800">Proveedor:</strong> {oc.proveedor?.nombre || 'N/A'}{' '}
                           <span className="text-slate-400">({proveedorDocCompleto})</span>
@@ -958,7 +991,7 @@ export function OrdenCompraDetalle() {
                           <strong className="text-slate-800">Emisión:</strong> {fechaEmisionFmt}
                         </div>
                         <span
-                          className="shrink-0 font-bold uppercase text-[9px] tracking-wider px-2 py-0.5 rounded border"
+                          className="shrink-0 font-bold uppercase text-[8.5px] tracking-wider px-2 py-0.5 rounded border"
                           style={{
                             color: accentColor,
                             borderColor: `${accentColor}35`,
@@ -973,31 +1006,31 @@ export function OrdenCompraDetalle() {
                     {/* Cuerpo principal de la hoja (ítems y/o bloque final) */}
                     <div className="flex-1 min-h-0 flex flex-col">
                       {page.items.length > 0 && (
-                        <div className="space-y-1.5">
-                          <h4 className="font-bold text-slate-400 uppercase tracking-wider text-[9.5px]">
+                        <div className="space-y-1">
+                          <h4 className="font-bold text-slate-400 uppercase tracking-wider text-[9px]">
                             {page.isFirstPage
                               ? 'Detalle de Productos Solicitados'
                               : 'Detalle de Productos Solicitados (Continuación)'}
                           </h4>
-                          <table className="w-full table-fixed border-collapse text-[11px]">
+                          <table className={`w-full table-fixed border-collapse ${paperSpec.isCompactSheet ? 'text-[10px]' : 'text-[11px]'}`}>
                             <colgroup>
                               <col style={{ width: '13%' }} />
-                              <col style={{ width: '35%' }} />
-                              <col style={{ width: '8%' }} />
+                              <col style={{ width: '34%' }} />
+                              <col style={{ width: '7%' }} />
+                              <col style={{ width: '13%' }} />
+                              <col style={{ width: '7%' }} />
+                              <col style={{ width: '12%' }} />
                               <col style={{ width: '14%' }} />
-                              <col style={{ width: '7%' }} />
-                              <col style={{ width: '7%' }} />
-                              <col style={{ width: '16%' }} />
                             </colgroup>
                             <thead>
                               <tr className="bg-slate-50 border-y border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[8.5px]">
-                                <th className="py-2 px-1.5 text-left">SKU</th>
-                                <th className="py-2 px-1.5 text-left">Descripción del Producto</th>
-                                <th className="py-2 px-1.5 text-right">Cant.</th>
-                                <th className="py-2 px-1.5 text-right">Costo Unit.</th>
-                                <th className="py-2 px-1.5 text-right">Dcto. %</th>
-                                <th className="py-2 px-1.5 text-right">IVA %</th>
-                                <th className="py-2 px-1.5 text-right">Total</th>
+                                <th className="py-1.5 px-1.5 text-left">SKU</th>
+                                <th className="py-1.5 px-1.5 text-left">Descripción del Producto</th>
+                                <th className="py-1.5 px-1.5 text-right">Cant.</th>
+                                <th className="py-1.5 px-1.5 text-right">Costo Unit.</th>
+                                <th className="py-1.5 px-1.5 text-right">Dcto. %</th>
+                                <th className="py-1.5 px-1.5 text-right">IVA</th>
+                                <th className="py-1.5 px-1.5 text-right">Total</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
@@ -1005,33 +1038,33 @@ export function OrdenCompraDetalle() {
                                 const cant = parseFloat(String(item.cantidad))
                                 const costo = parseFloat(String(item.costoUnitario))
                                 const dcto = parseFloat(String(item.descuentoPct || 0))
-                                const tasaIva = calcularTasaIvaItem(item)
+                                const ivaGuardado = Number(item.ivaValor || 0)
                                 return (
                                   <tr key={item.id} className="text-slate-700 align-top">
-                                    <td className="py-1.5 px-1.5 font-mono text-[10px] text-slate-500 break-words leading-snug">
+                                    <td className={`${paperSpec.isCompactSheet ? 'py-1' : 'py-1.5'} px-1.5 font-mono text-[9.5px] text-slate-500 break-words leading-snug`}>
                                       {item.variante?.sku || item.producto?.sku || '—'}
                                     </td>
-                                    <td className="py-1.5 px-1.5 font-semibold text-slate-800 break-words leading-snug">
+                                    <td className={`${paperSpec.isCompactSheet ? 'py-1' : 'py-1.5'} px-1.5 font-semibold text-slate-800 break-words leading-snug`}>
                                       {item.producto?.nombre}
                                       {item.variante && (
-                                        <span className="ml-1 text-[10px] text-indigo-600 font-normal">
+                                        <span className="ml-1 text-[9.5px] text-indigo-600 font-normal">
                                           [{item.variante.nombre}]
                                         </span>
                                       )}
                                     </td>
-                                    <td className="py-1.5 px-1.5 text-right whitespace-nowrap tabular-nums">
+                                    <td className={`${paperSpec.isCompactSheet ? 'py-1' : 'py-1.5'} px-1.5 text-right whitespace-nowrap tabular-nums`}>
                                       {fmtCantidad(cant)}
                                     </td>
-                                    <td className="py-1.5 px-1.5 text-right whitespace-nowrap tabular-nums">
+                                    <td className={`${paperSpec.isCompactSheet ? 'py-1' : 'py-1.5'} px-1.5 text-right whitespace-nowrap tabular-nums`}>
                                       {fmt(costo)}
                                     </td>
-                                    <td className="py-1.5 px-1.5 text-right whitespace-nowrap tabular-nums">
+                                    <td className={`${paperSpec.isCompactSheet ? 'py-1' : 'py-1.5'} px-1.5 text-right whitespace-nowrap tabular-nums`}>
                                       {dcto > 0 ? `${dcto.toFixed(1)}%` : '0%'}
                                     </td>
-                                    <td className="py-1.5 px-1.5 text-right whitespace-nowrap tabular-nums">
-                                      {tasaIva}%
+                                    <td className={`${paperSpec.isCompactSheet ? 'py-1' : 'py-1.5'} px-1.5 text-right whitespace-nowrap tabular-nums ${ivaGuardado > 0 ? 'text-slate-700' : 'text-slate-400'}`}>
+                                      {fmt(ivaGuardado)}
                                     </td>
-                                    <td className="py-1.5 px-1.5 text-right font-semibold text-slate-900 whitespace-nowrap tabular-nums">
+                                    <td className={`${paperSpec.isCompactSheet ? 'py-1' : 'py-1.5'} px-1.5 text-right font-semibold text-slate-900 whitespace-nowrap tabular-nums`}>
                                       {fmt(Number(item.total))}
                                     </td>
                                   </tr>
@@ -1044,16 +1077,16 @@ export function OrdenCompraDetalle() {
 
                       {/* Aviso discreto cuando la orden continúa en la hoja siguiente */}
                       {!page.isLastPage && (
-                        <div className="mt-auto pt-3 text-right text-[10px] italic text-slate-400">
+                        <div className="mt-auto pt-2 text-right text-[9.5px] italic text-slate-400">
                           Continúa en la página {page.pageNumber + 1} de {page.totalPages} →
                         </div>
                       )}
 
                       {/* Bloque Final: Notas, Totales y Firmas (solo en la última hoja, nunca cortado) */}
                       {page.showTotalsAndSignatures && (
-                        <div className="mt-4 space-y-5 shrink-0">
-                          <div className="grid grid-cols-2 gap-4 pt-3.5 border-t border-slate-200 items-start">
-                            <div className="text-[11px] text-slate-500 bg-slate-50 border border-slate-100 p-3 rounded-xl space-y-1 min-w-0 break-words">
+                        <div className={`${paperSpec.isCompactSheet ? 'mt-2.5 space-y-3' : 'mt-4 space-y-5'} shrink-0`}>
+                          <div className={`grid grid-cols-2 gap-4 border-t border-slate-200 items-start ${paperSpec.isCompactSheet ? 'pt-2.5' : 'pt-3.5'}`}>
+                            <div className={`${paperSpec.isCompactSheet ? 'text-[10px] p-2.5' : 'text-[11px] p-3'} text-slate-500 bg-slate-50 border border-slate-100 rounded-xl space-y-1 min-w-0 break-words`}>
                               <h5 className="font-bold text-slate-400 uppercase tracking-widest text-[8.5px]">
                                 Notas / Observaciones
                               </h5>
@@ -1062,7 +1095,7 @@ export function OrdenCompraDetalle() {
                               </p>
                             </div>
 
-                            <div className="space-y-1.5 text-[11px] text-slate-600 ml-auto w-full max-w-[270px] tabular-nums">
+                            <div className={`space-y-1 ${paperSpec.isCompactSheet ? 'text-[10px]' : 'text-[11px]'} text-slate-600 ml-auto w-full max-w-[270px] tabular-nums`}>
                               <div className="flex justify-between gap-2">
                                 <span>Subtotal:</span>
                                 <span className="font-medium whitespace-nowrap">{fmt(Number(oc.subtotal))}</span>
@@ -1077,7 +1110,7 @@ export function OrdenCompraDetalle() {
                                 <span>IVA liquidado:</span>
                                 <span className="font-medium whitespace-nowrap">{fmt(Number(oc.iva))}</span>
                               </div>
-                              <div className="flex justify-between gap-2 font-extrabold text-slate-900 text-[13px] border-t border-slate-200 pt-2">
+                              <div className={`flex justify-between gap-2 font-extrabold text-slate-900 border-t border-slate-200 pt-1.5 ${paperSpec.isCompactSheet ? 'text-[11.5px]' : 'text-[13px]'}`}>
                                 <span>Total Orden:</span>
                                 <span className="whitespace-nowrap">{fmt(Number(oc.total))}</span>
                               </div>
@@ -1085,20 +1118,20 @@ export function OrdenCompraDetalle() {
                           </div>
 
                           {/* Firmas */}
-                          <div className="grid grid-cols-2 gap-10 pt-10 text-center text-[11px] text-slate-500">
-                            <div className="space-y-1 border-t border-dashed border-slate-300 pt-2.5 max-w-[250px] mx-auto w-full">
+                          <div className={`grid grid-cols-2 gap-10 text-center text-slate-500 ${paperSpec.isCompactSheet ? 'pt-5 text-[10px]' : 'pt-10 text-[11px]'}`}>
+                            <div className="space-y-0.5 border-t border-dashed border-slate-300 pt-2 max-w-[250px] mx-auto w-full">
                               <p className="font-bold text-slate-700">Autorizado Por (Gerencia/Auditoría)</p>
-                              <p className="text-[9.5px] text-slate-400 truncate">
+                              <p className="text-[9px] text-slate-400 truncate">
                                 Usuario: {oc.aprobadoPor?.nombre || oc.aprobadoPor?.usuario || 'N/A'}
                               </p>
-                              <p className="text-[9.5px] text-slate-400">
+                              <p className="text-[9px] text-slate-400">
                                 Fecha: {oc.fechaAprobacion ? new Date(oc.fechaAprobacion).toLocaleString('es-CO') : 'N/A'}
                               </p>
                             </div>
-                            <div className="space-y-1 border-t border-dashed border-slate-300 pt-2.5 max-w-[250px] mx-auto w-full">
+                            <div className="space-y-0.5 border-t border-dashed border-slate-300 pt-2 max-w-[250px] mx-auto w-full">
                               <p className="font-bold text-slate-700">Firma Recibido / Proveedor</p>
-                              <p className="text-[9.5px] text-slate-400">Nombre:</p>
-                              <p className="text-[9.5px] text-slate-400">Fecha aceptación:</p>
+                              <p className="text-[9px] text-slate-400">Nombre:</p>
+                              <p className="text-[9px] text-slate-400">Fecha aceptación:</p>
                             </div>
                           </div>
                         </div>
@@ -1106,7 +1139,7 @@ export function OrdenCompraDetalle() {
                     </div>
 
                     {/* Pie de Página Fijo (respetado en TODAS las hojas) */}
-                    <footer className="mt-auto pt-2.5 border-t border-slate-200 flex items-center justify-between gap-4 text-[9.5px] text-slate-400 shrink-0">
+                    <footer className="mt-auto pt-2 border-t border-slate-200 flex items-center justify-between gap-4 text-[9px] text-slate-400 shrink-0">
                       <div className="min-w-0 truncate">
                         {empresaData.nombre || 'EDATIA S.A.S'} · NIT {formatNit(empresaData.nit, empresaData.digitoVerificacion)} · Orden de Compra {oc.numero}
                       </div>
@@ -1120,20 +1153,20 @@ export function OrdenCompraDetalle() {
             </div>
           </div>
 
-          {/* Estilos específicos para exportación exacta a PDF (sin gap ni sombras entre hojas A4) */}
+          {/* Estilos específicos para exportación exacta a PDF (sin gap ni sombras entre hojas) */}
           <style>{`
             #printable-voucher.oc-pdf-export {
-              width: 794px !important;
+              width: ${paperSpec.widthPx}px !important;
               margin: 0 !important;
               padding: 0 !important;
               gap: 0 !important;
               background: #ffffff !important;
             }
             #printable-voucher.oc-pdf-export .oc-sheet {
-              width: 794px !important;
-              height: 1121px !important;
-              min-height: 1121px !important;
-              max-height: 1121px !important;
+              width: ${paperSpec.widthPx}px !important;
+              height: ${paperSpec.safeHeightPx}px !important;
+              min-height: ${paperSpec.safeHeightPx}px !important;
+              max-height: ${paperSpec.safeHeightPx}px !important;
               margin: 0 !important;
               border: none !important;
               box-shadow: none !important;

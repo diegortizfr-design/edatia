@@ -8,10 +8,18 @@ import toast from 'react-hot-toast'
 import { getFormatosImpresion, updateFormatoImpresion } from '../../services/erp.service'
 import { getEmpresaConfig, getSucursales } from '../../services/configuracion.service'
 import { getMediaUrl } from '../../services/api'
+import {
+  TAMANOS_HOJA_OPTIONS,
+  getPaperSpec,
+  type TamanoHoja,
+  type OrientacionHoja,
+} from '../../utils/ocPrintLayout'
 
 interface FormatoConfig {
   id?: number
   tipo: 'CARTA' | 'TIRILLA_80' | 'TIRILLA_58'
+  tamanoHoja: TamanoHoja
+  orientacion: OrientacionHoja
   margenSup: number
   margenInf: number
   margenIzq: number
@@ -25,10 +33,12 @@ interface FormatoConfig {
 const DEFAULTS: Record<string, FormatoConfig> = {
   CARTA: {
     tipo: 'CARTA',
-    margenSup: 15,
-    margenInf: 15,
-    margenIzq: 20,
-    margenDer: 20,
+    tamanoHoja: 'CARTA',
+    orientacion: 'VERTICAL',
+    margenSup: 10,
+    margenInf: 10,
+    margenIzq: 11,
+    margenDer: 11,
     mostrarLogo: true,
     colorAcento: '#4F46E5',
     encabezado: 'DOCUMENTO OFICIAL DE FACTURACIÓN',
@@ -36,6 +46,8 @@ const DEFAULTS: Record<string, FormatoConfig> = {
   },
   TIRILLA_80: {
     tipo: 'TIRILLA_80',
+    tamanoHoja: 'CARTA',
+    orientacion: 'VERTICAL',
     margenSup: 5,
     margenInf: 5,
     margenIzq: 3,
@@ -47,6 +59,8 @@ const DEFAULTS: Record<string, FormatoConfig> = {
   },
   TIRILLA_58: {
     tipo: 'TIRILLA_58',
+    tamanoHoja: 'CARTA',
+    orientacion: 'VERTICAL',
     margenSup: 2,
     margenInf: 2,
     margenIzq: 2,
@@ -108,6 +122,8 @@ export function ConfigFormatosImpresion() {
       merged[f.tipo] = {
         id: f.id,
         tipo: f.tipo,
+        tamanoHoja: (f.tamanoHoja as TamanoHoja) ?? DEFAULTS[f.tipo]?.tamanoHoja ?? 'CARTA',
+        orientacion: (f.orientacion as OrientacionHoja) ?? DEFAULTS[f.tipo]?.orientacion ?? 'VERTICAL',
         margenSup: f.margenSup ?? DEFAULTS[f.tipo]?.margenSup,
         margenInf: f.margenInf ?? DEFAULTS[f.tipo]?.margenInf,
         margenIzq: f.margenIzq ?? DEFAULTS[f.tipo]?.margenIzq,
@@ -125,6 +141,8 @@ export function ConfigFormatosImpresion() {
     mutationFn: () => {
       const current = localConfigs[activeFormat]
       return updateFormatoImpresion(activeFormat, {
+        tamanoHoja: current.tamanoHoja,
+        orientacion: current.orientacion,
         margenSup: current.margenSup,
         margenInf: current.margenInf,
         margenIzq: current.margenIzq,
@@ -143,11 +161,24 @@ export function ConfigFormatosImpresion() {
   })
 
   const current = localConfigs[activeFormat]
+  const paperPreviewSpec = getPaperSpec(current?.tamanoHoja, current?.orientacion)
 
   const handleChange = (key: keyof FormatoConfig, value: any) => {
     setLocalConfigs(prev => ({
       ...prev,
       [activeFormat]: { ...prev[activeFormat], [key]: value },
+    }))
+  }
+
+  const handleSelectTamanoHoja = (tamano: TamanoHoja) => {
+    const opt = TAMANOS_HOJA_OPTIONS.find(o => o.value === tamano)
+    setLocalConfigs(prev => ({
+      ...prev,
+      [activeFormat]: {
+        ...prev[activeFormat],
+        tamanoHoja: tamano,
+        orientacion: opt?.defaultOrientacion || 'VERTICAL',
+      },
     }))
   }
 
@@ -191,7 +222,7 @@ export function ConfigFormatosImpresion() {
       {/* Tabs */}
       <div className="flex items-center gap-4 border-b border-slate-200 pb-0.5">
         {[
-          { id: 'CARTA', label: 'Formato Carta PDF', icon: FileText },
+          { id: 'CARTA', label: 'Formato Hoja PDF', icon: FileText },
           { id: 'TIRILLA_80', label: 'Tirilla POS 80mm', icon: Receipt },
           { id: 'TIRILLA_58', label: 'Tirilla POS 58mm', icon: Printer }
         ].map(item => {
@@ -220,7 +251,7 @@ export function ConfigFormatosImpresion() {
           <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
             <Sliders size={16} className="text-indigo-600" />
             <h3 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider">
-              Parámetros — {current.tipo}
+              Parámetros — {activeFormat === 'CARTA' ? `${paperPreviewSpec.shortLabel} (${paperPreviewSpec.orientacion})` : current.tipo}
             </h3>
             {current.id && (
               <span className="ml-auto text-[10px] bg-emerald-50 text-emerald-600 font-bold px-2 py-0.5 rounded-full">
@@ -228,6 +259,66 @@ export function ConfigFormatosImpresion() {
               </span>
             )}
           </div>
+
+          {activeFormat === 'CARTA' && (
+            <div className="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
+                  <FileText size={13} className="text-indigo-600" /> Formato de Hoja y Orientación
+                </h4>
+                <span className="text-[11px] font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded-full">
+                  {paperPreviewSpec.widthMm} × {paperPreviewSpec.heightMm} mm
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Tamaño de Hoja</label>
+                  <select
+                    value={current.tamanoHoja}
+                    onChange={e => handleSelectTamanoHoja(e.target.value as TamanoHoja)}
+                    className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500"
+                  >
+                    {TAMANOS_HOJA_OPTIONS.map(opt => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label} — {opt.dimensionsHint}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold text-slate-500 uppercase">Orientación</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([
+                      { id: 'VERTICAL', label: 'Vertical' },
+                      { id: 'HORIZONTAL', label: 'Horizontal' },
+                    ] as const).map(opt => {
+                      const active = current.orientacion === opt.id
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => handleChange('orientacion', opt.id)}
+                          className={`px-3 py-2.5 rounded-xl text-xs font-bold border transition-all ${
+                            active
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-slate-500 leading-snug">
+                Aplica dinámicamente a la vista previa, impresión y descarga PDF de comprobantes gráficos (Órdenes de Compra y documentos en hoja), ajustando saltos de página, encabezado y pie de página automáticamente.
+              </p>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Márgenes */}
@@ -332,43 +423,53 @@ export function ConfigFormatosImpresion() {
               Vista Previa
             </h4>
             <span className="text-[10px] bg-slate-700 text-slate-300 px-2 py-0.5 rounded font-mono uppercase">
-              {current.tipo}
+              {activeFormat === 'CARTA'
+                ? `${paperPreviewSpec.shortLabel} · ${paperPreviewSpec.orientacion}`
+                : current.tipo}
             </span>
           </div>
 
           {activeFormat === 'CARTA' && (
-            <div className="bg-white text-slate-800 rounded-xl p-6 space-y-4 shadow-lg text-[10px] leading-relaxed max-w-sm mx-auto">
-              <div className="flex justify-between items-start gap-2">
-                <div>
-                  {current.mostrarLogo && (
-                    logoEmpresaSrc ? (
-                      <img src={logoEmpresaSrc} alt={razonSocialPreview} className="h-9 max-w-[110px] object-contain mb-1.5" />
-                    ) : (
-                      <div className="h-6 w-16 bg-slate-100 rounded flex items-center justify-center text-[7px] text-slate-400 font-bold border border-dashed border-slate-200 mb-1">LOGO</div>
-                    )
-                  )}
-                  <div className="font-extrabold text-xs text-slate-900 leading-tight">{razonSocialPreview}</div>
-                  <div className="text-[8px] text-slate-400 leading-tight">NIT: {nitEmpresaPreview}</div>
+            <div
+              className="bg-white text-slate-800 rounded-xl p-5 space-y-3 shadow-lg text-[10px] leading-relaxed mx-auto flex flex-col justify-between transition-all"
+              style={{
+                maxWidth: paperPreviewSpec.orientacion === 'HORIZONTAL' ? '360px' : '270px',
+                aspectRatio: `${paperPreviewSpec.widthMm} / ${paperPreviewSpec.heightMm}`,
+              }}
+            >
+              <div className="space-y-3">
+                <div className="flex justify-between items-start gap-2">
+                  <div className="min-w-0">
+                    {current.mostrarLogo && (
+                      logoEmpresaSrc ? (
+                        <img src={logoEmpresaSrc} alt={razonSocialPreview} className="h-8 max-w-[100px] object-contain mb-1" />
+                      ) : (
+                        <div className="h-6 w-16 bg-slate-100 rounded flex items-center justify-center text-[7px] text-slate-400 font-bold border border-dashed border-slate-200 mb-1">LOGO</div>
+                      )
+                    )}
+                    <div className="font-extrabold text-[11px] text-slate-900 leading-tight truncate">{razonSocialPreview}</div>
+                    <div className="text-[8px] text-slate-400 leading-tight">NIT: {nitEmpresaPreview}</div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="font-bold text-[8.5px]" style={{ color: current.colorAcento }}>DOCUMENTO GRÁFICO</div>
+                    <div className="font-bold text-slate-900 text-[11px]">OC-0014</div>
+                    <div className="text-[7px] text-slate-400 uppercase">{paperPreviewSpec.shortLabel} · Pág 1/1</div>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <div className="font-bold text-[9px]" style={{ color: current.colorAcento }}>FACTURA ELECTRÓNICA</div>
-                  <div className="font-bold text-slate-900 text-xs">FE-1204</div>
+                <div className="border-t border-b border-slate-100 py-1.5 text-[8px] text-slate-500">
+                  <div><strong>Tercero:</strong> PROVEEDOR / CLIENTE S.A.S</div>
+                  <div><strong>Hoja:</strong> {paperPreviewSpec.widthMm} × {paperPreviewSpec.heightMm} mm ({paperPreviewSpec.orientacion.toLowerCase()})</div>
+                </div>
+                <div className="border-t border-slate-100 pt-1.5 text-right text-[8px] space-y-0.5">
+                  <div>Subtotal: $2.000.000</div>
+                  <div>IVA: $380.000</div>
+                  <div className="font-extrabold text-slate-900 text-[9.5px]">Total: $2.380.000</div>
                 </div>
               </div>
-              <div className="border-t border-b border-slate-100 py-2 text-[8px] text-slate-500">
-                <div><strong>Cliente:</strong> CLIENTE DE PRUEBA SAS</div>
-                <div><strong>Fecha:</strong> 2026-05-31</div>
+              <div className="pt-2 border-t border-dashed border-slate-200 text-[7px] text-slate-400 flex items-center justify-between gap-2">
+                <span className="truncate italic">{current.piePagina || razonSocialPreview}</span>
+                <span className="shrink-0 font-bold text-slate-500">Pág. 1 de 1</span>
               </div>
-              <div className="border-t border-slate-100 pt-2 text-right text-[8px] space-y-0.5">
-                <div>Subtotal: $2.000.000</div>
-                <div>IVA (19%): $380.000</div>
-                <div className="font-extrabold text-slate-900 text-[10px]">Total: $2.380.000</div>
-              </div>
-              {current.piePagina && (
-                <div className="pt-3 border-t border-dashed border-slate-200 text-[7px] text-slate-400 text-center leading-tight italic">
-                  {current.piePagina}
-                </div>
-              )}
             </div>
           )}
 
