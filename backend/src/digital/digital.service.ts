@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException, UnauthorizedException, Logger } from '@nestjs/common';
+import { Response } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import { MercadoPagoService } from './mercadopago.service';
 import { OrderWebhookService, OrderWebhookInput } from './order-webhook.service';
@@ -2774,6 +2775,184 @@ ${itemsXml}
     }
 
     return { playUrl: null };
+  }
+
+  private isAllowedVideoHost(rawUrl: string): boolean {
+    try {
+      const u = new URL(rawUrl);
+      if (u.protocol !== 'https:' || u.username || u.password) return false;
+      const host = u.hostname.toLowerCase();
+      return /(^|\.)(tiktokcdn\.com|tiktokcdn-us\.com|tiktokcdn-eu\.com|tiktokcdn-in\.com|tiktokv\.com|tikwm\.com|cloudinary\.com)$/.test(
+        host,
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  async descargarVideoProducto(
+    empresaId: number,
+    productoId: number,
+    index: number,
+    res: Response,
+  ) {
+    const producto = await this.prisma.producto.findFirst({
+      where: { id: productoId, empresaId },
+      select: { id: true, slug: true, nombre: true, metadataWeb: true },
+    });
+    if (!producto) {
+      throw new NotFoundException('Producto no encontrado');
+    }
+
+    const videosRaw = (producto.metadataWeb as any)?.videos;
+    if (!Array.isArray(videosRaw) || index < 0 || index >= videosRaw.length) {
+      throw new NotFoundException('Video no encontrado en este producto');
+    }
+
+    const entry = videosRaw[index];
+    const rawUrl =
+      typeof entry === 'string'
+        ? entry.trim()
+        : typeof entry?.url === 'string'
+          ? entry.url.trim()
+          : '';
+    if (!rawUrl) {
+      throw new NotFoundException('El video no tiene URL válida');
+    }
+
+    let parsedSource: URL;
+    try {
+      parsedSource = new URL(rawUrl);
+    } catch {
+      throw new BadRequestException('URL de video inválida');
+    }
+
+    let mp4Url: string | null = null;
+    if (
+      parsedSource.protocol === 'https:' &&
+      /(^|\.)tiktok\.com$/i.test(parsedSource.hostname)
+    ) {
+      const apiCtrl = new AbortController();
+      const apiTimer = setTimeout(() => apiCtrl.abort(), 15_000);
+      try {
+        const resp = await fetch(
+          `https://www.tikwm.com/api/?url=${encodeURIComponent(rawUrl)}&hd=1`,
+          {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (compatible; EdatiaBot/1.0; +https://edatia.com)',
+            },
+            signal: apiCtrl.signal,
+          },
+        );
+        if (resp.ok) {
+          const json: any = await resp.json();
+          const candidate = json?.data?.hdplay || json?.data?.play;
+          if (json?.code === 0 && typeof candidate === 'string' && candidate.trim()) {
+            mp4Url = candidate.startsWith('/')
+              ? `https://www.tikwm.com${candidate}`
+              : candidate.trim();
+          }
+        }
+      } catch (e: any) {
+        this.logger.warn(
+          `Error resolviendo HD MP4 para producto=${productoId}: ${e?.message || e}`,
+        );
+      } finally {
+        clearTimeout(apiTimer);
+      }
+
+      if (!mp4Url) {
+        const fallback = await this.resolverVideoStream(rawUrl);
+        mp4Url = fallback?.playUrl || null;
+      }
+    } else if (
+      this.isAllowedVideoHost(rawUrl) &&
+      /\.mp4$/i.test(parsedSource.pathname)
+    ) {
+      mp4Url = rawUrl;
+    } else {
+      throw new BadRequestException(
+        'La descarga directa solo está disponible para videos de TikTok o archivos MP4 alojados en CDN permitido.',
+      );
+    }
+
+    if (!mp4Url || !this.isAllowedVideoHost(mp4Url)) {
+      throw new BadRequestException(
+        'No fue posible obtener un origen seguro de descarga para este video.',
+      );
+    }
+
+    const MAX_VIDEO_BYTES = 60 * 1024 * 1024;
+    const dlCtrl = new AbortController();
+    const dlTimer = setTimeout(() => dlCtrl.abort(), 45_000);
+
+    try {
+      let currentUrl = mp4Url;
+      let upstream: globalThis.Response | null = null;
+
+      for (let hop = 0; hop < 3; hop++) {
+        if (!this.isAllowedVideoHost(currentUrl)) {
+          throw new BadRequestException('Redirección hacia origen no permitido');
+        }
+        const resp = await fetch(currentUrl, {
+          redirect: 'manual',
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          },
+          signal: dlCtrl.signal,
+        });
+        if (resp.status >= 300 && resp.status < 400) {
+          const loc = resp.headers.get('location');
+          if (!loc) break;
+          currentUrl = new URL(loc, currentUrl).toString();
+          continue;
+        }
+        upstream = resp;
+        break;
+      }
+
+      if (!upstream || !upstream.ok) {
+        throw new BadRequestException('No se pudo descargar el archivo MP4 desde el proveedor');
+      }
+
+      const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
+      if (
+        contentType &&
+        !contentType.includes('video/') &&
+        !contentType.includes('application/octet-stream')
+      ) {
+        throw new BadRequestException('El recurso devuelto no corresponde a un archivo de video MP4');
+      }
+
+      const contentLen = Number(upstream.headers.get('content-length') || 0);
+      if (Number.isFinite(contentLen) && contentLen > MAX_VIDEO_BYTES) {
+        throw new BadRequestException('El archivo de video excede el límite permitido (60 MB)');
+      }
+
+      const arrayBuf = await upstream.arrayBuffer();
+      if (arrayBuf.byteLength === 0 || arrayBuf.byteLength > MAX_VIDEO_BYTES) {
+        throw new BadRequestException('Tamaño de archivo de video inválido');
+      }
+
+      const baseName =
+        (producto.slug || producto.nombre || 'producto')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 50) || 'producto';
+      const filename = `${baseName}-video-${index + 1}.mp4`;
+
+      res.setHeader('Content-Type', 'video/mp4');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.send(Buffer.from(arrayBuf));
+    } finally {
+      clearTimeout(dlTimer);
+    }
   }
 
   /**

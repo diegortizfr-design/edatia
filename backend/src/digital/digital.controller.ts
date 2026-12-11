@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, Patch, Param, Query, ParseIntPipe, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Query, ParseIntPipe, UseGuards, Request, Res } from '@nestjs/common';
+import { Response } from 'express';
 import { DigitalService } from './digital.service';
 import { AnaliticaService } from './analitica.service';
 import { CarritoAbandonadoService } from './carrito-abandonado.service';
@@ -60,6 +61,16 @@ export class DigitalController {
       req.user.empresaId,
       publicado !== undefined ? { publicado: publicado === 'true' } : undefined,
     );
+  }
+
+  @Get('productos/:id/videos/:index/descargar')
+  descargarVideoProducto(
+    @Request() req: any,
+    @Param('id', ParseIntPipe) id: number,
+    @Param('index', ParseIntPipe) index: number,
+    @Res() res: Response,
+  ) {
+    return this.digitalService.descargarVideoProducto(req.user.empresaId, id, index, res);
   }
 
   @Patch('productos/:id/toggle')

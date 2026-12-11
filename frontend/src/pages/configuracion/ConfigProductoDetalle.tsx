@@ -109,6 +109,7 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
   const [procesandoThumb, setProcesandoThumb] = useState<string | null>(null)
   const [aplicandoLogoThumb, setAplicandoLogoThumb] = useState<string | null>(null)
   const [descargandoThumb, setDescargandoThumb] = useState<string | null>(null)
+  const [descargandoVideoIdx, setDescargandoVideoIdx] = useState<number | null>(null)
   const [previewImgIndex, setPreviewImgIndex] = useState<number | null>(null)
   const initialLogoPref = loadLogoPref()
   const [incluirLogo, setIncluirLogo] = useState<boolean>(initialLogoPref.incluirLogo)
@@ -223,6 +224,39 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
   const removeVideo = (index: number) => {
     const updated = (data.videos || []).filter((_, i) => i !== index)
     setData(prev => ({ ...prev, videos: updated }))
+  }
+
+  const handleDownloadVideo = async (idx: number) => {
+    try {
+      setDescargandoVideoIdx(idx)
+      toast.loading('Descargando MP4 limpio en HD para Meta Ads...', { id: 'video-dl' })
+      const res = await api.get(`/digital/productos/${producto.id}/videos/${idx}/descargar`, {
+        responseType: 'blob',
+        timeout: 60000,
+      })
+      const blob = new Blob([res.data], { type: 'video/mp4' })
+      const url = window.URL.createObjectURL(blob)
+      const safeBase =
+        (data.slug || producto.nombre || 'producto')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 50) || 'producto'
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${safeBase}-video-${idx + 1}.mp4`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.URL.revokeObjectURL(url)
+      toast.success('MP4 limpio descargado ✓ Listo para subir a Meta Ads', { id: 'video-dl' })
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'No se pudo descargar el MP4 de este video', { id: 'video-dl' })
+    } finally {
+      setDescargandoVideoIdx(null)
+    }
   }
 
   const handleGenerarInfoPublicacion = async () => {
@@ -910,7 +944,27 @@ function TabWeb({ producto, refetch, onCompartir }: { producto: any; refetch: ()
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {(esTikTok || /\.mp4(\?|$)/i.test(urlStr)) && (
+                      <button
+                        type="button"
+                        disabled={descargandoVideoIdx === idx || idx >= (Array.isArray(producto.videos) ? producto.videos.length : 0)}
+                        onClick={() => handleDownloadVideo(idx)}
+                        className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                        title={
+                          idx >= (Array.isArray(producto.videos) ? producto.videos.length : 0)
+                            ? 'Guarda el producto primero para descargar el MP4'
+                            : 'Descargar MP4 limpio en HD (sin marca de agua) para subir a Meta Ads'
+                        }
+                      >
+                        {descargandoVideoIdx === idx ? (
+                          <Loader2 size={13} className="animate-spin" />
+                        ) : (
+                          <Download size={13} />
+                        )}
+                        <span>MP4 Ads</span>
+                      </button>
+                    )}
                     <a
                       href={urlStr}
                       target="_blank"
