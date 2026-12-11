@@ -85,7 +85,7 @@ edatia/
 - **URL:** https://erp.edatia.com
 
 ### Manager
-- **Admin Manager:** email `admin@edatia.com` / contraseña `Manager123!`
+- **Admin Manager:** email `admin@edatia.com` (contraseña gestionada en tabla `Colaborador`; inicial configurable por `MANAGER_ADMIN_PASSWORD`)
 - **URL:** https://manager.edatia.com
 - **JWT Secret:** MANAGER_JWT_SECRET en backend/.env
 

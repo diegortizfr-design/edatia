@@ -35,8 +35,6 @@ export class ManagerAuthService implements OnModuleInit {
   async onModuleInit() {
     try {
       const email = 'admin@edatia.com';
-      const managerPassword = process.env.MANAGER_ADMIN_PASSWORD ?? 'Manager123!';
-      const hash = await bcrypt.hash(managerPassword, 12);
 
       let perfilAdmin = await (this.prisma as any).perfilCargo.findFirst({
         where: { nombre: 'Administrador del Sistema' },
@@ -52,23 +50,35 @@ export class ManagerAuthService implements OnModuleInit {
         });
       }
 
-      await (this.prisma as any).colaborador.upsert({
+      const existingAdmin = await (this.prisma as any).colaborador.findUnique({
         where: { email },
-        update: {
-          password: hash,
-          rol: 'ADMIN',
-          activo: true,
-        },
-        create: {
-          email,
-          nombre: 'Administrador Edatia',
-          password: hash,
-          rol: 'ADMIN',
-          activo: true,
-          perfilCargoId: perfilAdmin.id,
-        },
+        select: { id: true },
       });
-      console.log(`✅ [ManagerAuthService] Colaborador admin autosembrado/actualizado: ${email}`);
+
+      if (existingAdmin) {
+        await (this.prisma as any).colaborador.update({
+          where: { email },
+          data: {
+            rol: 'ADMIN',
+            activo: true,
+          },
+        });
+        console.log(`✅ [ManagerAuthService] Colaborador admin verificado (contraseña preservada): ${email}`);
+      } else {
+        const managerPassword = process.env.MANAGER_ADMIN_PASSWORD ?? 'Manager123!';
+        const hash = await bcrypt.hash(managerPassword, 12);
+        await (this.prisma as any).colaborador.create({
+          data: {
+            email,
+            nombre: 'Administrador Edatia',
+            password: hash,
+            rol: 'ADMIN',
+            activo: true,
+            perfilCargoId: perfilAdmin.id,
+          },
+        });
+        console.log(`✅ [ManagerAuthService] Colaborador admin inicial creado: ${email}`);
+      }
     } catch (err) {
       console.error('⚠️ [ManagerAuthService] Error al autosembrar admin colaborador:', err);
     }
