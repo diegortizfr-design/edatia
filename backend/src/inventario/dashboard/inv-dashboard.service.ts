@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { getRangoMesColombia } from '../../common/utils/timezone.util';
 
 @Injectable()
 export class InvDashboardService {
@@ -7,9 +8,8 @@ export class InvDashboardService {
 
   async getKpis(empresaId: number) {
     const ahora = new Date();
-    const inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1);
-    const hace30Dias = new Date(ahora);
-    hace30Dias.setDate(hace30Dias.getDate() - 30);
+    const { inicio: inicioMes } = getRangoMesColombia(ahora);
+    const hace30Dias = new Date(ahora.getTime() - 30 * 24 * 60 * 60 * 1000);
 
     const [
       totalProductos,

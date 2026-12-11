@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { parseFinDiaColombia, parseInicioDiaColombia } from '../../common/utils/timezone.util';
 
 @Injectable()
 export class ReportesService {
@@ -75,12 +76,8 @@ export class ReportesService {
 
     if (params.desde || params.hasta) {
       where.fechaMovimiento = {};
-      if (params.desde) where.fechaMovimiento.gte = new Date(params.desde);
-      if (params.hasta) {
-        const hasta = new Date(params.hasta);
-        hasta.setHours(23, 59, 59, 999);
-        where.fechaMovimiento.lte = hasta;
-      }
+      if (params.desde) where.fechaMovimiento.gte = parseInicioDiaColombia(params.desde);
+      if (params.hasta) where.fechaMovimiento.lte = parseFinDiaColombia(params.hasta);
     }
     if (params.tipo) where.tipo = params.tipo;
     if (params.bodegaId) {

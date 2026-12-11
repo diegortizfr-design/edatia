@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { parseFinDiaColombia, parseInicioDiaColombia } from '../common/utils/timezone.util';
 
 export interface AuditLogData {
   accion: string;
@@ -52,8 +53,8 @@ export class AuditLogService {
 
     if (dateFrom || dateTo) {
       const createdAt: Record<string, Date> = {};
-      if (dateFrom) createdAt['gte'] = new Date(dateFrom);
-      if (dateTo)   createdAt['lte'] = new Date(dateTo + 'T23:59:59.999Z');
+      if (dateFrom) createdAt['gte'] = parseInicioDiaColombia(dateFrom);
+      if (dateTo)   createdAt['lte'] = parseFinDiaColombia(dateTo);
       where['createdAt'] = createdAt;
     }
 

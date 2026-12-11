@@ -4,6 +4,7 @@ import { getVentasPos, anularVentaPos, getCajas, getSesiones, getSesion, sincron
 import { getEmpresaConfig, getMediosPago } from '../../services/configuracion.service'
 import { getFormatosImpresion } from '../../services/erp.service'
 import { imprimirTirillaVentaPos, imprimirTirillaCierrePos } from '../../utils/posTirillaPrint'
+import { getFechaLocalISO } from '../../lib/utils'
 import { Link } from 'react-router-dom'
 import { 
   Search, Printer, Eye, XCircle, Calendar, CreditCard, Banknote, Smartphone, 
@@ -38,11 +39,7 @@ const MONEDAS_CONFIG = [
 
 export function VentasPosList() {
   const qc = useQueryClient()
-  const getLocalDateString = () => {
-    const d = new Date()
-    const tzOffset = d.getTimezoneOffset() * 60000
-    return new Date(d.getTime() - tzOffset).toISOString().split('T')[0]
-  }
+  const getLocalDateString = () => getFechaLocalISO()
 
   // Pestaña principal: Tickets de Venta vs Documentos de Cierre
   const [activeTab, setActiveTab] = useState<'ventas' | 'cierres'>('ventas')
@@ -361,10 +358,8 @@ export function VentasPosList() {
                 <button
                   type="button"
                   onClick={() => {
-                    const d = new Date();
-                    d.setDate(d.getDate() - 7);
-                    const tzOffset = d.getTimezoneOffset() * 60000;
-                    setDesde(new Date(d.getTime() - tzOffset).toISOString().split('T')[0]);
+                    const d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+                    setDesde(getFechaLocalISO(d));
                     setHasta(getLocalDateString());
                   }}
                   className="px-2 py-1 rounded-lg text-[10px] font-bold text-slate-600 hover:text-slate-900 transition-all cursor-pointer"
@@ -374,11 +369,9 @@ export function VentasPosList() {
                 <button
                   type="button"
                   onClick={() => {
-                    const d = new Date();
-                    const tzOffset = d.getTimezoneOffset() * 60000;
-                    const firstDay = new Date(d.getFullYear(), d.getMonth(), 1);
-                    setDesde(new Date(firstDay.getTime() - tzOffset).toISOString().split('T')[0]);
-                    setHasta(getLocalDateString());
+                    const today = getLocalDateString();
+                    setDesde(`${today.slice(0, 7)}-01`);
+                    setHasta(today);
                   }}
                   className="px-2 py-1 rounded-lg text-[10px] font-bold text-slate-600 hover:text-slate-900 transition-all cursor-pointer"
                 >
@@ -486,7 +479,7 @@ export function VentasPosList() {
                           </td>
                           <td className="px-6 py-4 text-slate-500 text-xs">
                             {new Date(v.fecha).toLocaleDateString('es-CO', {
-                              day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+                              day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota'
                             })}
                           </td>
                           <td className="px-6 py-4">
@@ -715,12 +708,12 @@ export function VentasPosList() {
                           </td>
                           <td className="px-6 py-4 text-slate-500 text-xs whitespace-nowrap">
                             {new Date(ses.abiertaAt).toLocaleString('es-CO', {
-                              day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+                              day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota'
                             })}
                           </td>
                           <td className="px-6 py-4 text-slate-500 text-xs whitespace-nowrap">
                             {ses.cerradaAt ? new Date(ses.cerradaAt).toLocaleString('es-CO', {
-                              day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+                              day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota'
                             }) : '—'}
                           </td>
                           <td className="px-6 py-4 text-right font-mono text-slate-600 text-xs">
@@ -818,7 +811,7 @@ export function VentasPosList() {
 
               <div className="flex justify-between text-slate-500">
                 <span>Fecha y Hora:</span>
-                <span className="font-semibold text-slate-800">{new Date(selectedVenta.fecha).toLocaleString('es-CO')}</span>
+                <span className="font-semibold text-slate-800">{new Date(selectedVenta.fecha).toLocaleString('es-CO', { timeZone: 'America/Bogota' })}</span>
               </div>
               <div className="flex justify-between text-slate-500">
                 <span>Cliente:</span>
@@ -984,11 +977,11 @@ export function VentasPosList() {
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Apertura</span>
-                  <span className="font-mono text-slate-700">{new Date(selectedCierre.abiertaAt).toLocaleString('es-CO')}</span>
+                  <span className="font-mono text-slate-700">{new Date(selectedCierre.abiertaAt).toLocaleString('es-CO', { timeZone: 'America/Bogota' })}</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Cierre</span>
-                  <span className="font-mono text-slate-700">{selectedCierre.cerradaAt ? new Date(selectedCierre.cerradaAt).toLocaleString('es-CO') : '—'}</span>
+                  <span className="font-mono text-slate-700">{selectedCierre.cerradaAt ? new Date(selectedCierre.cerradaAt).toLocaleString('es-CO', { timeZone: 'America/Bogota' }) : '—'}</span>
                 </div>
               </div>
 

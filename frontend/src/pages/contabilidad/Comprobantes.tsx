@@ -5,6 +5,7 @@ import {
   anularComprobante, getCuentasAuxiliares,
 } from '../../services/contabilidad.service'
 import { FileText, Plus, Check, X, AlertCircle, Trash2 } from 'lucide-react'
+import { getFechaLocalISO } from '../../lib/utils'
 
 const ESTADO_CFG: Record<string, string> = {
   APROBADO: 'bg-green-100 text-green-700',
@@ -216,7 +217,7 @@ export function Comprobantes() {
 function NuevoComprobanteModal({ onClose, onSuccess }: any) {
   const [tipo, setTipo] = useState('AJ')
   const [concepto, setConcepto] = useState('')
-  const [fecha, setFecha] = useState(new Date().toISOString().split('T')[0])
+  const [fecha, setFecha] = useState(() => getFechaLocalISO())
   const [lineas, setLineas] = useState([
     { cuentaId: 0, cuentaLabel: '', descripcion: '', debito: '', credito: '', terceroNit: '', terceroNombre: '' },
     { cuentaId: 0, cuentaLabel: '', descripcion: '', debito: '', credito: '', terceroNit: '', terceroNombre: '' },

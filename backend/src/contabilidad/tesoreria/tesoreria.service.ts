@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException, OnModuleInit } from
 import { PrismaService } from '../../prisma/prisma.service';
 import { ComprobantesService } from '../comprobantes/comprobantes.service';
 import { AuditoriaErpService } from '../../auditoria-erp/auditoria-erp.service';
+import { parseFinDiaColombia, parseInicioDiaColombia } from '../../common/utils/timezone.util';
 import {
   CreateEgresoDto,
   CreateCajaMenorDto,
@@ -162,12 +163,8 @@ export class TesoreriaService implements OnModuleInit {
     }
     if (params?.desde || params?.hasta) {
       where.fecha = {};
-      if (params.desde) where.fecha.gte = new Date(params.desde);
-      if (params.hasta) {
-        const hastaDate = new Date(params.hasta);
-        hastaDate.setHours(23, 59, 59, 999);
-        where.fecha.lte = hastaDate;
-      }
+      if (params.desde) where.fecha.gte = parseInicioDiaColombia(params.desde);
+      if (params.hasta) where.fecha.lte = parseFinDiaColombia(params.hasta);
     }
     if (params?.query) {
       where.OR = [

@@ -18,6 +18,7 @@ import { ModalCrearProductoRapido } from '../../components/ModalCrearProductoRap
 import { ModalSeleccionarVariantesCompra, SelectedVarianteItem } from '../../components/ModalSeleccionarVariantesCompra'
 import { CurrencyInput } from '../../components/CurrencyInput'
 import { getApiError } from '../../services/api'
+import { getFechaLocalISO } from '../../lib/utils'
 
 interface LineaItem {
   productoId: number
@@ -175,7 +176,7 @@ export function NuevaFcForm() {
   const [proveedorId, setProveedorId] = useState('')
   const [prefijo, setPrefijo] = useState('')
   const [consecutivo, setConsecutivo] = useState('')
-  const [fechaEmision, setFechaEmision] = useState(() => new Date().toISOString().split('T')[0])
+  const [fechaEmision, setFechaEmision] = useState(() => getFechaLocalISO())
   const [ordenCompraId, setOrdenCompraId] = useState('')
   const [recepcionId, setRecepcionId] = useState('')
   const [xmlFile, setXmlFile] = useState<File | null>(null)
@@ -188,7 +189,7 @@ export function NuevaFcForm() {
   const [formaPago, setFormaPago] = useState('CONTADO')
   const [medioPago, setMedioPago] = useState('')
   const [diasCredito, setDiasCredito] = useState(30)
-  const [fechaVencimiento, setFechaVencimiento] = useState(() => new Date().toISOString().split('T')[0])
+  const [fechaVencimiento, setFechaVencimiento] = useState(() => getFechaLocalISO())
 
   const { data: formasPagoList = [] } = useQuery({
     queryKey: ['config-formas-pago'],
@@ -240,11 +241,11 @@ export function NuevaFcForm() {
 
   // Sincronizar fecha de vencimiento según fecha de emisión y días de crédito
   useEffect(() => {
-    const baseDateStr = fechaEmision || new Date().toISOString().split('T')[0]
+    const baseDateStr = fechaEmision || getFechaLocalISO()
     if (esCredito) {
-      const d = new Date(baseDateStr)
+      const d = new Date(`${baseDateStr}T12:00:00-05:00`)
       d.setDate(d.getDate() + Number(diasCredito || 0))
-      setFechaVencimiento(d.toISOString().split('T')[0])
+      setFechaVencimiento(getFechaLocalISO(d))
     } else {
       setFechaVencimiento(baseDateStr)
     }
@@ -812,7 +813,7 @@ export function NuevaFcForm() {
       documentoConfigId: Number(documentoConfigId),
       prefijoProveedor: prefijo || undefined,
       consecutivoProveedor: consecutivo,
-      fechaEmision: fechaEmision || new Date().toISOString().split('T')[0],
+      fechaEmision: fechaEmision || getFechaLocalISO(),
       fechaVencimiento: fechaVencimiento || undefined,
       formaPago,
       medioPago: !esCredito ? (esPagoMixto ? 'MIXTO' : medioPago) : undefined,

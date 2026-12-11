@@ -18,8 +18,9 @@ RUN npm run build
 # ---- Production stage ----
 FROM node:18-alpine
 
-# OpenSSL necesario para que Prisma detecte la versión correcta (OpenSSL 3.x)
-RUN apk add --no-cache openssl
+# OpenSSL para Prisma y tzdata para huso horario oficial America/Bogota (UTC-5)
+RUN apk add --no-cache openssl tzdata
+ENV TZ=America/Bogota
 
 WORKDIR /app
 

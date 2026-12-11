@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { parseFinDiaColombia, parseInicioDiaColombia } from '../common/utils/timezone.util';
 
 export interface AuditoriaErpLogData {
   accion: string;
@@ -93,8 +94,8 @@ export class AuditoriaErpService {
 
     if (from || to) {
       const createdAt: Record<string, Date> = {};
-      if (from) createdAt['gte'] = new Date(from);
-      if (to)   createdAt['lte'] = new Date(`${to}T23:59:59.999Z`);
+      if (from) createdAt['gte'] = parseInicioDiaColombia(from);
+      if (to)   createdAt['lte'] = parseFinDiaColombia(to);
       where['createdAt'] = createdAt;
     }
 

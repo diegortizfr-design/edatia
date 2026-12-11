@@ -73,20 +73,36 @@ export function parseMiles(val: string | null | undefined): string {
 
 
 /**
- * Formatea una fecha de forma legible (ej: 15 May, 2026).
+ * Devuelve 'YYYY-MM-DD' en hora oficial de Colombia (America/Bogota, UTC-5),
+ * evitando el salto de día a las 7:00 p.m. que produce toISOString() en UTC.
+ */
+export function getFechaLocalISO(date: Date = new Date()): string {
+  const shifted = new Date(date.getTime() - 5 * 60 * 60 * 1000);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(shifted.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Formatea una fecha de forma legible (ej: 15 May, 2026) en hora Colombia.
  */
 export function formatDate(date: string | Date | null): string {
   if (!date) return '—';
-  const d = new Date(date);
+  const raw = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())
+    ? `${date.trim()}T12:00:00-05:00`
+    : date;
+  const d = new Date(raw);
   return new Intl.DateTimeFormat('es-CO', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone: 'America/Bogota',
   }).format(d);
 }
 
 /**
- * Formatea una fecha y hora (ej: 15 May, 2026 3:30 PM).
+ * Formatea una fecha y hora (ej: 15 May, 2026 3:30 PM) en hora Colombia.
  */
 export function formatDateTime(date: string | Date | null): string {
   if (!date) return '—';
@@ -98,6 +114,7 @@ export function formatDateTime(date: string | Date | null): string {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
+    timeZone: 'America/Bogota',
   }).format(d);
 }
 

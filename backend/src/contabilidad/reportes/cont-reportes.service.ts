@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { PrismaService } from '../../prisma/prisma.service'
+import { parseFinDiaColombia, parseInicioDiaColombia } from '../../common/utils/timezone.util'
 
 @Injectable()
 export class ContReportesService {
@@ -16,7 +17,7 @@ export class ContReportesService {
         comprobante: {
           empresaId,
           estado: 'APROBADO',
-          fecha: { gte: new Date(desde), lte: new Date(hasta) },
+          fecha: { gte: parseInicioDiaColombia(desde), lte: parseFinDiaColombia(hasta) },
         },
       },
       _sum: { debito: true, credito: true },

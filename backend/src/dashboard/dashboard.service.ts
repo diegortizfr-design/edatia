@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { getRangoHoyColombia } from '../common/utils/timezone.util';
 
 @Injectable()
 export class DashboardService {
   constructor(private prisma: PrismaService) {}
 
   async getBusinessKpis(empresaId: number) {
-    const hoy = new Date();
-    hoy.setHours(0, 0, 0, 0);
+    const { inicio: inicioHoy, fin: finHoy } = getRangoHoyColombia();
 
     const [
       ventasHoyPos,
@@ -15,14 +15,14 @@ export class DashboardService {
       totalClientes,
       sesionesAbiertas,
     ] = await Promise.all([
-      // Ventas POS de hoy
+      // Ventas POS de hoy (hora Colombia UTC-5)
       this.prisma.ventaPos.aggregate({
-        where: { empresaId, fecha: { gte: hoy }, estado: { not: 'ANULADA' } },
+        where: { empresaId, fecha: { gte: inicioHoy, lte: finHoy }, estado: { not: 'ANULADA' } },
         _sum: { total: true },
       }),
-      // Ventas Facturas de hoy
+      // Ventas Facturas de hoy (hora Colombia UTC-5)
       this.prisma.facturaVenta.aggregate({
-        where: { empresaId, fecha: { gte: hoy }, estado: { not: 'ANULADA' } },
+        where: { empresaId, fecha: { gte: inicioHoy, lte: finHoy }, estado: { not: 'ANULADA' } },
         _sum: { total: true },
       }),
       // Clientes totales

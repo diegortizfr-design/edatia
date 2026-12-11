@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { getFechaLocalISO } from '../../lib/utils';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   CreditCard,
@@ -627,7 +628,7 @@ function ModalNuevoEgreso({
   onSuccess: (nuevo: Egreso) => void;
 }) {
   const [documentoConfigId, setDocumentoConfigId] = useState<string>('');
-  const [fecha, setFecha] = useState(new Date().toISOString().split('T')[0]);
+  const [fecha, setFecha] = useState(() => getFechaLocalISO());
   const [terceroId, setTerceroId] = useState<string>('');
   const [beneficiarioNombre, setBeneficiarioNombre] = useState('');
   const [beneficiarioDoc, setBeneficiarioDoc] = useState('');

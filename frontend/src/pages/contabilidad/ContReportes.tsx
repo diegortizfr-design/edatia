@@ -2,15 +2,15 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getBalanceComprobacion, getEstadoResultados, getBalanceGeneral } from '../../services/contabilidad.service'
 import { BarChart2, TrendingUp, Scale, Download, Check, X } from 'lucide-react'
+import { getFechaLocalISO } from '../../lib/utils'
 
 type Tab = 'balance' | 'resultados' | 'general'
 
 const cop = (n: number) =>
   new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(n ?? 0)
 
-const hoy = new Date()
-const primerDiaMes = `${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,'0')}-01`
-const hoyStr = hoy.toISOString().split('T')[0]
+const hoyStr = getFechaLocalISO()
+const primerDiaMes = `${hoyStr.slice(0, 7)}-01`
 
 export function ContReportes() {
   const [tab, setTab] = useState<Tab>('balance')

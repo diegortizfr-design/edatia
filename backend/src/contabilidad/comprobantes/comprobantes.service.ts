@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { PrismaService } from '../../prisma/prisma.service'
 import { PucService } from '../puc/puc.service'
 import { AuditoriaErpService } from '../../auditoria-erp/auditoria-erp.service'
+import { parseFinDiaColombia, parseInicioDiaColombia } from '../../common/utils/timezone.util'
 
 export interface LineaComprobanteDto {
   cuentaId: number
@@ -38,8 +39,8 @@ export class ComprobantesService {
         ...(params?.tipo ? { tipo: params.tipo } : {}),
         ...(params?.desde || params?.hasta ? {
           fecha: {
-            ...(params?.desde ? { gte: new Date(params.desde) } : {}),
-            ...(params?.hasta ? { lte: new Date(params.hasta) } : {}),
+            ...(params?.desde ? { gte: parseInicioDiaColombia(params.desde) } : {}),
+            ...(params?.hasta ? { lte: parseFinDiaColombia(params.hasta) } : {}),
           },
         } : {}),
       },
@@ -172,8 +173,8 @@ export class ComprobantesService {
           estado: 'APROBADO',
           ...(desde || hasta ? {
             fecha: {
-              ...(desde ? { gte: new Date(desde) } : {}),
-              ...(hasta ? { lte: new Date(hasta) } : {}),
+              ...(desde ? { gte: parseInicioDiaColombia(desde) } : {}),
+              ...(hasta ? { lte: parseFinDiaColombia(hasta) } : {}),
             },
           } : {}),
         },

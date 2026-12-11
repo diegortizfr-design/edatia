@@ -9,6 +9,7 @@ import {
 import { getProductos, getBodegas, getStock } from '../../services/inventario.service'
 import { getDocumentosConfig, incrementarConsecutivo, getFormasPago, getMediosPago } from '../../services/configuracion.service'
 import { getVendedores } from '../../services/erp.service'
+import { getFechaLocalISO } from '../../lib/utils'
 
 function fmt(n: number) {
   return new Intl.NumberFormat('es-CO', {
@@ -359,7 +360,7 @@ export function FacturaForm() {
         const days = Number(clienteFull.plazoCredito || 30)
         const limitDate = new Date()
         limitDate.setDate(limitDate.getDate() + days)
-        setFechaVencimiento(limitDate.toISOString().slice(0, 10))
+        setFechaVencimiento(getFechaLocalISO(limitDate))
       } else {
         setFormaPago(fpCli || 'CONTADO')
         setFechaVencimiento('')
@@ -392,7 +393,7 @@ export function FacturaForm() {
     }
     setClienteId(cId)
     setClienteQ(cName)
-    setFecha(new Date().toISOString().slice(0, 10))
+    setFecha(getFechaLocalISO())
     setLines([LINE_DEFAULT()])
   }
 
@@ -408,7 +409,7 @@ export function FacturaForm() {
         setClienteId(String(p.clienteId))
         setClienteQ(p.cliente?.nombre ?? '')
         setBodegaId(String(p.bodegaId))
-        setFecha(new Date().toISOString().slice(0, 10))
+        setFecha(getFechaLocalISO())
         setPedidoId(p.id)
         setPedidoNumero(p.numero)
         if (p.items?.length) {
@@ -563,7 +564,7 @@ export function FacturaForm() {
       fecha,
       formaPago,
       medioPago,
-      fechaVencimiento: exigeVencimiento ? (fechaVencimiento || fecha) : (fecha || new Date().toISOString().split('T')[0]),
+      fechaVencimiento: exigeVencimiento ? (fechaVencimiento || fecha) : (fecha || getFechaLocalISO()),
       notas: notas || undefined,
       vendedorNombre: vendedorNombre || undefined,
       vendedorId: vendedorId ? Number(vendedorId) : undefined,
@@ -1233,7 +1234,7 @@ export function FacturaForm() {
                         if (isCred && !fechaVencimiento) {
                           const d = new Date()
                           d.setDate(d.getDate() + Number(clienteFull?.plazoCredito || 30))
-                          setFechaVencimiento(d.toISOString().slice(0, 10))
+                          setFechaVencimiento(getFechaLocalISO(d))
                         }
                       }}
                       className="w-full p-2.5 border border-slate-200 rounded-lg text-xs bg-white outline-none focus:ring-1 focus:ring-indigo-100"

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import { getFechaColombiaISO, getHoraColombiaDIAN } from '../../common/utils/timezone.util'
 
 // Mapa de tipos de IVA → código DIAN y porcentaje
 const IVA_MAP: Record<string, { pct: number; code: string }> = {
@@ -38,8 +39,8 @@ export class UblService {
     const ambiente = config.ambiente === 'PRODUCCION' ? '1' : '2'
     const profileExecId = ambiente
     const now = new Date(factura.fecha)
-    const fecFac = now.toISOString().split('T')[0]
-    const horFac = now.toTimeString().split(' ')[0] + '-05:00'
+    const fecFac = getFechaColombiaISO(now)
+    const horFac = getHoraColombiaDIAN(now)
 
     const fmt = (n: number | string) => Number(n).toFixed(2)
     const nitOFE = empresa.nit.replace(/[^0-9]/g, '').replace(/-.*/, '')

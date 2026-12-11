@@ -8,6 +8,12 @@ import { calcularItem, calcularTotales } from '../cotizaciones/cotizaciones.serv
 import { AuditoriaErpService } from '../../auditoria-erp/auditoria-erp.service'
 
 import { RecibosService } from '../recibos/recibos.service'
+import {
+  getFechaColombiaISO,
+  getHoraColombiaDIAN,
+  parseFinDiaColombia,
+  parseInicioDiaColombia,
+} from '../../common/utils/timezone.util'
 
 const INCLUDE_FULL = {
   cliente: true,
@@ -44,8 +50,8 @@ export class FacturasService {
         ...(params?.estado ? { estado: params.estado } : {}),
         ...(params?.desde || params?.hasta ? {
           fecha: {
-            ...(params.desde ? { gte: new Date(params.desde) } : {}),
-            ...(params.hasta ? { lte: new Date(params.hasta) } : {}),
+            ...(params.desde ? { gte: parseInicioDiaColombia(params.desde) } : {}),
+            ...(params.hasta ? { lte: parseFinDiaColombia(params.hasta) } : {}),
           },
         } : {}),
       },
@@ -432,8 +438,8 @@ export class FacturasService {
       const ambiente = config.ambiente === 'PRODUCCION' ? '1' : '2'
       const numFac = `${prefijoDIAN}${numeroDIAN}`
       const now = new Date()
-      const fecFac = now.toISOString().split('T')[0]
-      const horFac = now.toTimeString().split(' ')[0] + '-05:00'
+      const fecFac = getFechaColombiaISO(now)
+      const horFac = getHoraColombiaDIAN(now)
 
       cufe = this.cufeService.calcularCufe({
         numFac,

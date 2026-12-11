@@ -6,6 +6,7 @@ import {
   getClientes, getCotizacion, createCotizacion, createFactura,
 } from '../../services/ventas.service'
 import { getProductos, getBodegas } from '../../services/inventario.service'
+import { getFechaLocalISO } from '../../lib/utils'
 
 function fmt(n: number) {
   return new Intl.NumberFormat('es-CO', {
@@ -66,7 +67,7 @@ export function CotizacionForm() {
   const [clienteId, setClienteId] = useState('')
   const [clienteQ, setClienteQ] = useState('')
   const [bodegaId, setBodegaId] = useState('')
-  const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10))
+  const [fecha, setFecha] = useState(() => getFechaLocalISO())
   const [fechaVencimiento, setFechaVencimiento] = useState('')
   const [validezDias, setValidezDias] = useState('30')
   const [notas, setNotas] = useState('')
@@ -126,7 +127,7 @@ export function CotizacionForm() {
     mutationFn: (cot: any) => createFactura({
       clienteId: cot.clienteId,
       bodegaId: cot.bodegaId,
-      fecha: new Date().toISOString().slice(0, 10),
+      fecha: getFechaLocalISO(),
       formaPago: 'CONTADO',
       medioPago: 'EFECTIVO',
       notas: `Generada desde cotización ${cot.numero}`,

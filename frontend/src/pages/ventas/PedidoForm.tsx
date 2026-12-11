@@ -7,6 +7,7 @@ import {
 } from '../../services/ventas.service'
 import { getProductos, getBodegas } from '../../services/inventario.service'
 import { getDocumentosConfig, incrementarConsecutivo } from '../../services/configuracion.service'
+import { getFechaLocalISO } from '../../lib/utils'
 
 function fmt(n: number) {
   return new Intl.NumberFormat('es-CO', {
@@ -71,7 +72,7 @@ export function PedidoForm() {
   const [clienteId, setClienteId] = useState('')
   const [clienteQ, setClienteQ] = useState('')
   const [bodegaId, setBodegaId] = useState('')
-  const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10))
+  const [fecha, setFecha] = useState(() => getFechaLocalISO())
   const [fechaVencimiento, setFechaVencimiento] = useState('')
   const [notas, setNotas] = useState('')
   const [condicionesPago, setCondicionesPago] = useState('')

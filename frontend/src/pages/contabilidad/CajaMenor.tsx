@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { getFechaLocalISO } from '../../lib/utils';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Coins,
@@ -636,7 +637,7 @@ function ModalNuevoGastoMenor({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [fecha, setFecha] = useState(new Date().toISOString().split('T')[0]);
+  const [fecha, setFecha] = useState(() => getFechaLocalISO());
   const [numeroRecibo, setNumeroRecibo] = useState('');
   const [beneficiario, setBeneficiario] = useState('');
   const [beneficiarioDoc, setBeneficiarioDoc] = useState('');
@@ -894,7 +895,7 @@ function ModalReembolsoCajaMenor({
   onClose: () => void;
   onSuccess: (reem: any) => void;
 }) {
-  const [fecha, setFecha] = useState(new Date().toISOString().split('T')[0]);
+  const [fecha, setFecha] = useState(() => getFechaLocalISO());
   const [origenCajaBancoId, setOrigenCajaBancoId] = useState<string>(
     cajasBancos.length > 0 ? String(cajasBancos[0].id) : ''
   );

@@ -4,6 +4,12 @@ import { Decimal } from '@prisma/client/runtime/library'
 
 import { ComprobantesService } from '../contabilidad/comprobantes/comprobantes.service'
 import { MovimientosService } from '../inventario/movimientos/movimientos.service'
+import {
+  getColombiaDateParts,
+  getRangoHoyColombia,
+  parseFinDiaColombia,
+  parseInicioDiaColombia,
+} from '../common/utils/timezone.util'
 
 @Injectable()
 export class PosService implements OnModuleInit {
@@ -211,8 +217,8 @@ export class PosService implements OnModuleInit {
     }
     if (desde || hasta) {
       const dateFilter: any = {}
-      if (desde) dateFilter.gte = new Date(`${desde}T00:00:00.000Z`)
-      if (hasta) dateFilter.lte = new Date(`${hasta}T23:59:59.999Z`)
+      if (desde) dateFilter.gte = parseInicioDiaColombia(desde)
+      if (hasta) dateFilter.lte = parseFinDiaColombia(hasta)
       where.OR = [
         { cerradaAt: dateFilter },
         { abiertaAt: dateFilter },
@@ -706,18 +712,8 @@ export class PosService implements OnModuleInit {
     
     if (desde || hasta) {
       where.fecha = {}
-      if (desde) {
-        // Asegurar que abarque desde las 00:00:00 en zona horaria local (-05:00 Colombia) o ISO
-        const dStr = desde.includes('T') ? desde : `${desde}T00:00:00-05:00`
-        const d = new Date(dStr)
-        where.fecha.gte = isNaN(d.getTime()) ? new Date(desde) : d
-      }
-      if (hasta) {
-        // Asegurar que abarque hasta las 23:59:59.999 en zona horaria local (-05:00 Colombia) o ISO
-        const hStr = hasta.includes('T') ? hasta : `${hasta}T23:59:59.999-05:00`
-        const h = new Date(hStr)
-        where.fecha.lte = isNaN(h.getTime()) ? new Date(hasta) : h
-      }
+      if (desde) where.fecha.gte = parseInicioDiaColombia(desde)
+      if (hasta) where.fecha.lte = parseFinDiaColombia(hasta)
     }
 
     // Auto-reparar ventas completadas que hayan quedado sin comprobante contable o recibo de caja
@@ -1218,9 +1214,7 @@ export class PosService implements OnModuleInit {
   // ─── Dashboard POS ───────────────────────────────────────────────────────────
 
   async getDashboard(empresaId: number) {
-    const hoy = new Date()
-    const desde = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())
-    const hasta = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1)
+    const { inicio: desde, siguienteDia: hasta } = getRangoHoyColombia()
 
     const [sesionesAbiertas, ventasHoy, cajas] = await Promise.all([
       this.prisma.sesionCaja.findMany({
@@ -2115,10 +2109,9 @@ export class PosService implements OnModuleInit {
       }
     }
 
-    // Crear o asegurar período contable
+    // Crear o asegurar período contable en zona horaria oficial Colombia (UTC-5)
     const fecha = new Date(venta.fecha)
-    const anio = fecha.getFullYear()
-    const mes = fecha.getMonth() + 1
+    const { year: anio, month: mes } = getColombiaDateParts(fecha)
 
     const periodo = await tx.periodoContable.upsert({
       where: { empresaId_anio_mes: { empresaId, anio, mes } },
