@@ -87,7 +87,7 @@ export function ProductCard({ product, onAddToCart, onViewDetails, onShare, prio
 
           <div className="flex items-center gap-1 shrink-0">
             {product.videos && product.videos.length > 0 && (
-              <span className="bg-black/75 backdrop-blur-xs text-white font-extrabold text-[8px] sm:text-[9px] px-1.5 py-0.5 rounded-full shadow-xs flex items-center gap-1">
+              <span className="bg-gradient-to-r from-rose-500 to-pink-500 text-white font-extrabold text-[8px] sm:text-[9px] px-2 py-0.5 rounded-full shadow-xs flex items-center gap-1">
                 <Play size={8} fill="currentColor" />
                 <span>Video</span>
               </span>
