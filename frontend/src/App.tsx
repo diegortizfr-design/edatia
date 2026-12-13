@@ -100,6 +100,10 @@ import { CajasBancosList } from './pages/contabilidad/CajasBancosList'
 import { EgresosGastos } from './pages/contabilidad/EgresosGastos'
 import { CajaMenor } from './pages/contabilidad/CajaMenor'
 
+// ── Reportes ──
+import { ReportesHub } from './pages/reportes/ReportesHub'
+import { ReporteComprasVentas } from './pages/reportes/ReporteComprasVentas'
+
 function P({ children }: { children: React.ReactNode }) {
   return (
     <ProtectedRoute>
@@ -254,6 +258,11 @@ function App() {
         <Route path="/contabilidad/tesoreria/caja-menor" element={<P><CajaMenor /></P>} />
         <Route path="/contabilidad/tesoreria/pagos" element={<Navigate to="/contabilidad/tesoreria/egresos" replace />} />
         <Route path="/contabilidad/tesoreria/saldos" element={<P><CajasBancosList /></P>} />
+
+        {/* ── Reportes ── */}
+        <Route path="/reportes" element={<P><ReportesHub /></P>} />
+        <Route path="/reportes/inventario/compras-vs-ventas" element={<P><ReporteComprasVentas /></P>} />
+        <Route path="/reportes/:seccion" element={<P><ReportesHub /></P>} />
 
         <Route path="/404" element={<NotFound />} />
         <Route path="*" element={<Navigate to="/404" replace />} />

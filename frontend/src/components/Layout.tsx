@@ -101,6 +101,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     configProductos: location.pathname.startsWith('/configuracion/productos'),
     seguridad: location.pathname.startsWith('/seguridad'),
     terceros: location.pathname.startsWith('/configuracion/terceros'),
+    reportes: location.pathname.startsWith('/reportes'),
   })
 
   // Auto-colapsar menú al cambiar de ruta para priorizar el área de visualización
@@ -264,6 +265,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </NavGroup>
             )}
           </div>
+
+          {(hasModule('inventario') || hasModule('ventas') || hasModule('contable')) && (
+            <div className="py-2">
+              {!collapsed && <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">Análisis</p>}
+              <NavGroup label="Reportes" icon={<BarChart2 size={18} />} isCollapsed={collapsed} isOpen={openGroups.reportes} onClick={() => toggleGroup('reportes')}>
+                <NavItem to="/reportes" icon={<LayoutDashboard size={14}/>} label="Todos los reportes" isCollapsed={collapsed} end />
+                {hasModule('inventario') && (
+                  <NavItem to="/reportes/inventario" icon={<Package size={14}/>} label="Inventario" isCollapsed={collapsed} />
+                )}
+                {hasModule('ventas') && (
+                  <NavItem to="/reportes/facturacion" icon={<Receipt size={14}/>} label="Facturación" isCollapsed={collapsed} />
+                )}
+                {hasModule('contable') && (
+                  <NavItem to="/reportes/contables" icon={<Calculator size={14}/>} label="Contables" isCollapsed={collapsed} />
+                )}
+              </NavGroup>
+            </div>
+          )}
 
           {hasModule('contable') && (
             <div className="py-2">
