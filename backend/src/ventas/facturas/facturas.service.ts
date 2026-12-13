@@ -9,6 +9,7 @@ import { AuditoriaErpService } from '../../auditoria-erp/auditoria-erp.service'
 
 import { RecibosService } from '../recibos/recibos.service'
 import {
+  getColombiaDateParts,
   getFechaColombiaISO,
   getHoraColombiaDIAN,
   parseFinDiaColombia,
@@ -76,6 +77,17 @@ export class FacturasService {
   }
 
   async create(dto: CreateFacturaDto, empresaId: number, usuarioId: number) {
+    if (!Array.isArray(dto.items) || dto.items.length === 0) {
+      throw new BadRequestException('Debe agregar al menos un ítem para crear la factura')
+    }
+
+    const parseFechaDoc = (raw?: string): Date => {
+      if (!raw) return new Date()
+      const str = String(raw).trim()
+      const parsed = str.includes('T') ? new Date(str) : new Date(`${str}T12:00:00-05:00`)
+      return isNaN(parsed.getTime()) ? new Date() : parsed
+    }
+
     const totales = calcularTotales(dto.items)
 
     const nuevaFactura = await this.prisma.$transaction(async (tx) => {
@@ -85,6 +97,15 @@ export class FacturasService {
       })
       if (!cliente) {
         throw new BadRequestException('El cliente seleccionado no pertenece a su empresa o se encuentra inactivo')
+      }
+
+      // Validar que la bodega pertenezca a la empresa y esté activa
+      const bodega = await tx.bodega.findFirst({
+        where: { id: dto.bodegaId, empresaId, activo: true },
+        select: { id: true },
+      })
+      if (!bodega) {
+        throw new BadRequestException('La bodega seleccionada no existe, está inactiva o no pertenece a su empresa')
       }
 
       if (dto.vendedorId) {
@@ -100,6 +121,16 @@ export class FacturasService {
       let numero = dto.numero
       let documentoConfigId: number | null = dto.documentoConfigId ?? null
 
+      const resolverNumeroLibreFactura = async (pref: string, inicial: number) => {
+        let n = Math.max(1, Number(inicial) || 1)
+        let candidato = `${pref}-${n}`
+        while (await tx.facturaVenta.findFirst({ where: { empresaId, numero: candidato }, select: { id: true } })) {
+          n += 1
+          candidato = `${pref}-${n}`
+        }
+        return { numeroLibre: candidato, siguiente: n + 1 }
+      }
+
       if (documentoConfigId) {
         const docConfig = await tx.documentoConfig.findFirst({
           where: { id: documentoConfigId, empresaId, estado: 'ACTIVO' },
@@ -112,10 +143,11 @@ export class FacturasService {
         }
         const pref = docConfig.prefijo || docConfig.sigla || 'FV'
         const sigNum = docConfig.consecutivoSiguiente ?? docConfig.consecutivoInicial ?? 1
-        numero = `${pref}-${sigNum}`
+        const { numeroLibre, siguiente } = await resolverNumeroLibreFactura(pref, sigNum)
+        numero = numeroLibre
         await tx.documentoConfig.update({
           where: { id: docConfig.id },
-          data: { consecutivoSiguiente: sigNum + 1 },
+          data: { consecutivoSiguiente: siguiente },
         })
       } else {
         // Si no se envió documentoConfigId, buscar el documento FV predeterminado
@@ -127,22 +159,27 @@ export class FacturasService {
           documentoConfigId = defaultDoc.id
           const pref = defaultDoc.prefijo || defaultDoc.sigla || 'FV'
           const sigNum = defaultDoc.consecutivoSiguiente ?? defaultDoc.consecutivoInicial ?? 1
-          numero = `${pref}-${sigNum}`
+          const { numeroLibre, siguiente } = await resolverNumeroLibreFactura(pref, sigNum)
+          numero = numeroLibre
           await tx.documentoConfig.update({
             where: { id: defaultDoc.id },
-            data: { consecutivoSiguiente: sigNum + 1 },
+            data: { consecutivoSiguiente: siguiente },
           })
         } else if (!numero) {
           numero = await this.generarNumero(empresaId, dto.tipoDocumento || 'FV', tx)
         }
       }
 
-      // Obtener costos actuales (CPP) para el asiento contable
+      // Obtener costos actuales (CPP) y bandera manejaBodega de los productos
       const productosIds = [...new Set(dto.items.map(i => i.productoId))]
       const productos = await tx.producto.findMany({
         where: { id: { in: productosIds }, empresaId },
-        select: { id: true, costoPromedio: true },
+        select: { id: true, costoPromedio: true, manejaBodega: true },
       })
+      if (productos.length !== productosIds.length) {
+        throw new BadRequestException('Uno o más productos seleccionados no existen o no pertenecen a su empresa')
+      }
+      const prodMap = new Map(productos.map(p => [p.id, p]))
       const costoMap = new Map(productos.map(p => [p.id, Number(p.costoPromedio)]))
 
       const itemsConCosto = dto.items.map((item, idx) => {
@@ -239,17 +276,26 @@ export class FacturasService {
           let numeroRc = ''
           if (rcDoc) {
             const rcPref = rcDoc.prefijo || 'RC'
-            const rcNum = rcDoc.consecutivoSiguiente ?? rcDoc.consecutivoInicial ?? 1
+            let rcNum = Math.max(1, Number(rcDoc.consecutivoSiguiente ?? rcDoc.consecutivoInicial ?? 1) || 1)
             numeroRc = `${rcPref}-${rcNum}`
+            while (await tx.reciboCaja.findFirst({ where: { empresaId, numero: numeroRc }, select: { id: true } })) {
+              rcNum += 1
+              numeroRc = `${rcPref}-${rcNum}`
+            }
             await tx.documentoConfig.update({
               where: { id: rcDoc.id },
               data: { consecutivoSiguiente: rcNum + 1 },
             })
           } else {
-            const year = new Date().getFullYear()
+            const { year } = getColombiaDateParts()
             const lastRc = await tx.reciboCaja.findFirst({ where: { empresaId }, orderBy: { id: 'desc' } })
-            const seq = lastRc ? parseInt(lastRc.numero.split('-').pop() ?? '0') + 1 : 1
+            const parsedLast = lastRc ? parseInt(lastRc.numero.split('-').pop() ?? '0', 10) : 0
+            let seq = Number.isFinite(parsedLast) && parsedLast > 0 ? parsedLast + 1 : 1
             numeroRc = `RC-${year}-${seq}`
+            while (await tx.reciboCaja.findFirst({ where: { empresaId, numero: numeroRc }, select: { id: true } })) {
+              seq += 1
+              numeroRc = `RC-${year}-${seq}`
+            }
           }
 
           reciboCajaCreado = await tx.reciboCaja.create({
@@ -289,8 +335,8 @@ export class FacturasService {
           bodegaId: dto.bodegaId,
           cotizacionId: dto.cotizacionId,
           pedidoId: dto.pedidoId,
-          fecha: new Date(dto.fecha),
-          fechaVencimiento: dto.fechaVencimiento ? new Date(dto.fechaVencimiento) : new Date(dto.fecha),
+          fecha: parseFechaDoc(dto.fecha),
+          fechaVencimiento: dto.fechaVencimiento ? parseFechaDoc(dto.fechaVencimiento) : parseFechaDoc(dto.fecha),
           formaPago: dto.formaPago,
           medioPago: dto.medioPago,
           retefuente: dto.retefuente ?? 0,
@@ -353,6 +399,8 @@ export class FacturasService {
 
       // ── 3. Descontar inventario (Kardex inmediato) ──────────────────────────────
       for (const item of factura.items as any[]) {
+        const prod = prodMap.get(item.productoId)
+        if (prod && prod.manejaBodega === false) continue
         await this.movimientos.registrarSalidaInterna(tx, {
           empresaId,
           productoId: item.productoId,
@@ -651,7 +699,8 @@ export class FacturasService {
         if (customAcc) cIngresoItem = customAcc.id
       }
 
-      const itemMonto = Number(item.subtotal) - Number(item.descuentoValor || 0)
+      // item.subtotal ya viene neto de descuento desde calcularItem()
+      const itemMonto = Number(item.subtotal)
       if (itemMonto > 0 && cIngresoItem) {
         push(cIngresoItem, `Venta Fact ${factura.numero} - ${item.descripcion}`, 0, itemMonto)
       }
@@ -703,37 +752,48 @@ export class FacturasService {
     const totalCR = lineas.reduce((a, l) => a + l.credito, 0)
     if (Math.abs(totalDB - totalCR) > 0.01) return // No cuadra (datos incompletos), omitir
 
-    // Encontrar o crear período contable
+    // Encontrar o crear período contable en hora Colombia (UTC-5)
     const fecha = new Date(factura.fecha)
-    const mes = fecha.getMonth() + 1
-    const anio = fecha.getFullYear()
+    const { year: anio, month: mes } = getColombiaDateParts(fecha)
     const periodo = await client.periodoContable.upsert({
       where: { empresaId_anio_mes: { empresaId, anio, mes } },
       create: { empresaId, anio, mes, estado: 'ABIERTO' },
       update: {},
     })
 
-    // Número de comprobante
+    // Número de comprobante único (evita colisión FV-YYYY-1 al buscar tipo 'FV' y 'VENTA')
     const ultimo = await client.comprobante.findFirst({
-      where: { empresaId, tipo: 'VENTA' },
+      where: { empresaId, tipo: { in: ['FV', 'VENTA'] } },
       orderBy: { id: 'desc' },
       select: { numero: true },
     })
-    const seq = ultimo ? parseInt(ultimo.numero.split('-').pop() ?? '0') + 1 : 1
-    const numero = `FV-${anio}-${seq}`
+    const parsedSeq = ultimo ? parseInt(ultimo.numero.split('-').pop() ?? '0', 10) : 0
+    let seq = Number.isFinite(parsedSeq) && parsedSeq > 0 ? parsedSeq + 1 : 1
+    let numero = `FV-${anio}-${seq}`
+    while (await client.comprobante.findFirst({ where: { empresaId, numero }, select: { id: true } })) {
+      seq += 1
+      numero = `FV-${anio}-${seq}`
+    }
 
-    await client.comprobante.create({
+    const comp = await client.comprobante.create({
       data: {
         empresaId,
         tipo: 'FV',
         numero,
         fecha,
         concepto: `Factura de venta ${factura.numero}`,
-        estado: 'ACTIVO',
+        estado: 'APROBADO',
         periodoId: periodo.id,
         usuarioId,
+        referenciaId: factura.id,
+        referenciaTipo: 'FACTURA_VENTA',
         lineas: { create: lineas },
       },
+    })
+
+    await client.facturaVenta.update({
+      where: { id: factura.id },
+      data: { comprobanteId: comp.id },
     })
   }
 
@@ -743,9 +803,15 @@ export class FacturasService {
       where: { empresaId, tipoDocumento },
       orderBy: { id: 'desc' },
     })
-    const year = new Date().getFullYear()
-    const seq = last ? parseInt(last.numero.split('-').pop() ?? '0') + 1 : 1
+    const { year } = getColombiaDateParts()
+    const parsed = last ? parseInt(last.numero.split('-').pop() ?? '0', 10) : 0
+    let seq = Number.isFinite(parsed) && parsed > 0 ? parsed + 1 : 1
     const prefix = tipoDocumento === 'FVE' ? 'FVE' : 'FV'
-    return `${prefix}-${year}-${seq}`
+    let candidate = `${prefix}-${year}-${seq}`
+    while (await client.facturaVenta.findFirst({ where: { empresaId, numero: candidate }, select: { id: true } })) {
+      seq += 1
+      candidate = `${prefix}-${year}-${seq}`
+    }
+    return candidate
   }
 }

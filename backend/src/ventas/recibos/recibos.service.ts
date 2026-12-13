@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common'
 import { PrismaService } from '../../prisma/prisma.service'
+import { getColombiaDateParts } from '../../common/utils/timezone.util'
 
 export interface CreateReciboDto {
   clienteId: number
@@ -236,13 +237,15 @@ export class RecibosService {
     const lineas = []
     const desc = `Recibo de Caja ${recibo.numero}`
 
+    const terceroDoc = recibo.cliente?.numeroDocumento || recibo.cliente?.nit || null
+
     // Débito a Caja/Banco
     lineas.push({
       cuentaId: cCajaBancoId,
       descripcion: `${desc} - Ingreso ${recibo.medioPago}`,
       debito: Number(recibo.valor),
       credito: 0,
-      terceroNit: recibo.cliente?.nit || null,
+      terceroNit: terceroDoc,
       terceroNombre: recibo.cliente?.nombre || null,
     })
 
@@ -252,7 +255,7 @@ export class RecibosService {
       descripcion: `${desc} - Abono de cartera`,
       debito: 0,
       credito: Number(recibo.valor),
-      terceroNit: recibo.cliente?.nit || null,
+      terceroNit: terceroDoc,
       terceroNombre: recibo.cliente?.nombre || null,
     })
 
@@ -261,9 +264,8 @@ export class RecibosService {
     const totalCr = lineas.reduce((acc, l) => acc + l.credito, 0)
     if (Math.abs(totalDb - totalCr) > 0.1) return
 
-    const fecha = new Date(recibo.createdAt)
-    const anio = fecha.getFullYear()
-    const mes = fecha.getMonth() + 1
+    const fecha = new Date(recibo.createdAt || new Date())
+    const { year: anio, month: mes } = getColombiaDateParts(fecha)
 
     const periodo = await tx.periodoContable.upsert({
       where: { empresaId_anio_mes: { empresaId, anio, mes } },
@@ -276,8 +278,13 @@ export class RecibosService {
       orderBy: { id: 'desc' },
       select: { numero: true },
     })
-    const seq = ultimo ? parseInt(ultimo.numero.split('-').pop() ?? '0') + 1 : 1
-    const numeroComp = `RC-${anio}-${seq}`
+    const parsedSeq = ultimo ? parseInt(ultimo.numero.split('-').pop() ?? '0', 10) : 0
+    let seq = Number.isFinite(parsedSeq) && parsedSeq > 0 ? parsedSeq + 1 : 1
+    let numeroComp = `RC-${anio}-${seq}`
+    while (await tx.comprobante.findFirst({ where: { empresaId, numero: numeroComp }, select: { id: true } })) {
+      seq += 1
+      numeroComp = `RC-${anio}-${seq}`
+    }
 
     await tx.comprobante.create({
       data: {
@@ -285,8 +292,8 @@ export class RecibosService {
         tipo: 'RC',
         numero: numeroComp,
         fecha,
-        concepto: `Recibo de Caja ${recibo.numero} - ${recibo.cliente?.nombre}`,
-        estado: 'ACTIVO',
+        concepto: `Recibo de Caja ${recibo.numero} - ${recibo.cliente?.nombre || ''}`,
+        estado: 'APROBADO',
         periodoId: periodo.id,
         usuarioId,
         referenciaId: recibo.id,

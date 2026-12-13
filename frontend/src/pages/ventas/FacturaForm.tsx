@@ -219,7 +219,10 @@ export function FacturaForm() {
     if (!selectedDoc || selectedDoc.sucursalId === null || selectedDoc.sucursalId === undefined) {
       return bodegas
     }
-    return bodegas.filter((b: any) => b.sucursalId === selectedDoc.sucursalId)
+    const porSucursal = bodegas.filter(
+      (b: any) => b.sucursalId === selectedDoc.sucursalId || b.sucursalId === null || b.sucursalId === undefined
+    )
+    return porSucursal.length > 0 ? porSucursal : bodegas
   }, [bodegas, selectedDoc])
 
   // Keep bodegaId valid within the filtered warehouses
@@ -540,7 +543,10 @@ export function FacturaForm() {
   const handleSubmit = () => {
     if (!selectedDocId) return alert('Seleccione un documento tipo FV configurado')
     if (!clienteId) return alert('Seleccione un cliente')
+    if (!bodegaId) return alert('Seleccione una bodega de despacho')
     if (lines.length === 0 || lines.some(l => !l.productoId)) return alert('Debe agregar al menos un ítem con producto válido')
+
+    const fechaDoc = fecha || getFechaLocalISO()
 
     if (exigeVencimiento && cxcDocConfigs.length > 0 && !selectedCxcDocId) {
       return alert('Debe seleccionar el documento de Cuenta por Cobrar (CXC) para la venta a crédito')
@@ -561,10 +567,10 @@ export function FacturaForm() {
       documentoCxcId: exigeVencimiento && selectedCxcDocId ? Number(selectedCxcDocId) : undefined,
       generarReciboCaja: !exigeVencimiento ? generarRcInmediato : false,
       documentoReciboConfigId: (!exigeVencimiento && generarRcInmediato && selectedRcDocId) ? Number(selectedRcDocId) : undefined,
-      fecha,
+      fecha: fechaDoc,
       formaPago,
       medioPago,
-      fechaVencimiento: exigeVencimiento ? (fechaVencimiento || fecha) : (fecha || getFechaLocalISO()),
+      fechaVencimiento: exigeVencimiento ? (fechaVencimiento || fechaDoc) : fechaDoc,
       notas: notas || undefined,
       vendedorNombre: vendedorNombre || undefined,
       vendedorId: vendedorId ? Number(vendedorId) : undefined,
