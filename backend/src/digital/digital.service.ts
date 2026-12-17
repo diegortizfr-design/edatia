@@ -24,7 +24,7 @@ export class DigitalService {
     private orderWebhook: OrderWebhookService,
     private metaCapi: MetaCapiService,
     private carritoAbandonado: CarritoAbandonadoService,
-  ) {}
+  ) { }
 
   async getConfig(empresaId: number) {
     let config = await this.prisma.configuracionTienda.findUnique({
@@ -217,6 +217,13 @@ export class DigitalService {
         imagen: true,
         activo: true,
         categoria: { select: { id: true, nombre: true } },
+        variantes: {
+          where: { activo: true },
+          select: { id: true, nombre: true, precioBase: true },
+        },
+        stock: {
+          select: { cantidad: true, cantidadReservada: true },
+        },
       },
       orderBy: [
         { publicadoWeb: 'desc' },
@@ -265,7 +272,7 @@ export class DigitalService {
 
     if (!storeConfig) {
       const firstEmpresa = await this.prisma.empresa.findFirst() || { id: 1 };
-      
+
       storeConfig = await this.prisma.configuracionTienda.create({
         data: {
           empresaId: firstEmpresa.id,
@@ -277,7 +284,7 @@ export class DigitalService {
         }
       });
       console.log(`🌱 Autoinicializada tienda virtual Distribuidora Baby World (${targetSlug}) para empresaId ${firstEmpresa.id}`);
-      
+
       // 2. Sembrar productos para bebés si la empresa no tiene productos publicados en web
       const webProductsCount = await this.prisma.producto.count({
         where: { empresaId: firstEmpresa.id, publicadoWeb: true }
@@ -651,79 +658,79 @@ export class DigitalService {
 
     const [productos, popularidadMap] = await Promise.all([
       this.prisma.producto.findMany({
-      where: { empresaId: config.empresaId, publicadoWeb: true, activo: true },
-      select: {
-        id: true,
-        nombre: true,
-        sku: true,
-        referencia: true,
-        precioBase: true,
-        precioWeb: true,
-        tipoIva: true,
-        liquidarIva: true,
-        productoExentoIva: true,
-        appliedTaxIds: true,
-        manejaBodega: true,
-        slug: true,
-        imagen: true,
-        descripcion: true,
-        descripcionWeb: true,
-        esDestacado: true,
-        metadataWeb: true,
-        categoriaId: true,
-        categoria: {
-          select: {
-            id: true,
-            nombre: true,
-            parentId: true,
-            parent: {
-              select: {
-                id: true,
-                nombre: true
+        where: { empresaId: config.empresaId, publicadoWeb: true, activo: true },
+        select: {
+          id: true,
+          nombre: true,
+          sku: true,
+          referencia: true,
+          precioBase: true,
+          precioWeb: true,
+          tipoIva: true,
+          liquidarIva: true,
+          productoExentoIva: true,
+          appliedTaxIds: true,
+          manejaBodega: true,
+          slug: true,
+          imagen: true,
+          descripcion: true,
+          descripcionWeb: true,
+          esDestacado: true,
+          metadataWeb: true,
+          categoriaId: true,
+          categoria: {
+            select: {
+              id: true,
+              nombre: true,
+              parentId: true,
+              parent: {
+                select: {
+                  id: true,
+                  nombre: true
+                }
               }
             }
-          }
-        },
-        marca: {
-          select: {
-            nombre: true
-          }
-        },
-        stock: {
-          select: {
-            cantidad: true,
-            cantidadReservada: true,
-            bodegaId: true,
-            bodega: {
-              select: {
-                id: true,
-                activo: true
+          },
+          marca: {
+            select: {
+              nombre: true
+            }
+          },
+          stock: {
+            select: {
+              cantidad: true,
+              cantidadReservada: true,
+              bodegaId: true,
+              bodega: {
+                select: {
+                  id: true,
+                  activo: true
+                }
               }
             }
-          }
-        },
-        variantes: {
-          where: { activo: true },
-          select: {
-            id: true,
-            sku: true,
-            nombre: true,
-            atributos: true,
-            precioBase: true,
-            stock: {
-              select: {
-                cantidad: true,
-                cantidadReservada: true,
-                bodegaId: true,
-                bodega: {
-                  select: { id: true, activo: true }
+          },
+          variantes: {
+            where: { activo: true },
+            select: {
+              id: true,
+              sku: true,
+              nombre: true,
+              atributos: true,
+              precioBase: true,
+              stock: {
+                select: {
+                  cantidad: true,
+                  cantidadReservada: true,
+                  bodegaId: true,
+                  bodega: {
+                    select: { id: true, activo: true }
+                  }
                 }
               }
             }
           }
         }
-      }
-    }),
+      }),
       this.obtenerPopularidadProductos30d(config.empresaId),
     ]);
 
@@ -1389,16 +1396,16 @@ export class DigitalService {
       const etiquetaAliado = aliadoAtribuido
         ? ` [Aliado: ${aliadoAtribuido.nombre} (${aliadoAtribuido.codigoReferido})]`
         : autocompraBloqueada
-        ? ` [Ref ${refCodigo} no comisionable: autocompra]`
-        : '';
+          ? ` [Ref ${refCodigo} no comisionable: autocompra]`
+          : '';
       const notasPedido = `Pedido recibido desde tienda virtual. Ciudad: ${ciudad}. Dirección: ${direccion}. Teléfono: ${telefono}. Método de pago: ${medioPago || metodoCodigo}. Tipo de Envío: ${tipoEnvioTexto}.${etiquetaAliado}`;
       const condicionesPago = metodoCodigo === 'contra_entrega'
         ? 'CONTRA_ENTREGA'
         : metodoCodigo === 'mercadopago'
-        ? 'MERCADOPAGO_PENDIENTE'
-        : metodoCodigo === 'credito'
-        ? 'CREDITO_PENDIENTE'
-        : 'ANTICIPADO';
+          ? 'MERCADOPAGO_PENDIENTE'
+          : metodoCodigo === 'credito'
+            ? 'CREDITO_PENDIENTE'
+            : 'ANTICIPADO';
 
       if (order) {
         // Reutilizar y actualizar pedido existente
@@ -1925,10 +1932,10 @@ export class DigitalService {
     const condicionesPago = metodoCodigo === 'contra_entrega'
       ? 'CONTRA_ENTREGA'
       : metodoCodigo === 'mercadopago'
-      ? 'MERCADOPAGO_PENDIENTE'
-      : metodoCodigo === 'credito'
-      ? 'CREDITO_PENDIENTE'
-      : 'ANTICIPADO';
+        ? 'MERCADOPAGO_PENDIENTE'
+        : metodoCodigo === 'credito'
+          ? 'CREDITO_PENDIENTE'
+          : 'ANTICIPADO';
 
     const notaCambio = `[Forma de pago cambiada a: ${medioPago}]`;
     const notasActuales = pedido.notas || '';
@@ -2969,7 +2976,7 @@ ${itemsXml}
     const inicioHoyUtc = new Date(Date.UTC(nowCot.getUTCFullYear(), nowCot.getUTCMonth(), nowCot.getUTCDate(), 5, 0, 0));
     const hace30dUtc = new Date(inicioHoyUtc.getTime() - 29 * 24 * 60 * 60 * 1000);
 
-    const [rawPedidos, eventosVisitaHoy] = await Promise.all([
+    const [rawPedidos, eventosVisitaHoy, carritosRecuperados] = await Promise.all([
       (this.prisma as any).pedidoVenta.findMany({
         where: {
           empresaId,
@@ -3013,7 +3020,32 @@ ${itemsXml}
         },
         select: { visitorId: true },
       }),
+      this.prisma.carritoAbandonado.findMany({
+        where: {
+          empresaId,
+          estado: 'RECUPERADO',
+          pedidoConvertidoId: { not: null },
+        },
+        select: {
+          id: true,
+          pedidoConvertidoId: true,
+          contactadoAt: true,
+          alertaEnviadaAt: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      }),
     ]);
+
+    const recuperadosMap = new Map<number, number>();
+    for (const c of carritosRecuperados) {
+      if (
+        c.pedidoConvertidoId &&
+        this.carritoAbandonado.esRecuperacionReal({ ...c, estado: 'RECUPERADO' })
+      ) {
+        recuperadosMap.set(c.pedidoConvertidoId, c.id);
+      }
+    }
 
     const ESTADOS_CONFIRMADOS = new Set(['APROBADO', 'DESPACHADO', 'ENTREGADO', 'FACTURADO']);
     const UMBRAL_ABANDONO_MS = 24 * 60 * 60 * 1000;
@@ -3030,6 +3062,13 @@ ${itemsXml}
       const esIntencionPendiente = p.estado === 'PENDIENTE' || p.estado === 'BORRADOR';
       const esAbandonado =
         esIntencionPendiente && ahoraMs - new Date(p.createdAt).getTime() >= UMBRAL_ABANDONO_MS;
+      const esRecuperado = Boolean(
+        recuperadosMap.has(p.id) ||
+        String(p.notas || '').includes('[Carrito Recuperado]'),
+      );
+      const esWhatsApp = Boolean(
+        String(p.notas || '').includes('[Pedido WhatsApp]'),
+      );
       return {
         ...p,
         subtotal,
@@ -3043,6 +3082,9 @@ ${itemsXml}
         totalConEnvio: total + envioEstimado,
         esConfirmado,
         esAbandonado,
+        esRecuperado,
+        esWhatsApp,
+        carritoRecuperadoId: recuperadosMap.get(p.id) ?? null,
         items: (p.items || []).map((it: any) => ({
           ...it,
           cantidad: Number(it.cantidad ?? 0),
@@ -3070,11 +3112,21 @@ ${itemsXml}
     let pedidosAprobados = 0;
     let pedidosAnulados = 0;
     let pagosMpAprobados = 0;
+    let pedidosRecuperados = 0;
+    let ventasRecuperadas = 0;
+    let pedidosWhatsApp = 0;
 
     for (const p of allPedidos) {
       const fechaCreacion = new Date(p.createdAt);
       if (p.esConfirmado) {
         pedidosConfirmados += 1;
+        if (p.esRecuperado) {
+          pedidosRecuperados += 1;
+          ventasRecuperadas += p.total;
+        }
+        if (p.esWhatsApp) {
+          pedidosWhatsApp += 1;
+        }
         if (fechaCreacion >= inicioHoyUtc) {
           pedidosHoy += 1;
           ventasWebHoy += p.total;
@@ -3147,11 +3199,579 @@ ${itemsXml}
         pedidosAprobados,
         pedidosAnulados,
         pagosMpAprobados,
+        pedidosRecuperados,
+        ventasRecuperadas,
+        pedidosWhatsApp,
         visitasHoy,
         visitantesHoy,
       },
       pedidos,
     };
+  }
+
+  /**
+   * Helper compartido para crear pedidos confirmados desde el Panel Digital
+   * (carritos abandonados recuperados o ventas cerradas por asesoría WhatsApp).
+   */
+  private async crearPedidoConfirmadoDesdePanel(params: {
+    empresaId: number;
+    nombre: string;
+    telefono: string;
+    ciudad: string;
+    barrio?: string | null;
+    direccion: string;
+    notasExtra?: string | null;
+    metodoPagoCodigo?: string | null;
+    estadoInicial: 'APROBADO' | 'DESPACHADO' | 'ENTREGADO';
+    items: Array<{
+      productoId: number;
+      cantidad: number;
+      varianteId?: number | null;
+      varianteNombre?: string | null;
+      precioUnitario?: number | null;
+    }>;
+    usarPrecioItemDirecto?: boolean;
+    prefijoNota: string;
+    origenClienteNota: string;
+    notifTitulo: string;
+    reportarMeta?: boolean;
+    carritoVincular?: {
+      id: number;
+      contactadoAt?: Date | null;
+      fbp?: string | null;
+      fbc?: string | null;
+      clientIp?: string | null;
+      clientUserAgent?: string | null;
+    };
+  }) {
+    const { empresaId, nombre, telefono, ciudad, barrio, direccion, notasExtra } = params;
+
+    const config = await this.prisma.configuracionTienda.findUnique({
+      where: { empresaId },
+      include: {
+        empresa: {
+          select: { id: true, nombre: true, nombreComercial: true, municipio: true },
+        },
+      },
+    });
+
+    const metodoRaw = String(params.metodoPagoCodigo || 'contra_entrega').trim().toLowerCase();
+    const metodoCodigo = ['contra_entrega', 'transferencia', 'credito'].includes(metodoRaw)
+      ? metodoRaw
+      : 'contra_entrega';
+
+    const condicionesPago =
+      metodoCodigo === 'transferencia'
+        ? 'ANTICIPADO'
+        : metodoCodigo === 'credito'
+          ? 'CREDITO_PENDIENTE'
+          : 'CONTRA_ENTREGA';
+    const metodoLabel =
+      metodoCodigo === 'transferencia'
+        ? 'Transferencia / Bre-B'
+        : metodoCodigo === 'credito'
+          ? 'Crédito (Addi / Sistecrédito)'
+          : 'Contra Entrega';
+
+    const productoIds = Array.from(new Set(params.items.map((it) => Number(it.productoId))));
+    const productos = await this.prisma.producto.findMany({
+      where: { id: { in: productoIds }, empresaId },
+      select: {
+        id: true,
+        sku: true,
+        nombre: true,
+        precioWeb: true,
+        precioBase: true,
+        tipoIva: true,
+        liquidarIva: true,
+        productoExentoIva: true,
+        appliedTaxIds: true,
+        categoriaId: true,
+        categoria: {
+          select: {
+            id: true,
+            nombre: true,
+            parentId: true,
+            parent: { select: { id: true, nombre: true } },
+          },
+        },
+        variantes: {
+          select: { id: true, nombre: true, precioBase: true },
+        },
+      },
+    });
+    const prodMap = new Map<number, any>(productos.map((p) => [p.id, p]));
+
+    const missingIds = productoIds.filter((pid) => !prodMap.has(pid));
+    if (missingIds.length > 0) {
+      throw new BadRequestException(
+        'Uno o más productos seleccionados ya no existen en el catálogo del ERP',
+      );
+    }
+
+    const lineas = params.items.map((it) => {
+      const p = prodMap.get(Number(it.productoId))!;
+      const cantidad = Number(it.cantidad);
+      const variante = it.varianteId
+        ? (p.variantes || []).find((v: any) => v.id === Number(it.varianteId))
+        : null;
+      const varianteLabel = variante?.nombre || this.sanitizeText(it.varianteNombre, 80);
+      const nombreLinea = varianteLabel ? `${p.nombre} · ${varianteLabel}` : p.nombre;
+
+      const vBase = variante ? Number(variante.precioBase || 0) : 0;
+      const targetProd =
+        vBase > 0 && vBase !== Number(p.precioBase || 0)
+          ? { ...p, precioBase: vBase, precioWeb: null }
+          : p;
+
+      const pricing = this.resolverPrecioYImpuesto(targetProd, (config as any)?.reglasPrecios);
+      const precioOverride =
+        params.usarPrecioItemDirecto &&
+        it.precioUnitario !== undefined &&
+        it.precioUnitario !== null &&
+        Number.isFinite(Number(it.precioUnitario)) &&
+        Number(it.precioUnitario) > 0
+          ? Math.round(Number(it.precioUnitario))
+          : null;
+
+      if (precioOverride !== null) {
+        const ivaPct = Number(pricing.ivaPct || 0);
+        const precioSubtotal =
+          ivaPct > 0
+            ? Math.round((precioOverride / (1 + ivaPct / 100)) * 100) / 100
+            : precioOverride;
+        const impuestoUnitario = Math.round((precioOverride - precioSubtotal) * 100) / 100;
+        return {
+          productoId: p.id,
+          sku: p.sku || null,
+          nombre: nombreLinea,
+          cantidad,
+          precioSubtotal,
+          impuestoUnitario,
+          precioTotal: precioOverride,
+          ivaPct,
+          pedidoTipoIva: pricing.pedidoTipoIva || 'EXCLUIDO',
+          lineSubtotal: Math.round(precioSubtotal * cantidad * 100) / 100,
+          lineIva: Math.round(impuestoUnitario * cantidad * 100) / 100,
+          lineTotal: precioOverride * cantidad,
+        };
+      }
+
+      if (pricing.precioTotal > 0) {
+        return {
+          productoId: p.id,
+          sku: p.sku || null,
+          nombre: nombreLinea,
+          cantidad,
+          precioSubtotal: pricing.precioSubtotal,
+          impuestoUnitario: pricing.impuesto,
+          precioTotal: pricing.precioTotal,
+          ivaPct: pricing.ivaPct,
+          pedidoTipoIva: pricing.pedidoTipoIva,
+          lineSubtotal: pricing.precioSubtotal * cantidad,
+          lineIva: pricing.impuesto * cantidad,
+          lineTotal: pricing.precioTotal * cantidad,
+        };
+      }
+
+      const fallbackUnit = Math.max(0, Math.round(Number(it.precioUnitario || 0)));
+      if (fallbackUnit <= 0) {
+        throw new BadRequestException(
+          `El producto "${p.nombre}" no tiene precio configurado`,
+        );
+      }
+      return {
+        productoId: p.id,
+        sku: p.sku || null,
+        nombre: nombreLinea,
+        cantidad,
+        precioSubtotal: fallbackUnit,
+        impuestoUnitario: 0,
+        precioTotal: fallbackUnit,
+        ivaPct: 0,
+        pedidoTipoIva: 'EXCLUIDO',
+        lineSubtotal: fallbackUnit * cantidad,
+        lineIva: 0,
+        lineTotal: fallbackUnit * cantidad,
+      };
+    });
+
+    const subtotal = lineas.reduce((s, l) => s + l.lineSubtotal, 0);
+    const baseIva19 = lineas.filter((l) => l.ivaPct === 19).reduce((s, l) => s + l.lineSubtotal, 0);
+    const iva19 = lineas.filter((l) => l.ivaPct === 19).reduce((s, l) => s + l.lineIva, 0);
+    const baseIva5 = lineas.filter((l) => l.ivaPct === 5).reduce((s, l) => s + l.lineSubtotal, 0);
+    const iva5 = lineas.filter((l) => l.ivaPct === 5).reduce((s, l) => s + l.lineIva, 0);
+    const total = lineas.reduce((s, l) => s + l.lineTotal, 0);
+    const envio = config ? this.calcularEnvio(total, ciudad, config) : 0;
+
+    const esLocal = config ? this.esZonaLocal(ciudad, config) : true;
+    const esGratisNacional = !esLocal && total >= 300000;
+    const tipoEnvioTexto = esLocal
+      ? `Domicilio Regional ($${envio === 0 ? 'Gratis' : envio})`
+      : esGratisNacional
+        ? 'Nacional por Transportadora (Envío GRATIS ≥ $300.000)'
+        : 'Nacional por Transportadora (Flete al Cobro)';
+
+    const digitsTel = telefono.replace(/\D/g, '');
+    const tel10 = digitsTel.length >= 10 ? digitsTel.slice(-10) : digitsTel;
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      let cliente = await tx.tercero.findFirst({
+        where: {
+          empresaId,
+          numeroDocumento: { not: '222222222222' },
+          OR: [
+            { telefono },
+            ...(digitsTel ? [{ telefono: digitsTel }] : []),
+            ...(tel10 ? [{ telefono: tel10 }, { telefono: { contains: tel10 } }] : []),
+          ],
+        },
+      });
+
+      if (cliente) {
+        const updateData: any = {};
+        if (!cliente.esCliente) updateData.esCliente = true;
+        if (!cliente.direccion && direccion) updateData.direccion = direccion;
+        if (!cliente.municipio && ciudad) updateData.municipio = ciudad;
+        if (Object.keys(updateData).length > 0) {
+          cliente = await tx.tercero.update({
+            where: { id: cliente.id },
+            data: updateData,
+          });
+        }
+      } else {
+        const doc = `WEB-${1000 + (await tx.tercero.count({ where: { empresaId } }))}`;
+        cliente = await tx.tercero.create({
+          data: {
+            empresaId,
+            nombre,
+            tipoPersona: 'NATURAL',
+            tipoDocumento: 'CC',
+            numeroDocumento: doc,
+            telefono,
+            direccion,
+            municipio: ciudad,
+            esCliente: true,
+            activo: true,
+            notas: params.origenClienteNota,
+          },
+        });
+      }
+
+      let bodega: any = null;
+      if (config?.bodegaDespachoId) {
+        bodega = await tx.bodega.findFirst({
+          where: { id: config.bodegaDespachoId, empresaId, activo: true },
+        });
+      }
+      if (!bodega) {
+        bodega = await tx.bodega.findFirst({
+          where: { empresaId, esPrincipal: true, activo: true },
+        });
+      }
+      if (!bodega) {
+        bodega = await tx.bodega.findFirst({
+          where: { empresaId, activo: true },
+        });
+      }
+      if (!bodega) {
+        bodega = await tx.bodega.create({
+          data: {
+            empresaId,
+            codigo: 'B-PRINCIPAL',
+            nombre: 'Bodega Principal',
+            esPrincipal: true,
+            activo: true,
+          },
+        });
+      }
+
+      const lastOrder = await (tx as any).pedidoVenta.findFirst({
+        where: { empresaId },
+        orderBy: { id: 'desc' },
+      });
+      const seq = lastOrder ? parseInt(lastOrder.numero.split('-').pop() ?? '0') + 1 : 1;
+      const orderNum = `PED-${seq.toString().padStart(6, '0')}`;
+
+      const notasPedido = `${params.prefijoNota} Ciudad: ${ciudad}${barrio ? ` (${barrio})` : ''}. Dirección: ${direccion}. Teléfono: ${telefono}. Método de pago: ${metodoLabel}. Tipo de Envío: ${tipoEnvioTexto}.${notasExtra ? ` Notas: ${notasExtra}` : ''}`;
+
+      const order = await (tx as any).pedidoVenta.create({
+        data: {
+          empresaId,
+          numero: orderNum,
+          clienteId: cliente.id,
+          bodegaId: bodega.id,
+          fecha: new Date(),
+          notas: notasPedido,
+          condicionesPago,
+          subtotal,
+          total,
+          descuento: 0,
+          baseIva19,
+          iva19,
+          baseIva5,
+          iva5,
+          estado: params.estadoInicial,
+          items: {
+            create: lineas.map((l, idx) => ({
+              productoId: l.productoId,
+              descripcion: l.nombre,
+              unidad: 'UND',
+              cantidad: l.cantidad,
+              precioUnitario: l.precioSubtotal,
+              descuentoPct: 0,
+              descuentoValor: 0,
+              tipoIva: l.pedidoTipoIva,
+              baseIva: l.lineSubtotal,
+              ivaValor: l.lineIva,
+              subtotal: l.lineSubtotal,
+              total: l.lineTotal,
+              orden: idx,
+            })),
+          },
+        },
+      });
+
+      if (params.carritoVincular) {
+        await tx.carritoAbandonado.update({
+          where: { id: params.carritoVincular.id },
+          data: {
+            estado: 'RECUPERADO',
+            pedidoConvertidoId: order.id,
+            contactadoAt: params.carritoVincular.contactadoAt ?? new Date(),
+            nombre,
+            ciudad,
+            barrio: barrio || undefined,
+            direccion,
+          },
+        });
+      }
+
+      await (tx as any).notificacion.create({
+        data: {
+          empresaId,
+          tipo: 'INFO',
+          modulo: 'DIGITAL',
+          accionUrl: `/digital/dashboard?pedido=${order.id}`,
+          titulo: params.notifTitulo,
+          mensaje: `Pedido ${orderNum} de ${nombre} por ${this.cop(total + envio)} (${metodoLabel}).`,
+          leida: false,
+        },
+      });
+
+      return order;
+    });
+
+    if (!params.carritoVincular) {
+      await this.carritoAbandonado.marcarConvertidoPorPedido(empresaId, {
+        telefono,
+        pedidoId: result.id,
+      });
+    }
+
+    const debeReportar = params.reportarMeta !== false;
+    const metaCapiEnviado = Boolean(
+      debeReportar && config?.slugTienda && this.metaCapi.isEnabled(config.slugTienda),
+    );
+    if (debeReportar && config?.slugTienda && metaCapiEnviado) {
+      const storeUrl = this.mp.getStoreUrl(config.slugTienda, (config as any).dominioPropio);
+      this.metaCapi.sendPurchaseAsync(config.slugTienda, {
+        orderNumero: result.numero,
+        total: total + envio,
+        storeUrl,
+        eventSourceUrl: storeUrl,
+        items: lineas.map((l) => ({
+          id: l.sku || String(l.productoId),
+          quantity: l.cantidad,
+          item_price: l.precioTotal,
+        })),
+        cliente: {
+          nombre,
+          telefono,
+          email: null,
+          ciudad: ciudad || null,
+        },
+        fbp: params.carritoVincular?.fbp || undefined,
+        fbc: params.carritoVincular?.fbc || undefined,
+        clientIp: params.carritoVincular?.clientIp || undefined,
+        clientUserAgent: params.carritoVincular?.clientUserAgent || undefined,
+      });
+    }
+
+    return {
+      ok: true,
+      metaCapiEnviado,
+      pedido: {
+        id: result.id,
+        numero: result.numero,
+        estado: result.estado,
+        total: Number(result.total || 0),
+      },
+    };
+  }
+
+  /**
+   * Convierte un Carrito Abandonado recuperado por WhatsApp en un PedidoVenta confirmado (APROBADO)
+   * etiquetado como [Carrito Recuperado] para aparecer directo en Confirmados.
+   */
+  async convertirCarritoEnPedido(empresaId: number, carritoId: number, dto?: any) {
+    const carrito = await this.prisma.carritoAbandonado.findFirst({
+      where: { id: carritoId, empresaId },
+    });
+    if (!carrito) {
+      throw new NotFoundException('Carrito abandonado no encontrado');
+    }
+
+    if (carrito.pedidoConvertidoId) {
+      const prev = await (this.prisma as any).pedidoVenta.findFirst({
+        where: { id: carrito.pedidoConvertidoId, empresaId },
+        select: { id: true, numero: true, estado: true },
+      });
+      if (prev && prev.estado !== 'ANULADO') {
+        throw new BadRequestException(
+          `Este carrito ya fue convertido en el pedido ${prev.numero}`,
+        );
+      }
+    }
+
+    const rawItems = Array.isArray(carrito.items) ? (carrito.items as any[]) : [];
+    const itemsValidos = rawItems.filter((it) => {
+      const pid = Number(it?.productoId);
+      const cant = Number(it?.cantidad);
+      return Number.isInteger(pid) && pid > 0 && Number.isInteger(cant) && cant >= 1 && cant <= 999;
+    });
+    if (itemsValidos.length === 0) {
+      throw new BadRequestException('El carrito no contiene productos válidos para convertir en pedido');
+    }
+
+    const nombre = this.sanitizeText(dto?.nombre || carrito.nombre, 120) || 'Cliente Web';
+    const telefono =
+      this.sanitizeText(dto?.telefono || carrito.telefono, 30).replace(/[^\d+ ]/g, '') ||
+      this.sanitizeText(carrito.telefono, 30);
+    if (!telefono || telefono.replace(/\D/g, '').length < 7) {
+      throw new BadRequestException('El carrito debe tener un número de teléfono válido');
+    }
+
+    const barrio = this.sanitizeText(dto?.barrio || carrito.barrio, 80);
+    const ciudad = this.sanitizeText(dto?.ciudad || carrito.ciudad, 80) || 'Cali';
+    const direccion =
+      this.sanitizeText(dto?.direccion || carrito.direccion, 300) ||
+      (barrio ? barrio : 'Coordinada por WhatsApp');
+    const notasExtra = this.sanitizeText(dto?.notasAdicionales, 300);
+
+    const res = await this.crearPedidoConfirmadoDesdePanel({
+      empresaId,
+      nombre,
+      telefono,
+      ciudad,
+      barrio,
+      direccion,
+      notasExtra,
+      metodoPagoCodigo: dto?.metodoPagoCodigo,
+      estadoInicial: 'APROBADO',
+      items: itemsValidos.map((it) => ({
+        productoId: Number(it.productoId),
+        cantidad: Number(it.cantidad),
+        varianteId: it.varianteId ? Number(it.varianteId) : null,
+        varianteNombre: it.varianteNombre ?? null,
+        precioUnitario: it.precioUnitario ?? null,
+      })),
+      usarPrecioItemDirecto: false,
+      prefijoNota: `[Carrito Recuperado] Pedido confirmado desde Carrito Abandonado #${carrito.id}.`,
+      origenClienteNota: 'Cliente registrado desde Carrito Recuperado (WhatsApp)',
+      notifTitulo: 'Carrito Recuperado → Pedido Confirmado',
+      reportarMeta: true,
+      carritoVincular: {
+        id: carrito.id,
+        contactadoAt: carrito.contactadoAt,
+        fbp: carrito.fbp,
+        fbc: carrito.fbc,
+        clientIp: carrito.clientIp,
+        clientUserAgent: carrito.clientUserAgent,
+      },
+    });
+
+    return {
+      ...res,
+      carritoId: carrito.id,
+    };
+  }
+
+  /**
+   * Registra manualmente un pedido cerrado directo por asesoría WhatsApp en Confirmados
+   * con etiqueta [Pedido WhatsApp] y envío opcional de Purchase a Meta CAPI.
+   */
+  async crearPedidoManualWhatsApp(empresaId: number, dto: any) {
+    const nombre = this.sanitizeText(dto?.nombre, 120);
+    if (!nombre || nombre.length < 2) {
+      throw new BadRequestException('Ingresa el nombre del cliente');
+    }
+
+    const telefono = this.sanitizeText(dto?.telefono, 30).replace(/[^\d+ ]/g, '');
+    if (!telefono || telefono.replace(/\D/g, '').length < 7) {
+      throw new BadRequestException('Ingresa un número de teléfono válido (mínimo 7 dígitos)');
+    }
+
+    const rawItems = Array.isArray(dto?.items) ? dto.items : [];
+    if (rawItems.length === 0 || rawItems.length > 50) {
+      throw new BadRequestException('Agrega al menos 1 producto al pedido');
+    }
+
+    const items = rawItems.map((it: any) => {
+      const productoId = Number(it?.productoId);
+      const cantidad = Number(it?.cantidad);
+      if (!Number.isInteger(productoId) || productoId <= 0) {
+        throw new BadRequestException('Producto inválido en el listado');
+      }
+      if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 999) {
+        throw new BadRequestException('Cantidad inválida en el listado');
+      }
+      const varianteId =
+        it?.varianteId !== undefined && it?.varianteId !== null && Number(it.varianteId) > 0
+          ? Number(it.varianteId)
+          : null;
+      const precioUnitario =
+        it?.precioUnitario !== undefined &&
+        it?.precioUnitario !== null &&
+        Number.isFinite(Number(it.precioUnitario)) &&
+        Number(it.precioUnitario) >= 0
+          ? Number(it.precioUnitario)
+          : null;
+      return { productoId, cantidad, varianteId, precioUnitario };
+    });
+
+    const barrio = this.sanitizeText(dto?.barrio, 80);
+    const ciudad = this.sanitizeText(dto?.ciudad, 80) || 'Cali';
+    const direccion =
+      this.sanitizeText(dto?.direccion, 300) ||
+      (barrio ? barrio : 'Coordinada por WhatsApp');
+    const notasExtra = this.sanitizeText(dto?.notasAdicionales, 300);
+
+    const estadoRaw = String(dto?.estadoInicial || 'APROBADO').trim().toUpperCase();
+    const estadoInicial: 'APROBADO' | 'DESPACHADO' | 'ENTREGADO' =
+      estadoRaw === 'DESPACHADO'
+        ? 'DESPACHADO'
+        : estadoRaw === 'ENTREGADO'
+          ? 'ENTREGADO'
+          : 'APROBADO';
+
+    return this.crearPedidoConfirmadoDesdePanel({
+      empresaId,
+      nombre,
+      telefono,
+      ciudad,
+      barrio,
+      direccion,
+      notasExtra,
+      metodoPagoCodigo: dto?.metodoPagoCodigo,
+      estadoInicial,
+      items,
+      usarPrecioItemDirecto: true,
+      prefijoNota: '[Pedido WhatsApp] Pedido registrado manualmente desde asesoría WhatsApp.',
+      origenClienteNota: 'Cliente registrado desde Venta por WhatsApp',
+      notifTitulo: 'Nuevo Pedido WhatsApp',
+      reportarMeta: dto?.reportarMeta !== false,
+    });
   }
 
   /**
@@ -3205,47 +3825,47 @@ ${itemsXml}
     const payload: OrderWebhookInput = ultimoPedido
       ? this.buildWebhookFromPedido('PRUEBA_WEBHOOK', config, ultimoPedido)
       : {
-          evento: 'PRUEBA_WEBHOOK',
-          tienda: {
-            empresaId,
-            slug: config.slugTienda,
-            nombre: this.resolverNombreTienda(config),
-            whatsappVentas: config.whatsappVentas ?? null,
-            url: this.mp.getStoreUrl(config.slugTienda, (config as any)?.dominioPropio),
+        evento: 'PRUEBA_WEBHOOK',
+        tienda: {
+          empresaId,
+          slug: config.slugTienda,
+          nombre: this.resolverNombreTienda(config),
+          whatsappVentas: config.whatsappVentas ?? null,
+          url: this.mp.getStoreUrl(config.slugTienda, (config as any)?.dominioPropio),
+        },
+        pedido: {
+          id: 0,
+          numero: 'PED-PRUEBA',
+          estado: 'PENDIENTE',
+          condicionesPago: 'MERCADOPAGO_APROBADO',
+          metodoPago: 'Mercado Pago (Prueba)',
+          subtotal: 50000,
+          impuesto: 0,
+          envio: 8000,
+          totalProductos: 50000,
+          totalConEnvio: 58000,
+          notas: 'Evento de prueba enviado desde Panel de Pedidos Web',
+          erpUrl: this.resolverErpPedidoUrl(0),
+        },
+        cliente: {
+          nombre: 'Cliente de Prueba',
+          telefono: config.whatsappVentas ?? '3000000000',
+          whatsappClienteUrl: this.orderWebhook.buildWhatsAppClientUrl(config.whatsappVentas ?? '3000000000'),
+          email: null,
+          ciudad: 'Cali',
+          direccion: 'Dirección de prueba',
+        },
+        items: [
+          {
+            productoId: null,
+            descripcion: 'Producto de prueba Edatia',
+            cantidad: 1,
+            precioUnitario: 50000,
+            total: 50000,
           },
-          pedido: {
-            id: 0,
-            numero: 'PED-PRUEBA',
-            estado: 'PENDIENTE',
-            condicionesPago: 'MERCADOPAGO_APROBADO',
-            metodoPago: 'Mercado Pago (Prueba)',
-            subtotal: 50000,
-            impuesto: 0,
-            envio: 8000,
-            totalProductos: 50000,
-            totalConEnvio: 58000,
-            notas: 'Evento de prueba enviado desde Panel de Pedidos Web',
-            erpUrl: this.resolverErpPedidoUrl(0),
-          },
-          cliente: {
-            nombre: 'Cliente de Prueba',
-            telefono: config.whatsappVentas ?? '3000000000',
-            whatsappClienteUrl: this.orderWebhook.buildWhatsAppClientUrl(config.whatsappVentas ?? '3000000000'),
-            email: null,
-            ciudad: 'Cali',
-            direccion: 'Dirección de prueba',
-          },
-          items: [
-            {
-              productoId: null,
-              descripcion: 'Producto de prueba Edatia',
-              cantidad: 1,
-              precioUnitario: 50000,
-              total: 50000,
-            },
-          ],
-          aliado: null,
-        };
+        ],
+        aliado: null,
+      };
 
     const res = await this.orderWebhook.send(config.slugTienda, payload);
     return {

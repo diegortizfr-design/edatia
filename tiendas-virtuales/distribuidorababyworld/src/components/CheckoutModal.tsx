@@ -5,6 +5,7 @@ import {
   RefreshCw, Edit3, QrCode, Download, KeyRound, Sparkles
 } from 'lucide-react'
 import { WhatsAppIcon } from './WhatsAppIcon'
+import { FreeShippingUpsell } from './FreeShippingUpsell'
 import { Product, ProductVariant } from '../data/productos'
 import { getActiveReferralCode } from '../lib/referral'
 import { analytics, getMetaTrackingContext } from '../lib/analytics'
@@ -23,6 +24,8 @@ interface CheckoutModalProps {
   onSuccess: () => void
   API_BASE: string
   storeSlug: string
+  catalog?: Product[]
+  onAddProduct?: (product: Product) => void
 }
 
 type PaymentMethodType = 'contra_entrega' | 'transferencia' | 'mercadopago' | 'credito'
@@ -114,7 +117,9 @@ export function CheckoutModal({
   cartItems,
   onSuccess,
   API_BASE,
-  storeSlug
+  storeSlug,
+  catalog,
+  onAddProduct,
 }: CheckoutModalProps) {
   const initialCustomer = useMemo(() => loadCheckoutCustomer(storeSlug), [storeSlug])
   const [selectedCityZone, setSelectedCityZone] = useState(initialCustomer?.selectedCityZone || 'Cali')
@@ -147,6 +152,14 @@ export function CheckoutModal({
   const [serverTotal, setServerTotal] = useState<number | null>(null)
   const [submitError, setSubmitError] = useState('')
   const lastCapturedSigRef = useRef<string>('')
+  const captureTimerRef = useRef<number | null>(null)
+  const captureAbortRef = useRef<AbortController | null>(null)
+  const isSubmittingRef = useRef(false)
+  const isSuccessRef = useRef(false)
+
+  useEffect(() => {
+    isSuccessRef.current = isSuccess
+  }, [isSuccess])
 
   useEffect(() => {
     saveCheckoutCustomer(storeSlug, {
@@ -170,7 +183,7 @@ export function CheckoutModal({
   ])
 
   useEffect(() => {
-    if (!isOpen || isSuccess || cartItems.length === 0) return
+    if (!isOpen || isSuccess || isSubmitting || cartItems.length === 0) return
     const phoneDigits = formData.telefono.replace(/\D/g, '')
     if (phoneDigits.length < 10 || phoneDigits.length > 15) return
 
@@ -200,6 +213,7 @@ export function CheckoutModal({
           : item.product.precio,
     }))
 
+    const metaCtx = getMetaTrackingContext()
     const capturePayload = {
       visitorId: visitorId || undefined,
       nombre: formData.nombre.trim() || undefined,
@@ -208,27 +222,40 @@ export function CheckoutModal({
       barrio: formData.barrio.trim() || undefined,
       direccion: formData.direccion.trim() || undefined,
       codigoAliado: getActiveReferralCode() || undefined,
+      fbp: metaCtx.fbp || undefined,
+      fbc: metaCtx.fbc || undefined,
       items: mappedItems,
     }
 
     const signature = JSON.stringify(capturePayload)
     if (signature === lastCapturedSigRef.current) return
 
-    const timer = window.setTimeout(() => {
+    captureTimerRef.current = window.setTimeout(() => {
+      captureTimerRef.current = null
+      if (isSubmittingRef.current || isSuccessRef.current) return
       lastCapturedSigRef.current = signature
+      const controller = new AbortController()
+      captureAbortRef.current = controller
       fetch(`${API_BASE}/public/tiendas/${storeSlug}/carritos-abandonados`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(capturePayload),
+        signal: controller.signal,
       }).catch(() => {
         // Captura silenciosa: no interrumpe al comprador
       })
     }, 2500)
 
-    return () => window.clearTimeout(timer)
+    return () => {
+      if (captureTimerRef.current !== null) {
+        window.clearTimeout(captureTimerRef.current)
+        captureTimerRef.current = null
+      }
+    }
   }, [
     isOpen,
     isSuccess,
+    isSubmitting,
     cartItems,
     API_BASE,
     storeSlug,
@@ -353,11 +380,21 @@ export function CheckoutModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (captureTimerRef.current !== null) {
+      window.clearTimeout(captureTimerRef.current)
+      captureTimerRef.current = null
+    }
+    if (captureAbortRef.current) {
+      captureAbortRef.current.abort()
+      captureAbortRef.current = null
+    }
+    isSubmittingRef.current = true
     setIsSubmitting(true)
     setSubmitError('')
 
     if (selectedCityZone === 'OTRA' && nationalCity === 'OTRO_MUNICIPIO' && !customCity.trim()) {
       setSubmitError('Por favor escribe tu municipio o población de entrega.')
+      isSubmittingRef.current = false
       setIsSubmitting(false)
       return
     }
@@ -444,6 +481,7 @@ export function CheckoutModal({
       } else {
         analytics.compra(appliedTotal, { orderId: orderNum, items: itemsPayload })
       }
+      isSuccessRef.current = true
       setIsSuccess(true)
       onSuccess() // Vacía el carrito de compras
 
@@ -467,6 +505,7 @@ export function CheckoutModal({
     } catch (err) {
       setSubmitError('Error de conexión. Revisa tu internet o escríbenos por WhatsApp.')
     } finally {
+      isSubmittingRef.current = false
       setIsSubmitting(false)
     }
   }
@@ -1049,15 +1088,30 @@ export function CheckoutModal({
                 <span>Total a Pagar {(isLocal || isFreeNational) ? '' : '(Productos)'}</span>
                 <span className="text-sky-600 font-black">{fmtPrice(total)}</span>
               </div>
-              {isLocal && shipping > 0 && (
-                <p className="text-[10px] text-slate-400 pt-0.5 text-right font-medium">
-                  * Agrega {fmtPrice(150000 - subtotal)} más para calificar a envío gratis
-                </p>
-              )}
-              {!isLocal && !isFreeNational && (
-                <p className="text-[10.5px] text-amber-800 pt-1 text-right font-medium leading-tight">
-                  * Agrega {fmtPrice(300000 - subtotal)} más para calificar a envío gratis a nivel nacional (o pagas el flete al cobro al recibir).
-                </p>
+              {(isLocal ? shipping > 0 : !isFreeNational) && catalog && onAddProduct ? (
+                <div className="pt-1">
+                  <FreeShippingUpsell
+                    subtotal={subtotal}
+                    isLocal={isLocal}
+                    catalog={catalog}
+                    cartProductIds={cartItems.map((i) => i.product.id)}
+                    onAddProduct={onAddProduct}
+                    compact
+                  />
+                </div>
+              ) : (
+                <>
+                  {isLocal && shipping > 0 && (
+                    <p className="text-[10px] text-slate-400 pt-0.5 text-right font-medium">
+                      * Agrega {fmtPrice(150000 - subtotal)} más para calificar a envío gratis
+                    </p>
+                  )}
+                  {!isLocal && !isFreeNational && (
+                    <p className="text-[10.5px] text-amber-800 pt-1 text-right font-medium leading-tight">
+                      * Agrega {fmtPrice(300000 - subtotal)} más para calificar a envío gratis a nivel nacional (o pagas el flete al cobro al recibir).
+                    </p>
+                  )}
+                </>
               )}
             </div>
 

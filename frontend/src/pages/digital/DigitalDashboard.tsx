@@ -16,11 +16,13 @@ import {
   MapPin,
   MessageCircle,
   Package,
+  Plus,
   RefreshCw,
   Search,
   ShoppingBag,
   ShoppingCart,
   Store,
+  Trash2,
   User,
   X,
 } from 'lucide-react'
@@ -28,8 +30,11 @@ import { useAuth } from '../../context/AuthContext'
 import {
   cambiarEstadoCarritoAbandonado,
   cambiarEstadoDigitalPedido,
+  convertirCarritoAbandonadoAPedido,
+  crearPedidoWhatsApp,
   getCarritosAbandonados,
   getDigitalPedidos,
+  getDigitalProductos,
   probarWebhookPedidos,
 } from '../../services/ventas.service'
 import { fmtCantidad, formatCOP, formatDateTime } from '../../lib/utils'
@@ -92,7 +97,51 @@ const SUBFILTROS_CONFIRMADOS = [
   { key: 'DESPACHADO', label: 'Despachado' },
   { key: 'ENTREGADO', label: 'Entregado' },
   { key: 'FACTURADO', label: 'Facturado' },
+  { key: 'RECUPERADOS', label: 'Recuperados' },
 ]
+
+interface ConvertirCarritoForm {
+  nombre: string
+  telefono: string
+  ciudad: string
+  barrio: string
+  direccion: string
+  metodoPagoCodigo: string
+  notasAdicionales: string
+}
+
+interface PedidoWaItem {
+  productoId: number
+  nombre: string
+  varianteId: number | null
+  variantes: Array<{ id: number; nombre: string; precioBase?: number }>
+  cantidad: number
+  precioUnitario: number
+}
+
+interface PedidoWaForm {
+  nombre: string
+  telefono: string
+  ciudad: string
+  barrio: string
+  direccion: string
+  metodoPagoCodigo: string
+  estadoInicial: 'APROBADO' | 'DESPACHADO' | 'ENTREGADO'
+  notasAdicionales: string
+  reportarMeta: boolean
+}
+
+const INITIAL_WA_FORM: PedidoWaForm = {
+  nombre: '',
+  telefono: '',
+  ciudad: 'Cali',
+  barrio: '',
+  direccion: '',
+  metodoPagoCodigo: 'contra_entrega',
+  estadoInicial: 'APROBADO',
+  notasAdicionales: '',
+  reportarMeta: true,
+}
 
 export function DigitalDashboard() {
   const { user } = useAuth()
@@ -105,6 +154,20 @@ export function DigitalDashboard() {
   const [subFiltroCarrito, setSubFiltroCarrito] = useState<FiltroCarrito>('ACTIVOS')
   const [search, setSearch] = useState('')
   const [detallePedido, setDetallePedido] = useState<any | null>(null)
+  const [carritoAConvertir, setCarritoAConvertir] = useState<any | null>(null)
+  const [convertirForm, setConvertirForm] = useState<ConvertirCarritoForm>({
+    nombre: '',
+    telefono: '',
+    ciudad: '',
+    barrio: '',
+    direccion: '',
+    metodoPagoCodigo: 'contra_entrega',
+    notasAdicionales: '',
+  })
+  const [modalWaOpen, setModalWaOpen] = useState(false)
+  const [waForm, setWaForm] = useState<PedidoWaForm>(INITIAL_WA_FORM)
+  const [waItems, setWaItems] = useState<PedidoWaItem[]>([])
+  const [waProdQuery, setWaProdQuery] = useState('')
 
   const hasVentas = !user?.modulosPermitidos || user.modulosPermitidos.includes('ventas')
 
@@ -125,6 +188,13 @@ export function DigitalDashboard() {
     refetchInterval: 60_000,
   })
 
+  const { data: productosSelector = [], isLoading: isLoadingProductosWa } = useQuery<any[]>({
+    queryKey: ['digital-productos-selector'],
+    queryFn: () => getDigitalProductos(),
+    enabled: modalWaOpen,
+    staleTime: 60_000,
+  })
+
   const mutEstadoCarrito = useMutation({
     mutationFn: ({ id, estado }: { id: number; estado: string }) =>
       cambiarEstadoCarritoAbandonado(id, estado),
@@ -136,6 +206,131 @@ export function DigitalDashboard() {
       toast.error(err?.response?.data?.message || 'No se pudo actualizar el estado del carrito')
     },
   })
+
+  const mutConvertirCarrito = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: ConvertirCarritoForm }) =>
+      convertirCarritoAbandonadoAPedido(id, data),
+    onSuccess: (res: any) => {
+      const numero = res?.pedido?.numero || 'nuevo pedido'
+      toast.success(
+        `Carrito convertido en ${numero} dentro de Confirmados${res?.metaCapiEnviado ? ' · Compra reportada a Meta' : ''}`,
+      )
+      setCarritoAConvertir(null)
+      setTab('CONFIRMADOS')
+      setSubEstadoConfirmado('TODOS')
+      qc.invalidateQueries({ queryKey: ['digital-pedidos'] })
+      qc.invalidateQueries({ queryKey: ['digital-carritos-abandonados'] })
+      qc.invalidateQueries({ queryKey: ['pedidos'] })
+      qc.invalidateQueries({ queryKey: ['notificaciones-bell'] })
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || 'No se pudo convertir el carrito en pedido')
+    },
+  })
+
+  const mutCrearPedidoWa = useMutation({
+    mutationFn: (payload: any) => crearPedidoWhatsApp(payload),
+    onSuccess: (res: any) => {
+      const numero = res?.pedido?.numero || 'nuevo pedido'
+      toast.success(
+        `Pedido ${numero} registrado en Confirmados${res?.metaCapiEnviado ? ' · Compra reportada a Meta' : ''}`,
+      )
+      setModalWaOpen(false)
+      setWaForm(INITIAL_WA_FORM)
+      setWaItems([])
+      setWaProdQuery('')
+      setTab('CONFIRMADOS')
+      setSubEstadoConfirmado('TODOS')
+      qc.invalidateQueries({ queryKey: ['digital-pedidos'] })
+      qc.invalidateQueries({ queryKey: ['digital-carritos-abandonados'] })
+      qc.invalidateQueries({ queryKey: ['pedidos'] })
+      qc.invalidateQueries({ queryKey: ['notificaciones-bell'] })
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || 'No se pudo registrar el pedido de WhatsApp')
+    },
+  })
+
+  const productosSugeridosWa = useMemo(() => {
+    const q = waProdQuery.trim().toLowerCase()
+    const activos = (Array.isArray(productosSelector) ? productosSelector : []).filter(
+      (p) => p?.activo !== false,
+    )
+    const filtrados = q
+      ? activos.filter(
+          (p) =>
+            String(p.nombre || '').toLowerCase().includes(q) ||
+            String(p.sku || '').toLowerCase().includes(q),
+        )
+      : activos
+    return filtrados.slice(0, 8)
+  }, [productosSelector, waProdQuery])
+
+  const waTotalCalculado = useMemo(
+    () =>
+      waItems.reduce(
+        (acc, it) => acc + Math.max(0, Number(it.precioUnitario || 0)) * Math.max(1, Number(it.cantidad || 1)),
+        0,
+      ),
+    [waItems],
+  )
+
+  const agregarProductoWa = (p: any) => {
+    const variantes: any[] = Array.isArray(p?.variantes) ? p.variantes : []
+    const primeraVar = variantes[0] ?? null
+    const basePrecio = Number(p?.precioWeb) > 0 ? Number(p.precioWeb) : Number(p?.precioBase || 0)
+    const varPrecio = primeraVar && Number(primeraVar.precioBase) > 0 ? Number(primeraVar.precioBase) : basePrecio
+
+    setWaItems((prev) => {
+      const idxExistente = prev.findIndex(
+        (it) => it.productoId === p.id && it.varianteId === (primeraVar?.id ?? null),
+      )
+      if (idxExistente >= 0) {
+        return prev.map((it, i) => (i === idxExistente ? { ...it, cantidad: it.cantidad + 1 } : it))
+      }
+      return [
+        ...prev,
+        {
+          productoId: p.id,
+          nombre: p.nombre,
+          varianteId: primeraVar?.id ?? null,
+          variantes,
+          cantidad: 1,
+          precioUnitario: Math.round(varPrecio),
+        },
+      ]
+    })
+    setWaProdQuery('')
+  }
+
+  const abrirModalConvertirCarrito = (c: any) => {
+    setCarritoAConvertir(c)
+    setConvertirForm({
+      nombre: c?.nombre || '',
+      telefono: c?.telefono || '',
+      ciudad: c?.ciudad || '',
+      barrio: c?.barrio || '',
+      direccion: c?.direccion || '',
+      metodoPagoCodigo: 'contra_entrega',
+      notasAdicionales: '',
+    })
+  }
+
+  const verPedidoVinculado = (pedidoId: number) => {
+    const found = rawPedidos.find((p) => p.id === pedidoId)
+    if (found) {
+      if (found.estado === 'ANULADO') setTab('ANULADO')
+      else if (found.esConfirmado) {
+        setTab('CONFIRMADOS')
+        setSubEstadoConfirmado('TODOS')
+      } else {
+        setTab('POR_CONFIRMAR')
+      }
+      setDetallePedido(found)
+      return
+    }
+    navigate(`/digital/dashboard?pedido=${pedidoId}`)
+  }
 
   const mutEstado = useMutation({
     mutationFn: ({ id, estado }: { id: number; estado: string }) =>
@@ -180,6 +375,8 @@ export function DigitalDashboard() {
     pedidosAprobados: 0,
     pedidosAnulados: 0,
     pagosMpAprobados: 0,
+    pedidosRecuperados: 0,
+    ventasRecuperadas: 0,
     visitasHoy: 0,
     visitantesHoy: 0,
   }
@@ -249,7 +446,11 @@ export function DigitalDashboard() {
     return rawPedidos.filter((p) => {
       if (tab === 'CONFIRMADOS') {
         if (!p.esConfirmado) return false
-        if (subEstadoConfirmado !== 'TODOS' && p.estado !== subEstadoConfirmado) return false
+        if (subEstadoConfirmado === 'RECUPERADOS') {
+          if (!p.esRecuperado) return false
+        } else if (subEstadoConfirmado !== 'TODOS' && p.estado !== subEstadoConfirmado) {
+          return false
+        }
       } else if (tab === 'POR_CONFIRMAR') {
         if (p.estado !== 'PENDIENTE' && p.estado !== 'BORRADOR') return false
       } else if (tab === 'ANULADO') {
@@ -288,6 +489,21 @@ export function DigitalDashboard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setWaForm(INITIAL_WA_FORM)
+              setWaItems([])
+              setWaProdQuery('')
+              setModalWaOpen(true)
+            }}
+            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition-colors flex items-center gap-1.5 shadow-sm"
+            title="Registrar venta cerrada directamente por asesoría WhatsApp"
+          >
+            <Plus size={16} />
+            <span>Pedido WhatsApp</span>
+          </button>
+
           {tienda.webhookN8nActivo ? (
             <button
               type="button"
@@ -472,12 +688,24 @@ export function DigitalDashboard() {
               <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
                 tab === 'CARRITOS_ABANDONADOS'
                   ? 'bg-white/20 text-white'
-                  : carritosKpis.abandonados > 0
+                  : (carritosKpis.activos ?? 0) > 0
                   ? 'bg-rose-100 text-rose-700'
                   : 'bg-slate-200 text-slate-700'
               }`}>
-                {carritosKpis.abandonados ?? 0}
+                {carritosKpis.activos ?? 0}
               </span>
+              {(carritosKpis.recuperados ?? 0) > 0 && (
+                <span
+                  title={`${carritosKpis.recuperados} carrito(s) recuperado(s)`}
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                    tab === 'CARRITOS_ABANDONADOS'
+                      ? 'bg-emerald-400/30 text-white'
+                      : 'bg-emerald-100 text-emerald-700'
+                  }`}
+                >
+                  ✓ {carritosKpis.recuperados}
+                </span>
+              )}
             </button>
 
             <button
@@ -511,21 +739,32 @@ export function DigitalDashboard() {
         </div>
 
         {tab === 'CONFIRMADOS' && (
-          <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
             {SUBFILTROS_CONFIRMADOS.map((f) => {
               const active = subEstadoConfirmado === f.key
+              const isRec = f.key === 'RECUPERADOS'
+              const countRec = kpis.pedidosRecuperados ?? 0
               return (
                 <button
                   key={f.key}
                   type="button"
                   onClick={() => setSubEstadoConfirmado(f.key)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all border ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all border inline-flex items-center gap-1.5 ${
                     active
-                      ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                      : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+                      ? isRec
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                      : isRec && countRec > 0
+                        ? 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'
+                        : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
-                  {f.label}
+                  <span>{f.label}</span>
+                  {isRec && countRec > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">
+                      {countRec}
+                    </span>
+                  )}
                 </button>
               )
             })}
@@ -691,16 +930,28 @@ export function DigitalDashboard() {
                               </a>
                             )}
 
-                            {c.estado !== 'RECUPERADO' && (
+                            {c.pedidoConvertidoId ? (
                               <button
                                 type="button"
-                                disabled={mutEstadoCarrito.isLoading}
-                                onClick={() => mutEstadoCarrito.mutate({ id: c.id, estado: 'RECUPERADO' })}
-                                className="px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors inline-flex items-center gap-1"
-                                title="Marcar como recuperado"
+                                onClick={() => verPedidoVinculado(c.pedidoConvertidoId)}
+                                className="px-2.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors inline-flex items-center gap-1"
+                                title="Ver pedido generado desde este carrito"
                               >
-                                <Check size={13} />
-                                <span>Recuperado</span>
+                                <Eye size={13} />
+                                <span>Ver {c.pedidoNumero || 'Pedido'}</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={mutConvertirCarrito.isLoading || mutEstadoCarrito.isLoading}
+                                onClick={() => abrirModalConvertirCarrito(c)}
+                                className="px-2.5 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors inline-flex items-center gap-1"
+                                title="Confirmar venta y crear pedido en Confirmados"
+                              >
+                                <ShoppingBag size={13} />
+                                <span>
+                                  {c.estado === 'RECUPERADO' ? 'Crear Pedido' : 'Recuperar → Pedido'}
+                                </span>
                               </button>
                             )}
 
@@ -778,11 +1029,23 @@ export function DigitalDashboard() {
                           {p.numero}
                         </button>
                         <p className="text-[11px] text-slate-400 mt-0.5">{formatDateTime(p.createdAt)}</p>
-                        {p.comisionesAliado?.[0]?.aliado && (
-                          <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
-                            Aliado: {p.comisionesAliado[0].aliado.nombre}
-                          </span>
-                        )}
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {p.esRecuperado && (
+                            <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              Recuperado
+                            </span>
+                          )}
+                          {p.esWhatsApp && (
+                            <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
+                              WhatsApp
+                            </span>
+                          )}
+                          {p.comisionesAliado?.[0]?.aliado && (
+                            <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">
+                              Aliado: {p.comisionesAliado[0].aliado.nombre}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       <td className="px-4 py-3.5 min-w-[200px]">
@@ -962,6 +1225,16 @@ export function DigitalDashboard() {
                   >
                     {PEDIDO_ESTADO_META[detallePedido.estado]?.label || detallePedido.estado}
                   </span>
+                  {detallePedido.esRecuperado && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-emerald-50 text-emerald-700 border-emerald-200">
+                      Carrito Recuperado
+                    </span>
+                  )}
+                  {detallePedido.esWhatsApp && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-teal-50 text-teal-700 border-teal-200">
+                      WhatsApp
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-slate-400 mt-0.5">{formatDateTime(detallePedido.createdAt)}</p>
               </div>
@@ -1156,6 +1429,482 @@ export function DigitalDashboard() {
                     </button>
                   )
                 )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Modal de Confirmación para Convertir Carrito Abandonado en Pedido */}
+      {carritoAConvertir && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => !mutConvertirCarrito.isLoading && setCarritoAConvertir(null)}
+            className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"
+          />
+          <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white/95 backdrop-blur border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+              <div>
+                <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
+                  <ShoppingBag size={18} className="text-emerald-600" />
+                  <span>Confirmar Venta de Carrito Recuperado</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Creará el pedido aprobado en <b>Confirmados</b> con etiqueta <b>Recuperado</b>.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={mutConvertirCarrito.isLoading}
+                onClick={() => setCarritoAConvertir(null)}
+                className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors"
+                aria-label="Cerrar"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                  <span>Productos ({carritoAConvertir.cantidadItems} uds.)</span>
+                  <span className="text-emerald-700">{formatCOP(carritoAConvertir.totalEstimado || 0)}</span>
+                </div>
+                <ul className="space-y-1 text-xs text-slate-600 max-h-28 overflow-y-auto">
+                  {(Array.isArray(carritoAConvertir.items) ? carritoAConvertir.items : []).map((it: any, idx: number) => (
+                    <li key={idx} className="flex justify-between gap-2">
+                      <span className="truncate">
+                        <b>{it.cantidad}×</b> {it.nombre}{it.varianteNombre ? ` (${it.varianteNombre})` : ''}
+                      </span>
+                      <span className="shrink-0 font-mono">{formatCOP((it.precioUnitario || 0) * (it.cantidad || 1))}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Nombre del cliente</label>
+                  <input
+                    type="text"
+                    value={convertirForm.nombre}
+                    onChange={(e) => setConvertirForm((f) => ({ ...f, nombre: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                    placeholder="Nombre completo"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Teléfono / WhatsApp</label>
+                  <input
+                    type="text"
+                    value={convertirForm.telefono}
+                    onChange={(e) => setConvertirForm((f) => ({ ...f, telefono: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                    placeholder="3XXXXXXXXX"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Ciudad / Municipio</label>
+                  <input
+                    type="text"
+                    value={convertirForm.ciudad}
+                    onChange={(e) => setConvertirForm((f) => ({ ...f, ciudad: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                    placeholder="Ej. Cali"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Barrio (opcional)</label>
+                  <input
+                    type="text"
+                    value={convertirForm.barrio}
+                    onChange={(e) => setConvertirForm((f) => ({ ...f, barrio: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                    placeholder="Barrio"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-slate-600 mb-1">Dirección de entrega</label>
+                  <input
+                    type="text"
+                    value={convertirForm.direccion}
+                    onChange={(e) => setConvertirForm((f) => ({ ...f, direccion: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                    placeholder="Dirección completa"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-slate-600 mb-1">Medio de pago acordado</label>
+                  <select
+                    value={convertirForm.metodoPagoCodigo}
+                    onChange={(e) => setConvertirForm((f) => ({ ...f, metodoPagoCodigo: e.target.value }))}
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                  >
+                    <option value="contra_entrega">Pago Contra Entrega</option>
+                    <option value="transferencia">Transferencia / Bre-B</option>
+                    <option value="credito">Crédito (Addi / Sistecrédito)</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-slate-600 mb-1">Notas adicionales (opcional)</label>
+                  <input
+                    type="text"
+                    value={convertirForm.notasAdicionales}
+                    onChange={(e) => setConvertirForm((f) => ({ ...f, notasAdicionales: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                    placeholder="Ej. Entregar después de las 4pm"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                {carritoAConvertir.estado !== 'RECUPERADO' ? (
+                  <button
+                    type="button"
+                    disabled={mutConvertirCarrito.isLoading || mutEstadoCarrito.isLoading}
+                    onClick={() => {
+                      mutEstadoCarrito.mutate({ id: carritoAConvertir.id, estado: 'RECUPERADO' })
+                      setCarritoAConvertir(null)
+                    }}
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-700 underline text-left"
+                  >
+                    Solo marcar recuperado (ya facturado aparte)
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={mutConvertirCarrito.isLoading}
+                    onClick={() => setCarritoAConvertir(null)}
+                    className="px-3.5 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={mutConvertirCarrito.isLoading}
+                    onClick={() =>
+                      mutConvertirCarrito.mutate({
+                        id: carritoAConvertir.id,
+                        data: convertirForm,
+                      })
+                    }
+                    className="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl inline-flex items-center gap-1.5 shadow-sm disabled:opacity-60"
+                  >
+                    <Check size={14} />
+                    <span>{mutConvertirCarrito.isLoading ? 'Creando pedido...' : 'Confirmar y crear pedido'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal para Registrar Venta Cerrada por WhatsApp */}
+      {modalWaOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => !mutCrearPedidoWa.isLoading && setModalWaOpen(false)}
+            className="absolute inset-0 bg-slate-900/60 backdrop-blur-xs"
+          />
+          <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white/95 backdrop-blur border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+              <div>
+                <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
+                  <MessageCircle size={18} className="text-emerald-600" />
+                  <span>Registrar Pedido por WhatsApp</span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Entra directo a <b>Confirmados</b> con etiqueta <b>WhatsApp</b> y opcionalmente reporta la compra a Meta.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={mutCrearPedidoWa.isLoading}
+                onClick={() => setModalWaOpen(false)}
+                className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors"
+                aria-label="Cerrar"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5 text-xs">
+              {/* Datos Cliente */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Nombre del cliente *</label>
+                  <input
+                    type="text"
+                    value={waForm.nombre}
+                    onChange={(e) => setWaForm((f) => ({ ...f, nombre: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                    placeholder="Ej. Jilary Mora Plaza"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Teléfono / WhatsApp *</label>
+                  <input
+                    type="text"
+                    value={waForm.telefono}
+                    onChange={(e) => setWaForm((f) => ({ ...f, telefono: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                    placeholder="3XXXXXXXXX"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Ciudad / Municipio</label>
+                  <input
+                    type="text"
+                    value={waForm.ciudad}
+                    onChange={(e) => setWaForm((f) => ({ ...f, ciudad: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                    placeholder="Ej. Cali"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Barrio (opcional)</label>
+                  <input
+                    type="text"
+                    value={waForm.barrio}
+                    onChange={(e) => setWaForm((f) => ({ ...f, barrio: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                    placeholder="Barrio"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-slate-600 mb-1">Dirección de entrega (opcional)</label>
+                  <input
+                    type="text"
+                    value={waForm.direccion}
+                    onChange={(e) => setWaForm((f) => ({ ...f, direccion: e.target.value }))}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                    placeholder="Ej. Calle 20 # 14-04 (o dejar vacío si ya se coordinó por chat)"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Medio de pago</label>
+                  <select
+                    value={waForm.metodoPagoCodigo}
+                    onChange={(e) => setWaForm((f) => ({ ...f, metodoPagoCodigo: e.target.value }))}
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                  >
+                    <option value="contra_entrega">Pago Contra Entrega</option>
+                    <option value="transferencia">Transferencia / Bre-B</option>
+                    <option value="credito">Crédito (Addi / Sistecrédito)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Estado del pedido</label>
+                  <select
+                    value={waForm.estadoInicial}
+                    onChange={(e) => setWaForm((f) => ({ ...f, estadoInicial: e.target.value as any }))}
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                  >
+                    <option value="APROBADO">Aprobado (por despachar)</option>
+                    <option value="DESPACHADO">Despachado (ya enviado)</option>
+                    <option value="ENTREGADO">Entregado</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Buscador de Productos */}
+              <div className="space-y-2">
+                <label className="block font-semibold text-slate-700">Agregar productos *</label>
+                <div className="relative">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={waProdQuery}
+                    onChange={(e) => setWaProdQuery(e.target.value)}
+                    placeholder={isLoadingProductosWa ? 'Cargando catálogo...' : 'Buscar juguete o pañal por nombre o SKU...'}
+                    className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:bg-white focus:border-emerald-500"
+                  />
+                </div>
+                {(waProdQuery.trim().length > 0 || waItems.length === 0) && productosSugeridosWa.length > 0 && (
+                  <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-44 overflow-y-auto bg-white">
+                    {productosSugeridosWa.map((p) => {
+                      const precioSug = Number(p.precioWeb) > 0 ? Number(p.precioWeb) : Number(p.precioBase || 0)
+                      const stockTotal = Array.isArray(p.stock)
+                        ? p.stock.reduce(
+                            (sum: number, s: any) =>
+                              sum + Math.max(0, Number(s.cantidad || 0) - Number(s.cantidadReservada || 0)),
+                            0,
+                          )
+                        : null
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => agregarProductoWa(p)}
+                          className="w-full px-3 py-2 text-left hover:bg-emerald-50/70 flex items-center justify-between gap-2 transition-colors"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-800 truncate">{p.nombre}</p>
+                            <p className="text-[11px] text-slate-400">
+                              {p.sku ? `SKU: ${p.sku} · ` : ''}
+                              {stockTotal !== null ? `Stock: ${stockTotal}` : ''}
+                            </p>
+                          </div>
+                          <span className="shrink-0 font-bold text-emerald-700">
+                            + {formatCOP(precioSug)}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {/* Ítems seleccionados */}
+                {waItems.length > 0 && (
+                  <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 bg-slate-50/60">
+                    {waItems.map((it, idx) => (
+                      <div key={`${it.productoId}-${idx}`} className="p-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2">
+                        <div className="flex-1 min-w-[160px]">
+                          <p className="font-semibold text-slate-800 leading-tight">{it.nombre}</p>
+                          {it.variantes.length > 0 && (
+                            <select
+                              value={it.varianteId ?? ''}
+                              onChange={(e) => {
+                                const vid = e.target.value ? Number(e.target.value) : null
+                                const vObj = it.variantes.find((v) => v.id === vid)
+                                setWaItems((prev) =>
+                                  prev.map((row, rIdx) =>
+                                    rIdx === idx
+                                      ? {
+                                          ...row,
+                                          varianteId: vid,
+                                          precioUnitario:
+                                            vObj && Number(vObj.precioBase) > 0
+                                              ? Math.round(Number(vObj.precioBase))
+                                              : row.precioUnitario,
+                                        }
+                                      : row,
+                                  ),
+                                )
+                              }}
+                              className="mt-1 px-2 py-1 bg-white border border-slate-200 rounded-lg text-[11px] outline-none"
+                            >
+                              {it.variantes.map((v) => (
+                                <option key={v.id} value={v.id}>
+                                  {v.nombre}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <label className="text-[11px] text-slate-500">Cant.</label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={999}
+                            value={it.cantidad}
+                            onChange={(e) => {
+                              const cant = Math.max(1, Math.min(999, Number(e.target.value) || 1))
+                              setWaItems((prev) =>
+                                prev.map((row, rIdx) => (rIdx === idx ? { ...row, cantidad: cant } : row)),
+                              )
+                            }}
+                            className="w-14 px-2 py-1 bg-white border border-slate-200 rounded-lg text-center font-semibold"
+                          />
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <label className="text-[11px] text-slate-500">Valor</label>
+                          <input
+                            type="number"
+                            min={0}
+                            step={100}
+                            value={it.precioUnitario}
+                            onChange={(e) => {
+                              const val = Math.max(0, Number(e.target.value) || 0)
+                              setWaItems((prev) =>
+                                prev.map((row, rIdx) => (rIdx === idx ? { ...row, precioUnitario: val } : row)),
+                              )
+                            }}
+                            className="w-24 px-2 py-1 bg-white border border-slate-200 rounded-lg text-right font-mono font-semibold"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setWaItems((prev) => prev.filter((_, rIdx) => rIdx !== idx))}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                          title="Quitar producto"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                    <div className="px-3 py-2 flex items-center justify-between bg-white rounded-b-xl">
+                      <span className="font-semibold text-slate-600">Total productos</span>
+                      <span className="text-sm font-extrabold text-emerald-700">{formatCOP(waTotalCalculado)}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Notas adicionales (opcional)</label>
+                <input
+                  type="text"
+                  value={waForm.notasAdicionales}
+                  onChange={(e) => setWaForm((f) => ({ ...f, notasAdicionales: e.target.value }))}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-emerald-500"
+                  placeholder="Ej. Despachado el jueves / Envío acordado por chat"
+                />
+              </div>
+
+              <label className="flex items-start gap-2.5 p-3 bg-emerald-50/70 border border-emerald-200/80 rounded-xl cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={waForm.reportarMeta}
+                  onChange={(e) => setWaForm((f) => ({ ...f, reportarMeta: e.target.checked }))}
+                  className="mt-0.5 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>
+                  <span className="font-bold text-emerald-900 block">Reportar como Compra a Meta Ads (CAPI)</span>
+                  <span className="text-[11px] text-emerald-800/80">
+                    Envía teléfono, nombre y ciudad encriptados para que Meta sume la venta a tu campaña si hizo clic recientemente.
+                  </span>
+                </span>
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={mutCrearPedidoWa.isLoading}
+                  onClick={() => setModalWaOpen(false)}
+                  className="px-3.5 py-2 font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    mutCrearPedidoWa.isLoading ||
+                    waForm.nombre.trim().length < 2 ||
+                    waForm.telefono.replace(/\D/g, '').length < 7 ||
+                    waItems.length === 0
+                  }
+                  onClick={() =>
+                    mutCrearPedidoWa.mutate({
+                      ...waForm,
+                      items: waItems.map((it) => ({
+                        productoId: it.productoId,
+                        varianteId: it.varianteId,
+                        cantidad: it.cantidad,
+                        precioUnitario: it.precioUnitario,
+                      })),
+                    })
+                  }
+                  className="px-4 py-2 font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl inline-flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                >
+                  <Check size={14} />
+                  <span>{mutCrearPedidoWa.isLoading ? 'Registrando...' : 'Registrar Pedido'}</span>
+                </button>
               </div>
             </div>
           </div>

@@ -130,7 +130,11 @@ export class CarritoAbandonadoService implements OnModuleInit, OnModuleDestroy {
     return result;
   }
 
-  async capturarCarrito(slug: string, body: any) {
+  async capturarCarrito(
+    slug: string,
+    body: any,
+    clientMeta?: { ip?: string; userAgent?: string },
+  ) {
     const cleanSlug = typeof slug === 'string' ? slug.trim().slice(0, 80) : '';
     const config = await this.prisma.configuracionTienda.findUnique({
       where: { slugTienda: cleanSlug },
@@ -156,10 +160,52 @@ export class CarritoAbandonadoService implements OnModuleInit, OnModuleDestroy {
       ? rawVisitor
       : `tel_${tel.normalizado}`;
 
+    const hace10Min = new Date(Date.now() - 10 * 60 * 1000);
+    const tel10 = tel.normalizado.slice(-10);
+
+    const carritoRecienConvertido = await this.prisma.carritoAbandonado.findFirst({
+      where: {
+        empresaId: config.empresaId,
+        estado: { in: ['COMPLETADO', 'RECUPERADO'] },
+        pedidoConvertidoId: { not: null },
+        updatedAt: { gte: hace10Min },
+        OR: [
+          { telefonoNormalizado: tel.normalizado },
+          { visitorId },
+        ],
+      },
+      select: { id: true },
+    });
+    if (carritoRecienConvertido) {
+      return { ok: false, skipped: true };
+    }
+
+    const pedidoReciente = await this.prisma.pedidoVenta.findFirst({
+      where: {
+        empresaId: config.empresaId,
+        estado: { not: 'ANULADO' },
+        createdAt: { gte: hace10Min },
+        cliente: {
+          OR: [
+            { telefono: { contains: tel10 } },
+            { celular: { contains: tel10 } },
+          ],
+        },
+      },
+      select: { id: true },
+    });
+    if (pedidoReciente) {
+      return { ok: false, skipped: true };
+    }
+
     const nombre = this.sanitizeText(body?.nombre, 120);
     const ciudad = this.sanitizeText(body?.ciudad, 80);
     const barrio = this.sanitizeText(body?.barrio, 80);
     const direccion = this.sanitizeText(body?.direccion, 200);
+    const fbp = this.sanitizeText(body?.fbp ?? body?.meta?.fbp, 120);
+    const fbc = this.sanitizeText(body?.fbc ?? body?.meta?.fbc, 255);
+    const clientIp = this.sanitizeText(clientMeta?.ip, 64);
+    const clientUserAgent = this.sanitizeText(clientMeta?.userAgent, 400);
     const rawAliado =
       typeof body?.codigoAliado === 'string' ? body.codigoAliado.trim().toUpperCase() : '';
     const codigoAliado = ALIADO_REGEX.test(rawAliado) ? rawAliado : null;
@@ -198,6 +244,10 @@ export class CarritoAbandonadoService implements OnModuleInit, OnModuleDestroy {
           barrio: barrio ?? undefined,
           direccion: direccion ?? undefined,
           codigoAliado: codigoAliado ?? undefined,
+          fbp: fbp ?? undefined,
+          fbc: fbc ?? undefined,
+          clientIp: clientIp ?? undefined,
+          clientUserAgent: clientUserAgent ?? undefined,
           items: items as any,
           cantidadItems,
           totalEstimado,
@@ -218,6 +268,10 @@ export class CarritoAbandonadoService implements OnModuleInit, OnModuleDestroy {
         barrio,
         direccion,
         codigoAliado,
+        fbp,
+        fbc,
+        clientIp,
+        clientUserAgent,
         items: items as any,
         cantidadItems,
         totalEstimado,
@@ -227,6 +281,23 @@ export class CarritoAbandonadoService implements OnModuleInit, OnModuleDestroy {
     });
 
     return { ok: true, id: created.id };
+  }
+
+  esRecuperacionReal(c: {
+    estado: string;
+    contactadoAt?: Date | null;
+    alertaEnviadaAt?: Date | null;
+    pedidoConvertidoId?: number | null;
+    createdAt: Date;
+    updatedAt: Date;
+  }): boolean {
+    if (c.estado !== 'RECUPERADO') return false;
+    return (
+      Boolean(c.contactadoAt) ||
+      Boolean(c.alertaEnviadaAt) ||
+      !c.pedidoConvertidoId ||
+      new Date(c.updatedAt).getTime() - new Date(c.createdAt).getTime() >= 15 * 60 * 1000
+    );
   }
 
   async marcarConvertidoPorPedido(
@@ -246,18 +317,36 @@ export class CarritoAbandonadoService implements OnModuleInit, OnModuleDestroy {
       if (orConditions.length === 0) return;
 
       const hace7Dias = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-      await this.prisma.carritoAbandonado.updateMany({
+      const candidatos = await this.prisma.carritoAbandonado.findMany({
         where: {
           empresaId,
           estado: { in: ['ABANDONADO', 'CONTACTADO'] },
           updatedAt: { gte: hace7Dias },
           OR: orConditions,
         },
-        data: {
-          estado: 'RECUPERADO',
-          pedidoConvertidoId: params.pedidoId,
+        select: {
+          id: true,
+          contactadoAt: true,
+          alertaEnviadaAt: true,
+          createdAt: true,
         },
       });
+
+      const ahoraMs = Date.now();
+      for (const c of candidatos) {
+        const esRecuperado =
+          Boolean(c.contactadoAt) ||
+          Boolean(c.alertaEnviadaAt) ||
+          ahoraMs - new Date(c.createdAt).getTime() >= 15 * 60 * 1000;
+
+        await this.prisma.carritoAbandonado.update({
+          where: { id: c.id },
+          data: {
+            estado: esRecuperado ? 'RECUPERADO' : 'COMPLETADO',
+            pedidoConvertidoId: params.pedidoId,
+          },
+        });
+      }
     } catch (err: any) {
       this.logger.warn(
         `No se pudo vincular carrito abandonado al pedido #${params.pedidoId}: ${err?.message || err}`,
@@ -269,10 +358,16 @@ export class CarritoAbandonadoService implements OnModuleInit, OnModuleDestroy {
     empresaId: number,
     filtros?: { estado?: string; q?: string },
   ) {
-    const todos = await this.prisma.carritoAbandonado.findMany({
+    const todosRaw = await this.prisma.carritoAbandonado.findMany({
       where: { empresaId },
       orderBy: { updatedAt: 'desc' },
-      take: 120,
+      take: 150,
+    });
+
+    const todos = todosRaw.filter((c) => {
+      if (c.estado === 'COMPLETADO') return false;
+      if (c.estado === 'RECUPERADO' && !this.esRecuperacionReal(c)) return false;
+      return true;
     });
 
     let abandonados = 0;
@@ -295,6 +390,24 @@ export class CarritoAbandonadoService implements OnModuleInit, OnModuleDestroy {
         valorRecuperado += val;
       } else if (c.estado === 'DESCARTADO') {
         descartados += 1;
+      }
+    }
+
+    const pedidoIds = Array.from(
+      new Set(
+        todos
+          .map((c) => c.pedidoConvertidoId)
+          .filter((id): id is number => typeof id === 'number' && id > 0),
+      ),
+    );
+    const pedidosMap = new Map<number, { numero: string; estado: string }>();
+    if (pedidoIds.length > 0) {
+      const pedidos = await (this.prisma as any).pedidoVenta.findMany({
+        where: { empresaId, id: { in: pedidoIds } },
+        select: { id: true, numero: true, estado: true },
+      });
+      for (const p of pedidos) {
+        pedidosMap.set(p.id, { numero: p.numero, estado: p.estado });
       }
     }
 
@@ -324,11 +437,18 @@ export class CarritoAbandonadoService implements OnModuleInit, OnModuleDestroy {
         );
         return matchNombre || matchTel || matchCiudad || matchBarrio || matchItem;
       })
-      .map((c) => ({
-        ...c,
-        totalEstimado: Number(c.totalEstimado || 0),
-        items: Array.isArray(c.items) ? c.items : [],
-      }));
+      .map((c) => {
+        const pedidoInfo = c.pedidoConvertidoId
+          ? pedidosMap.get(c.pedidoConvertidoId)
+          : undefined;
+        return {
+          ...c,
+          totalEstimado: Number(c.totalEstimado || 0),
+          items: Array.isArray(c.items) ? c.items : [],
+          pedidoNumero: pedidoInfo?.numero ?? null,
+          pedidoEstado: pedidoInfo?.estado ?? null,
+        };
+      });
 
     return {
       kpis: {

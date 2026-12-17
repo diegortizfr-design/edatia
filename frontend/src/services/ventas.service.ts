@@ -100,9 +100,25 @@ export const cambiarEstadoDigitalPedido = (id: number, estado: string) =>
   api.patch(`/digital/pedidos/${id}/estado`, { estado }).then(r => r.data)
 export const probarWebhookPedidos = () =>
   api.post('/digital/pedidos/probar-webhook').then(r => r.data)
+export const getDigitalProductos = () =>
+  api.get('/digital/productos').then(r => r.data)
+export const crearPedidoWhatsApp = (data: any) =>
+  api.post('/digital/pedidos/whatsapp', data).then(r => r.data)
 
 // ── Carritos Abandonados ──────────────────────────────────────────────────────
 export const getCarritosAbandonados = (params?: { estado?: string; q?: string }) =>
   api.get('/digital/carritos-abandonados', { params }).then(r => r.data)
 export const cambiarEstadoCarritoAbandonado = (id: number, estado: string) =>
   api.patch(`/digital/carritos-abandonados/${id}/estado`, { estado }).then(r => r.data)
+export const convertirCarritoAbandonadoAPedido = (
+  id: number,
+  data?: {
+    nombre?: string
+    telefono?: string
+    ciudad?: string
+    barrio?: string
+    direccion?: string
+    metodoPagoCodigo?: string
+    notasAdicionales?: string
+  },
+) => api.post(`/digital/carritos-abandonados/${id}/convertir-pedido`, data || {}).then(r => r.data)

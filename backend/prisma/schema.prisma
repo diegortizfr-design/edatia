@@ -959,6 +959,10 @@ model CarritoAbandonado {
   codigoAliado        String?   @db.VarChar(32)
   alertaEnviadaAt     DateTime?
   contactadoAt        DateTime?
+  fbp                 String?   @db.VarChar(120)
+  fbc                 String?   @db.VarChar(255)
+  clientIp            String?   @db.VarChar(64)
+  clientUserAgent     String?   @db.VarChar(400)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 

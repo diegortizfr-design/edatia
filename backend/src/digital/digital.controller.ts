@@ -96,6 +96,11 @@ export class DigitalController {
     return this.digitalService.probarWebhookPedidos(req.user.empresaId);
   }
 
+  @Post('pedidos/whatsapp')
+  crearPedidoWhatsApp(@Request() req: any, @Body() body: any) {
+    return this.digitalService.crearPedidoManualWhatsApp(req.user.empresaId, body);
+  }
+
   @Patch('pedidos/:id/estado')
   cambiarEstadoPedidoWeb(
     @Request() req: any,
@@ -121,5 +126,14 @@ export class DigitalController {
     @Body('estado') estado: string,
   ) {
     return this.carritoAbandonadoService.cambiarEstado(req.user.empresaId, id, estado);
+  }
+
+  @Post('carritos-abandonados/:id/convertir-pedido')
+  convertirCarritoEnPedido(
+    @Request() req: any,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: any,
+  ) {
+    return this.digitalService.convertirCarritoEnPedido(req.user.empresaId, id, body);
   }
 }

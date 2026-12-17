@@ -1273,6 +1273,8 @@ export function App() {
         items={cart}
         onUpdateQuantity={handleUpdateQuantity}
         onRemoveItem={handleRemoveItem}
+        catalog={products}
+        onAddProduct={(p) => handleAddToCart(p, 1)}
         onCheckout={() => {
           const checkoutItems: AnalyticsCartItem[] = cart.map(item => ({
             id: item.product.id,
@@ -1297,6 +1299,8 @@ export function App() {
             onSuccess={handleCheckoutSuccess}
             API_BASE={API_BASE}
             storeSlug={STORE_SLUG}
+            catalog={products}
+            onAddProduct={(p) => handleAddToCart(p, 1)}
           />
         )}
 

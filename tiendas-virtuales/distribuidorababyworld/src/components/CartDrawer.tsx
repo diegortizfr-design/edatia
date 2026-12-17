@@ -1,6 +1,7 @@
 import React from 'react'
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Truck } from 'lucide-react'
 import { WhatsAppIcon } from './WhatsAppIcon'
+import { FreeShippingUpsell } from './FreeShippingUpsell'
 import { Product, ProductVariant } from '../data/productos'
 import { getOptimizedImageUrl } from '../lib/imageOptimizer'
 import { extraerAtributosVisuales, buscarHexColor } from '../lib/variantesColores'
@@ -18,6 +19,8 @@ interface CartDrawerProps {
   onUpdateQuantity: (id: number, q: number, varianteId?: number) => void
   onRemoveItem: (id: number, varianteId?: number) => void
   onCheckout: () => void
+  catalog?: Product[]
+  onAddProduct?: (product: Product) => void
 }
 
 const FREE_SHIPPING_LOCAL = 150000
@@ -30,6 +33,8 @@ export function CartDrawer({
   onUpdateQuantity,
   onRemoveItem,
   onCheckout,
+  catalog,
+  onAddProduct,
 }: CartDrawerProps) {
   if (!isOpen) return null
 
@@ -113,7 +118,7 @@ export function CartDrawer({
               <div className="space-y-1">
                 <p className="text-slate-600 font-medium flex items-center justify-between gap-2 text-[11px]">
                   <span>
-                    Agrega <b>{fmtPrice(remainingForLocalShipping)}</b> para <b>Envío Gratis regional</b> (<b>$300k</b> nac.)
+                    Agrega <b>{fmtPrice(remainingForLocalShipping)}</b> para <b>Envío Gratis regional</b> <span className="text-emerald-700 font-bold">(ahorras $8.000)</span>
                   </span>
                   <Truck size={13} className="text-sky-600 shrink-0" />
                 </p>
@@ -256,6 +261,19 @@ export function CartDrawer({
                   </div>
                 )
               })
+            )}
+
+            {items.length > 0 && remainingForLocalShipping > 0 && catalog && onAddProduct && (
+              <div className="pt-1">
+                <FreeShippingUpsell
+                  subtotal={subtotal}
+                  isLocal={true}
+                  catalog={catalog}
+                  cartProductIds={items.map((i) => i.product.id)}
+                  onAddProduct={onAddProduct}
+                  hideProgressBar
+                />
+              </div>
             )}
           </div>
 

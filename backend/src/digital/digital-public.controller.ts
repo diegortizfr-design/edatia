@@ -63,12 +63,25 @@ export class DigitalPublicController {
     return this.analiticaService.registrarEvento(slug, body);
   }
 
+  private extractClientMeta(req: any): { ip?: string; userAgent?: string } {
+    const xff = req?.headers?.['x-forwarded-for'];
+    const clientIp =
+      (Array.isArray(xff) ? xff[0] : String(xff || '')).split(',')[0].trim() ||
+      req?.ip ||
+      undefined;
+    const userAgent =
+      typeof req?.headers?.['user-agent'] === 'string'
+        ? req.headers['user-agent']
+        : undefined;
+    return { ip: clientIp, userAgent };
+  }
+
   // Captura silenciosa de carrito cuando el comprador escribe su celular en el checkout
   @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Post(':slug/carritos-abandonados')
   @HttpCode(202)
-  async capturarCarritoAbandonado(@Param('slug') slug: string, @Body() body: any) {
-    return this.carritoAbandonadoService.capturarCarrito(slug, body);
+  async capturarCarritoAbandonado(@Param('slug') slug: string, @Body() body: any, @Req() req: any) {
+    return this.carritoAbandonadoService.capturarCarrito(slug, body, this.extractClientMeta(req));
   }
 
   @Get(':slug/productos')
@@ -103,16 +116,7 @@ export class DigitalPublicController {
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post(':slug/pedidos')
   async crearPedidoPublic(@Param('slug') slug: string, @Body() body: any, @Req() req: any) {
-    const xff = req?.headers?.['x-forwarded-for'];
-    const clientIp =
-      (Array.isArray(xff) ? xff[0] : String(xff || '')).split(',')[0].trim() ||
-      req?.ip ||
-      undefined;
-    const userAgent =
-      typeof req?.headers?.['user-agent'] === 'string'
-        ? req.headers['user-agent']
-        : undefined;
-    return this.digitalService.crearPedidoWeb(slug, body, { ip: clientIp, userAgent });
+    return this.digitalService.crearPedidoWeb(slug, body, this.extractClientMeta(req));
   }
 
   // Resolución de stream de video limpio sin marcas de agua
