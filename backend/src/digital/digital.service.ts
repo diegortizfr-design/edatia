@@ -990,7 +990,12 @@ export class DigitalService {
     if (zonas.length === 0) return true;
     if (!ciudad) return false;
     const norm = String(ciudad).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-    return zonas.some((z) => norm.includes(z.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+    return zonas.some((z) => {
+      const zNorm = z.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      if (!zNorm) return false;
+      const escaped = zNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`).test(norm);
+    });
   }
 
   // Regla de envío: si la tienda tiene costoEnvioBase > 0 lo aplica; Baby World mantiene fallback $8.000 (gratis >= $150.000).

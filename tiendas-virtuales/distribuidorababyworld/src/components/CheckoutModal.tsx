@@ -63,7 +63,10 @@ const isLocalCoverage = (ciudad: string): boolean => {
     'andalucia',
     'bugalagrande',
   ]
-  return LOCAL_KEYS.some((k) => clean.includes(k))
+  return LOCAL_KEYS.some((k) => {
+    const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`).test(clean)
+  })
 }
 
 interface CityGroup {

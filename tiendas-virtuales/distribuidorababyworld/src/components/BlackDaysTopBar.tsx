@@ -128,7 +128,7 @@ export function BlackDaysTopBar({ onPromoClick }: BlackDaysTopBarProps) {
         .animate-marquee-smooth {
           display: flex;
           width: max-content;
-          animation: marquee-scroll 34s linear infinite;
+          animation: marquee-scroll 42s linear infinite;
         }
         .marquee-fade-mask {
           -webkit-mask-image: linear-gradient(to right, transparent, black 24px, black calc(100% - 24px), transparent);
