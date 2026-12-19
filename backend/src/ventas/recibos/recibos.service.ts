@@ -35,14 +35,84 @@ export class RecibosService {
     const r = await this.prisma.reciboCaja.findFirst({
       where: { id, empresaId },
       include: {
+        empresa: true,
         cliente: true,
         documentoConfig: true,
-        ventasPos: true,
-        aplicaciones: { include: { factura: true } },
+        ventasPos: {
+          select: {
+            id: true,
+            numero: true,
+            fecha: true,
+            total: true,
+            estado: true,
+          },
+        },
+        facturasDirectas: {
+          select: {
+            id: true,
+            numero: true,
+            fecha: true,
+            total: true,
+            saldo: true,
+            estado: true,
+          },
+        },
+        aplicaciones: {
+          include: {
+            factura: {
+              select: {
+                id: true,
+                numero: true,
+                fecha: true,
+                total: true,
+                saldo: true,
+                estado: true,
+              },
+            },
+          },
+        },
       },
     })
     if (!r) throw new NotFoundException('Recibo no encontrado')
-    return r
+
+    const [elaboradoPor, comprobante] = await Promise.all([
+      r.usuarioId
+        ? this.prisma.user.findUnique({
+            where: { id: r.usuarioId },
+            select: { id: true, nombre: true, usuario: true },
+          })
+        : Promise.resolve(null),
+      this.prisma.comprobante.findFirst({
+        where: {
+          empresaId,
+          referenciaTipo: 'RECIBO_CAJA',
+          referenciaId: r.id,
+        },
+        select: {
+          id: true,
+          numero: true,
+          tipo: true,
+          fecha: true,
+          estado: true,
+          lineas: {
+            select: {
+              id: true,
+              descripcion: true,
+              debito: true,
+              credito: true,
+              cuenta: { select: { codigo: true, nombre: true } },
+            },
+            orderBy: { orden: 'asc' },
+          },
+        },
+      }),
+    ])
+
+    return {
+      ...r,
+      elaboradoPor,
+      comprobante,
+    }
   }
 
   async create(dto: CreateReciboDto, empresaId: number, usuarioId: number) {

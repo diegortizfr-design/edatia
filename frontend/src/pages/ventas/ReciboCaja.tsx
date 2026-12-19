@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, DollarSign, X } from 'lucide-react'
+import { Plus, DollarSign, X, Eye, Download, Search } from 'lucide-react'
 import {
   getRecibos, createRecibo, getFacturasPendientes, getClientes, getDocumentosTesoreria,
 } from '../../services/ventas.service'
 import { getMediosPago } from '../../services/configuracion.service'
 import { CurrencyInput } from '../../components/CurrencyInput'
+import { ReciboCajaPrintModal } from '../../components/ReciboCajaPrintModal'
 
 function fmt(n: number) {
   return new Intl.NumberFormat('es-CO', {
@@ -39,6 +40,8 @@ function Badge({ value, config }: { value: string; config: Record<string, { labe
 export function ReciboCaja() {
   const qc = useQueryClient()
   const [showModal, setShowModal] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [previewRecibo, setPreviewRecibo] = useState<{ id: number; autoDownloadPdf?: boolean } | null>(null)
 
   const { data: recibos = [], isLoading } = useQuery({
     queryKey: ['recibos'],
@@ -59,18 +62,40 @@ export function ReciboCaja() {
     return map
   }, [mediosPagoList])
 
+  const recibosFiltrados = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return recibos as any[]
+    return (recibos as any[]).filter((r: any) =>
+      String(r.numero || '').toLowerCase().includes(q) ||
+      String(r.cliente?.nombre || '').toLowerCase().includes(q) ||
+      String(r.concepto || '').toLowerCase().includes(q) ||
+      String(r.referencia || '').toLowerCase().includes(q)
+    )
+  }, [recibos, searchQuery])
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Recibos de Caja</h1>
-          <p className="text-slate-500 text-sm mt-0.5">{(recibos as any[]).length} recibo(s)</p>
+          <p className="text-slate-500 text-sm mt-0.5">{recibosFiltrados.length} recibo(s)</p>
         </div>
-        <button onClick={() => setShowModal(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors">
-          <Plus size={16} /> Nuevo recibo
-        </button>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="relative">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Buscar recibo, cliente o concepto..."
+              className="pl-9 pr-3 py-2 border border-slate-200 bg-white rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-200 w-64"
+            />
+          </div>
+          <button onClick={() => setShowModal(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors">
+            <Plus size={16} /> Nuevo recibo
+          </button>
+        </div>
       </div>
 
       {/* Tabla */}
@@ -85,14 +110,22 @@ export function ReciboCaja() {
                   {['Número', 'Cliente', 'Fecha', 'Concepto', 'Valor', 'Medio de pago', 'Estado'].map(h => (
                     <th key={h} className="px-5 py-2.5 text-left font-semibold">{h}</th>
                   ))}
+                  <th className="px-5 py-2.5 text-right font-semibold">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {(recibos as any[]).map((r: any) => (
+                {recibosFiltrados.map((r: any) => (
                   <tr key={r.id} className="hover:bg-slate-50 transition-colors">
                     <td className="px-5 py-3 font-mono text-xs font-semibold text-indigo-700">
                       <div className="flex items-center gap-1.5">
-                        <span>{r.numero}</span>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewRecibo({ id: r.id })}
+                          className="hover:underline text-left"
+                          title="Ver formato gráfico del recibo"
+                        >
+                          {r.numero}
+                        </button>
                         {r.documentoConfig?.sigla && (
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                             {r.documentoConfig.sigla}
@@ -107,16 +140,20 @@ export function ReciboCaja() {
                         </div>
                       )}
                     </td>
-                    <td className="px-5 py-3 font-medium text-slate-800 max-w-[140px] truncate">
+                    <td className="px-5 py-3 font-medium text-slate-800 max-w-[160px] truncate">
                       {r.cliente?.nombre ?? '—'}
                     </td>
                     <td className="px-5 py-3 text-slate-500 text-xs whitespace-nowrap">
-                      {r.fecha ? new Date(r.fecha).toLocaleDateString('es-CO') : '—'}
+                      {r.fecha
+                        ? new Date(r.fecha).toLocaleDateString('es-CO', {
+                            day: '2-digit', month: 'short', year: 'numeric', timeZone: 'America/Bogota',
+                          })
+                        : '—'}
                     </td>
-                    <td className="px-5 py-3 text-slate-600 text-xs max-w-[160px] truncate">
+                    <td className="px-5 py-3 text-slate-600 text-xs max-w-[180px] truncate" title={r.concepto || ''}>
                       {r.concepto || '—'}
                     </td>
-                    <td className="px-5 py-3 font-semibold text-slate-700 whitespace-nowrap">
+                    <td className="px-5 py-3 font-semibold text-slate-700 whitespace-nowrap tabular-nums">
                       {fmt(Number(r.valor ?? 0))}
                     </td>
                     <td className="px-5 py-3">
@@ -131,13 +168,35 @@ export function ReciboCaja() {
                     <td className="px-5 py-3">
                       <Badge value={r.estado ?? 'ACTIVO'} config={ESTADO_CONFIG} />
                     </td>
+                    <td className="px-5 py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewRecibo({ id: r.id })}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
+                          title="Visualizar formato gráfico e imprimir"
+                        >
+                          <Eye size={13} /> Ver
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewRecibo({ id: r.id, autoDownloadPdf: true })}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-100 transition-colors"
+                          title="Descargar recibo en PDF"
+                        >
+                          <Download size={13} /> PDF
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
-                {(recibos as any[]).length === 0 && (
+                {recibosFiltrados.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-5 py-12 text-center">
+                    <td colSpan={8} className="px-5 py-12 text-center">
                       <DollarSign size={36} className="mx-auto text-slate-300 mb-2" />
-                      <p className="text-slate-400">No hay recibos de caja registrados</p>
+                      <p className="text-slate-400">
+                        {searchQuery ? 'No se encontraron recibos con ese criterio' : 'No hay recibos de caja registrados'}
+                      </p>
                     </td>
                   </tr>
                 )}
@@ -150,10 +209,21 @@ export function ReciboCaja() {
       {showModal && (
         <NuevoReciboModal
           onClose={() => setShowModal(false)}
-          onSuccess={() => {
+          onSuccess={(created?: any) => {
             qc.invalidateQueries({ queryKey: ['recibos'] })
             setShowModal(false)
+            if (created?.id) {
+              setPreviewRecibo({ id: created.id })
+            }
           }}
+        />
+      )}
+
+      {previewRecibo && (
+        <ReciboCajaPrintModal
+          reciboId={previewRecibo.id}
+          autoDownloadPdf={previewRecibo.autoDownloadPdf}
+          onClose={() => setPreviewRecibo(null)}
         />
       )}
     </div>
