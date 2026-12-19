@@ -2,14 +2,14 @@ import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { 
   X, CheckCircle, Truck, ShieldCheck,
   ArrowRight, CreditCard, Smartphone, Banknote, Copy, Check, Info, Clock,
-  RefreshCw, Edit3, QrCode, Download, KeyRound, Sparkles
+  RefreshCw, Edit3, QrCode, Download, KeyRound, Sparkles, MapPin, Search
 } from 'lucide-react'
 import { WhatsAppIcon } from './WhatsAppIcon'
 import { FreeShippingUpsell } from './FreeShippingUpsell'
 import { Product, ProductVariant } from '../data/productos'
 import { getActiveReferralCode } from '../lib/referral'
 import { analytics, getMetaTrackingContext } from '../lib/analytics'
-import { loadCheckoutCustomer, saveCheckoutCustomer } from '../lib/cartStorage'
+import { loadCheckoutCustomer, saveCheckoutCustomer, type StoredCheckoutCustomer } from '../lib/cartStorage'
 
 interface CartItem {
   product: Product
@@ -31,13 +31,16 @@ interface CheckoutModalProps {
 type PaymentMethodType = 'contra_entrega' | 'transferencia' | 'mercadopago' | 'credito'
 type WalletType = 'Nequi' | 'Daviplata' | 'Bancolombia'
 
+const normalizeText = (str: string): string =>
+  str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
+
+const isChristmasCutoffActive = (): boolean => {
+  return Date.now() <= new Date('2026-12-24T23:59:59-05:00').getTime()
+}
+
 const isLocalCoverage = (ciudad: string): boolean => {
   if (!ciudad) return false
-  const clean = ciudad
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
+  const clean = normalizeText(ciudad)
   const LOCAL_KEYS = [
     'cali',
     'candelaria',
@@ -67,6 +70,41 @@ interface CityGroup {
   region: string
   cities: string[]
 }
+
+interface CityOption {
+  name: string
+  region: string
+  isLocal: boolean
+  nameKey: string
+  searchKey: string
+}
+
+const CIUDADES_VALLE_LOCAL: string[] = [
+  'Cali',
+  'Candelaria',
+  'Poblado Campestre',
+  'Ciudad del Campo',
+  'Palmira',
+  'Yumbo',
+  'Jamundí',
+  'Buga (Guadalajara de Buga)',
+  'Tuluá',
+  'Pradera',
+  'Florida',
+  'El Cerrito',
+  'Ginebra',
+  'Guacarí',
+]
+
+const QUICK_CITIES: string[] = [
+  'Cali',
+  'Palmira',
+  'Candelaria',
+  'Jamundí',
+  'Yumbo',
+  'Bogotá D.C.',
+  'Medellín',
+]
 
 const CIUDADES_NACIONALES: CityGroup[] = [
   {
@@ -111,6 +149,50 @@ const CIUDADES_NACIONALES: CityGroup[] = [
   },
 ]
 
+const ALL_CITY_OPTIONS: CityOption[] = [
+  ...CIUDADES_VALLE_LOCAL.map((name) => ({
+    name,
+    region: 'Valle del Cauca · Cobertura Local',
+    isLocal: true,
+    nameKey: normalizeText(name),
+    searchKey: normalizeText(`${name} Valle del Cauca`),
+  })),
+  ...CIUDADES_NACIONALES.flatMap((group) =>
+    group.cities.map((name) => ({
+      name,
+      region: group.region,
+      isLocal: false,
+      nameKey: normalizeText(name),
+      searchKey: normalizeText(`${name} ${group.region}`),
+    }))
+  ),
+]
+
+const DEFAULT_CITY_SUGGESTIONS: CityOption[] = [
+  ...ALL_CITY_OPTIONS.filter((c) => c.isLocal),
+  ...['Bogotá D.C.', 'Medellín', 'Barranquilla', 'Pereira', 'Manizales', 'Bucaramanga']
+    .map((name) => ALL_CITY_OPTIONS.find((c) => c.name === name))
+    .filter((c): c is CityOption => Boolean(c)),
+]
+
+function resolveInitialCity(saved: Partial<StoredCheckoutCustomer> | null): string {
+  if (!saved) return ''
+  if (saved.ciudad && saved.ciudad.trim().length > 0) {
+    return saved.ciudad.trim()
+  }
+  const hasSavedContact = Boolean(
+    saved.nombre?.trim() || saved.telefono?.trim() || saved.direccion?.trim()
+  )
+  if (!hasSavedContact) return ''
+  if (saved.selectedCityZone === 'OTRA') {
+    if (saved.nationalCity === 'OTRO_MUNICIPIO') {
+      return saved.customCity?.trim() || ''
+    }
+    return saved.nationalCity?.trim() || ''
+  }
+  return saved.selectedCityZone?.trim() || ''
+}
+
 export function CheckoutModal({
   isOpen,
   onClose,
@@ -122,9 +204,10 @@ export function CheckoutModal({
   onAddProduct,
 }: CheckoutModalProps) {
   const initialCustomer = useMemo(() => loadCheckoutCustomer(storeSlug), [storeSlug])
-  const [selectedCityZone, setSelectedCityZone] = useState(initialCustomer?.selectedCityZone || 'Cali')
-  const [nationalCity, setNationalCity] = useState(initialCustomer?.nationalCity || 'Bogotá D.C.')
-  const [customCity, setCustomCity] = useState(initialCustomer?.customCity || '')
+  const [cityInput, setCityInput] = useState<string>(() => resolveInitialCity(initialCustomer))
+  const [isCityDropdownOpen, setIsCityDropdownOpen] = useState(false)
+  const cityComboboxRef = useRef<HTMLDivElement | null>(null)
+  const cityInputRef = useRef<HTMLInputElement | null>(null)
   const [formData, setFormData] = useState({
     nombre: initialCustomer?.nombre || '',
     telefono: initialCustomer?.telefono || '',
@@ -162,14 +245,25 @@ export function CheckoutModal({
   }, [isSuccess])
 
   useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        cityComboboxRef.current &&
+        !cityComboboxRef.current.contains(event.target as Node)
+      ) {
+        setIsCityDropdownOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  useEffect(() => {
     saveCheckoutCustomer(storeSlug, {
       nombre: formData.nombre,
       telefono: formData.telefono,
       direccion: formData.direccion,
       barrio: formData.barrio,
-      selectedCityZone,
-      nationalCity,
-      customCity,
+      ciudad: cityInput.trim(),
     })
   }, [
     storeSlug,
@@ -177,9 +271,7 @@ export function CheckoutModal({
     formData.telefono,
     formData.direccion,
     formData.barrio,
-    selectedCityZone,
-    nationalCity,
-    customCity,
+    cityInput,
   ])
 
   useEffect(() => {
@@ -187,12 +279,7 @@ export function CheckoutModal({
     const phoneDigits = formData.telefono.replace(/\D/g, '')
     if (phoneDigits.length < 10 || phoneDigits.length > 15) return
 
-    const ciudadActual =
-      selectedCityZone === 'OTRA'
-        ? nationalCity === 'OTRO_MUNICIPIO'
-          ? customCity.trim() || 'Colombia'
-          : nationalCity
-        : selectedCityZone
+    const ciudadActual = cityInput.trim() || undefined
 
     let visitorId = ''
     try {
@@ -263,25 +350,32 @@ export function CheckoutModal({
     formData.telefono,
     formData.barrio,
     formData.direccion,
-    selectedCityZone,
-    nationalCity,
-    customCity,
+    cityInput,
   ])
+
+  const filteredCities = useMemo(() => {
+    const q = normalizeText(cityInput)
+    if (!q) return DEFAULT_CITY_SUGGESTIONS
+    return ALL_CITY_OPTIONS
+      .filter((opt) => opt.searchKey.includes(q))
+      .sort((a, b) => {
+        const aStarts = a.nameKey.startsWith(q) ? 0 : 1
+        const bStarts = b.nameKey.startsWith(q) ? 0 : 1
+        if (aStarts !== bStarts) return aStarts - bStarts
+        if (a.isLocal !== b.isLocal) return a.isLocal ? -1 : 1
+        return a.name.localeCompare(b.name, 'es')
+      })
+      .slice(0, 12)
+  }, [cityInput])
 
   if (!isOpen) return null
 
-  const effectiveCity = selectedCityZone === 'OTRA'
-    ? (nationalCity === 'OTRO_MUNICIPIO' ? (customCity.trim() || 'Colombia') : nationalCity)
-    : selectedCityZone
-  const isLocal = isLocalCoverage(effectiveCity)
-
-  const handleCityZoneChange = (zone: string) => {
-    setSelectedCityZone(zone)
-  }
-
-  const handleNationalCityChange = (val: string) => {
-    setNationalCity(val)
-  }
+  const trimmedCity = cityInput.trim()
+  const hasCity = trimmedCity.length >= 2
+  const effectiveCity = trimmedCity
+  const isLocal = hasCity ? isLocalCoverage(effectiveCity) : false
+  const showChristmasCutoff = isChristmasCutoffActive()
+  const exactCityMatch = filteredCities.some((c) => c.nameKey === normalizeText(cityInput))
 
   const getItemPrice = (item: CartItem) => {
     return (item.variante && typeof item.variante.precio === 'number' && item.variante.precio > 0)
@@ -303,9 +397,11 @@ export function CheckoutModal({
   const productosSubtotal = cartItems.reduce((sum, item) => sum + getItemSubtotal(item) * item.quantity, 0)
   const productosImpuesto = cartItems.reduce((sum, item) => sum + getItemImpuesto(item) * item.quantity, 0)
   const subtotal = cartItems.reduce((sum, item) => sum + getItemPrice(item) * item.quantity, 0)
-  const isFreeNational = !isLocal && subtotal >= 300000
-  const shipping = isLocal ? (subtotal >= 150000 ? 0 : 8000) : 0
+  const isFreeNational = hasCity && !isLocal && subtotal >= 300000
+  const shipping = hasCity && isLocal ? (subtotal >= 150000 ? 0 : 8000) : 0
   const total = subtotal + shipping
+  const upsellIsLocal = hasCity ? isLocal : true
+  const showFreeShippingUpsell = upsellIsLocal ? subtotal < 150000 : !isFreeNational
 
   // Congelamos datos para la vista de éxito
   const activeCartItems = savedCartItems.length > 0 ? savedCartItems : cartItems
@@ -392,10 +488,12 @@ export function CheckoutModal({
     setIsSubmitting(true)
     setSubmitError('')
 
-    if (selectedCityZone === 'OTRA' && nationalCity === 'OTRO_MUNICIPIO' && !customCity.trim()) {
-      setSubmitError('Por favor escribe tu municipio o población de entrega.')
+    if (!effectiveCity || effectiveCity.length < 2) {
+      setSubmitError('Por favor selecciona o escribe tu ciudad o municipio de entrega.')
       isSubmittingRef.current = false
       setIsSubmitting(false)
+      cityInputRef.current?.focus()
+      setIsCityDropdownOpen(true)
       return
     }
 
@@ -611,7 +709,7 @@ export function CheckoutModal({
       const varSuffix = i.variante ? ` [${i.variante.nombre}]` : ''
       msg += `• ${i.quantity}x ${i.product.nombre}${varSuffix} (${fmtPrice(getItemPrice(i) * i.quantity)})\n`
     })
-    msg += `\n*Ciudad:* ${effectiveCity}`
+    if (effectiveCity) msg += `\n*Ciudad:* ${effectiveCity}`
     if (formData.nombre.trim()) msg += `\n*Nombre:* ${formData.nombre.trim()}`
     if (formData.direccion.trim()) msg += `\n*Dirección:* ${formData.direccion.trim()}`
     msg += `\n*Subtotal productos:* ${fmtPrice(subtotal)}`
@@ -717,92 +815,193 @@ export function CheckoutModal({
                 </p>
               </div>
 
-              <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
-                      Ciudad / Cobertura *
+              <div className="space-y-2.5">
+                <div ref={cityComboboxRef} className="relative">
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                      Ciudad / Municipio *
                     </label>
-                    <select
-                      value={selectedCityZone}
-                      onChange={e => handleCityZoneChange(e.target.value)}
-                      className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-sky-300 focus:bg-white transition-all cursor-pointer"
-                    >
-                      <optgroup label="📍 Valle del Cauca (Envío $8.000 / Gratis ≥ $150k)">
-                        <option value="Cali">Cali</option>
-                        <option value="Candelaria">Candelaria</option>
-                        <option value="Poblado Campestre">Poblado Campestre</option>
-                        <option value="Ciudad del Campo">Ciudad del Campo</option>
-                        <option value="Palmira">Palmira</option>
-                        <option value="Yumbo">Yumbo</option>
-                        <option value="Jamundí">Jamundí</option>
-                        <option value="Buga (Guadalajara de Buga)">Buga (Guadalajara de Buga)</option>
-                        <option value="Tuluá">Tuluá</option>
-                        <option value="Pradera">Pradera</option>
-                        <option value="Florida">Florida</option>
-                        <option value="El Cerrito">El Cerrito</option>
-                        <option value="Ginebra">Ginebra</option>
-                        <option value="Guacarí">Guacarí</option>
-                      </optgroup>
-                      <optgroup label="🇨🇴 Otras Ciudades de Colombia (Gratis ≥ $300k)">
-                        <option value="OTRA">Otra Ciudad (Envío Nacional)</option>
-                      </optgroup>
-                    </select>
+                    <span className="text-[10px] font-semibold text-sky-700">
+                      Envíos a toda Colombia 🇨🇴
+                    </span>
                   </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
-                      Barrio
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.barrio}
-                      onChange={e => setFormData({ ...formData, barrio: e.target.value })}
-                      placeholder="Ej. El Poblado, Centro"
-                      className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-sky-300 focus:bg-white transition-all"
+                  <div className="relative">
+                    <MapPin
+                      size={14}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
                     />
+                    <input
+                      ref={cityInputRef}
+                      type="text"
+                      required
+                      autoComplete="off"
+                      value={cityInput}
+                      onFocus={() => setIsCityDropdownOpen(true)}
+                      onChange={(e) => {
+                        setCityInput(e.target.value)
+                        setIsCityDropdownOpen(true)
+                        setSubmitError('')
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          setIsCityDropdownOpen(false)
+                        } else if (e.key === 'Enter' && isCityDropdownOpen && filteredCities.length > 0) {
+                          const match = exactCityMatch
+                            ? filteredCities.find((c) => c.nameKey === normalizeText(cityInput))
+                            : filteredCities.length === 1
+                            ? filteredCities[0]
+                            : null
+                          if (match) {
+                            e.preventDefault()
+                            setCityInput(match.name)
+                            setIsCityDropdownOpen(false)
+                            setSubmitError('')
+                          }
+                        }
+                      }}
+                      placeholder="Escribe tu ciudad (ej. Cali, Palmira, Bogotá...)"
+                      className="w-full pl-8 pr-8 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 placeholder-slate-400 outline-none focus:ring-2 focus:ring-sky-300 focus:bg-white transition-all"
+                    />
+                    {cityInput ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCityInput('')
+                          setIsCityDropdownOpen(true)
+                          cityInputRef.current?.focus()
+                        }}
+                        aria-label="Limpiar ciudad"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full cursor-pointer"
+                      >
+                        <X size={13} />
+                      </button>
+                    ) : (
+                      <Search
+                        size={13}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none"
+                      />
+                    )}
+                  </div>
+
+                  {isCityDropdownOpen && (
+                    <div className="absolute left-0 right-0 mt-1 z-30 bg-white border border-slate-200 rounded-xl shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100">
+                      {filteredCities.map((opt) => (
+                        <button
+                          key={`${opt.region}-${opt.name}`}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault()
+                            setCityInput(opt.name)
+                            setIsCityDropdownOpen(false)
+                            setSubmitError('')
+                          }}
+                          className="w-full px-3 py-2 text-left hover:bg-sky-50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-800 truncate">{opt.name}</p>
+                            <p className="text-[10px] text-slate-400 truncate">{opt.region}</p>
+                          </div>
+                          <span
+                            className={`shrink-0 text-[9.5px] font-bold px-2 py-0.5 rounded-full border ${
+                              opt.isLocal
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-sky-50 text-sky-700 border-sky-200'
+                            }`}
+                          >
+                            {opt.isLocal ? 'Domicilio $8k' : 'Nacional'}
+                          </span>
+                        </button>
+                      ))}
+
+                      {trimmedCity.length >= 2 && !exactCityMatch && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault()
+                            setCityInput(trimmedCity)
+                            setIsCityDropdownOpen(false)
+                            setSubmitError('')
+                          }}
+                          className="w-full px-3 py-2.5 text-left bg-slate-50 hover:bg-sky-50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                        >
+                          <span className="text-xs font-semibold text-slate-700 truncate">
+                            Usar <b>&ldquo;{trimmedCity}&rdquo;</b>
+                          </span>
+                          <span
+                            className={`shrink-0 text-[9.5px] font-bold px-2 py-0.5 rounded-full border ${
+                              isLocalCoverage(trimmedCity)
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-sky-50 text-sky-700 border-sky-200'
+                            }`}
+                          >
+                            {isLocalCoverage(trimmedCity) ? 'Domicilio Regional' : 'Envío Nacional'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Chips de acceso rápido */}
+                  <div className="flex flex-wrap gap-1.5 mt-1.5">
+                    {QUICK_CITIES.map((chip) => {
+                      const isActive = normalizeText(cityInput) === normalizeText(chip)
+                      return (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => {
+                            setCityInput(chip)
+                            setIsCityDropdownOpen(false)
+                            setSubmitError('')
+                          }}
+                          className={`text-[10.5px] font-semibold px-2.5 py-1 rounded-full border transition-all cursor-pointer active:scale-95 ${
+                            isActive
+                              ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
+                              : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300 hover:text-sky-700'
+                          }`}
+                        >
+                          {chip}
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
 
-                {selectedCityZone === 'OTRA' && (
-                  <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3 space-y-2.5 animate-in fade-in duration-150">
-                    <div>
-                      <label className="block text-[10.5px] font-bold text-amber-900 mb-1">
-                        Selecciona tu Ciudad o Capital en Colombia *
-                      </label>
-                      <select
-                        value={nationalCity}
-                        onChange={e => handleNationalCityChange(e.target.value)}
-                        className="w-full p-2.5 bg-white border border-amber-300 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"
-                      >
-                        {CIUDADES_NACIONALES.map(group => (
-                          <optgroup key={group.region} label={group.region}>
-                            {group.cities.map(city => (
-                              <option key={city} value={city}>{city}</option>
-                            ))}
-                          </optgroup>
-                        ))}
-                        <optgroup label="✍️ Municipio no listado">
-                          <option value="OTRO_MUNICIPIO">Otro municipio o población (escribir)...</option>
-                        </optgroup>
-                      </select>
+                {/* Aviso dinámico de cobertura y corte navideño */}
+                {!hasCity ? (
+                  showChristmasCutoff ? (
+                    <div className="bg-emerald-50/90 border border-emerald-200 rounded-xl p-2.5 text-[10.5px] text-emerald-900 leading-snug">
+                      🎄 <b>Entregas garantizadas antes del 24 dic</b> en Cali, Candelaria, Palmira, Jamundí, Yumbo y Valle cercano. Envíos a otras ciudades salen el <b>lunes 21</b> (sin garantía de llegada antes del 24).
                     </div>
-
-                    {nationalCity === 'OTRO_MUNICIPIO' && (
-                      <div className="animate-in fade-in duration-150">
-                        <label className="block text-[10px] font-bold text-amber-900 mb-1">
-                          Escribe tu Municipio y Departamento *
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={customCity}
-                          onChange={e => setCustomCity(e.target.value)}
-                          placeholder="Ej. Garzón (Huila), San Gil (Santander), La Ceja..."
-                          className="w-full p-2 bg-white border border-amber-300 rounded-lg text-xs outline-none focus:ring-2 focus:ring-amber-400 font-semibold text-slate-800"
-                        />
-                      </div>
+                  ) : (
+                    <p className="text-[10.5px] text-slate-500">
+                      Enviamos a toda Colombia · Domicilio $8.000 en Cali y Valle (gratis ≥ $150k) · Envío nacional gratis ≥ $300k.
+                    </p>
+                  )
+                ) : isLocal ? (
+                  <div className="bg-emerald-50/90 border border-emerald-200 rounded-xl p-2.5 text-[10.5px] text-emerald-900 space-y-1 leading-snug animate-in fade-in duration-150">
+                    <p>
+                      🚚 <b>Domicilio Regional en {effectiveCity}:</b>{' '}
+                      {shipping === 0 ? (
+                        <b>¡GRATIS! (compra ≥ $150.000)</b>
+                      ) : (
+                        <><b>$8.000</b> (¡GRATIS desde $150.000!)</>
+                      )}{' '}
+                      · Pago Contra Entrega en efectivo.
+                    </p>
+                    {showChristmasCutoff && (
+                      <p className="font-bold text-emerald-800">
+                        🎄 ¡Entrega garantizada antes del 24 de diciembre! (entrega rápida en 24h).
+                      </p>
                     )}
-
+                  </div>
+                ) : (
+                  <div className="bg-amber-50/90 border border-amber-200 rounded-xl p-2.5 text-[10.5px] text-amber-900 space-y-1 leading-snug animate-in fade-in duration-150">
+                    {showChristmasCutoff && (
+                      <p className="font-bold text-amber-950">
+                        🎄 Corte navideño: Envíos a {effectiveCity} se despachan el lunes 21 por transportadora (sin garantía de llegada antes del 24 dic).
+                      </p>
+                    )}
                     <p className="text-[10px] text-amber-800 leading-tight">
                       {isFreeNational ? (
                         <>📦 <b>¡Tu envío a {effectiveCity} es GRATIS!</b> (por compra desde $300.000). Puedes pagar <b>Contra Entrega directamente a la transportadora</b>, por Bre-B, Mercado Pago o a cuotas.</>
@@ -812,6 +1011,19 @@ export function CheckoutModal({
                     </p>
                   </div>
                 )}
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 uppercase tracking-wider mb-1">
+                    Barrio
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.barrio}
+                    onChange={e => setFormData({ ...formData, barrio: e.target.value })}
+                    placeholder="Ej. El Poblado, Centro"
+                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-sky-300 focus:bg-white transition-all"
+                  />
+                </div>
               </div>
 
               <div>
@@ -860,7 +1072,9 @@ export function CheckoutModal({
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                        {isLocal
+                        {!hasCity
+                          ? 'Paga en efectivo al recibir tu pedido (en Cali/Valle o por transportadora).'
+                          : isLocal
                           ? 'Pagas en efectivo al momento de recibir el pedido en tu puerta.'
                           : 'Pagas en efectivo el producto (y el flete si aplica) directamente a la transportadora al recibir en tu dirección.'}
                       </p>
@@ -1068,16 +1282,26 @@ export function CheckoutModal({
               <div className="flex justify-between text-slate-600">
                 <span className="flex items-center gap-1">
                   <Truck size={13} className="text-sky-600" />
-                  <span>{isLocal ? 'Costo de Envío a Domicilio' : 'Envío por Transportadora'}</span>
+                  <span>
+                    {!hasCity
+                      ? 'Costo de Envío'
+                      : isLocal
+                      ? 'Costo de Envío a Domicilio'
+                      : 'Envío por Transportadora'}
+                  </span>
                 </span>
                 <span className={
-                  isLocal
+                  !hasCity
+                    ? 'text-slate-500 font-semibold text-[11px]'
+                    : isLocal
                     ? (shipping === 0 ? 'text-emerald-600 font-bold' : 'font-semibold text-slate-800')
                     : isFreeNational
                     ? 'text-emerald-600 font-bold'
                     : 'text-amber-800 font-bold bg-amber-100/70 border border-amber-200 px-2 py-0.5 rounded text-[10.5px]'
                 }>
-                  {isLocal
+                  {!hasCity
+                    ? 'Según ciudad'
+                    : isLocal
                     ? (shipping === 0 ? '¡Gratis! 🎉' : fmtPrice(shipping))
                     : isFreeNational
                     ? '¡Gratis! 🎉 (≥ $300k)'
@@ -1085,14 +1309,14 @@ export function CheckoutModal({
                 </span>
               </div>
               <div className="flex justify-between font-black text-slate-900 text-sm pt-1.5 border-t border-slate-200">
-                <span>Total a Pagar {(isLocal || isFreeNational) ? '' : '(Productos)'}</span>
+                <span>Total a Pagar {(!hasCity || (!isLocal && !isFreeNational)) ? '(Productos)' : ''}</span>
                 <span className="text-sky-600 font-black">{fmtPrice(total)}</span>
               </div>
-              {(isLocal ? shipping > 0 : !isFreeNational) && catalog && onAddProduct ? (
+              {showFreeShippingUpsell && catalog && onAddProduct ? (
                 <div className="pt-1">
                   <FreeShippingUpsell
                     subtotal={subtotal}
-                    isLocal={isLocal}
+                    isLocal={upsellIsLocal}
                     catalog={catalog}
                     cartProductIds={cartItems.map((i) => i.product.id)}
                     onAddProduct={onAddProduct}
@@ -1101,12 +1325,12 @@ export function CheckoutModal({
                 </div>
               ) : (
                 <>
-                  {isLocal && shipping > 0 && (
+                  {hasCity && isLocal && shipping > 0 && (
                     <p className="text-[10px] text-slate-400 pt-0.5 text-right font-medium">
                       * Agrega {fmtPrice(150000 - subtotal)} más para calificar a envío gratis
                     </p>
                   )}
-                  {!isLocal && !isFreeNational && (
+                  {hasCity && !isLocal && !isFreeNational && (
                     <p className="text-[10.5px] text-amber-800 pt-1 text-right font-medium leading-tight">
                       * Agrega {fmtPrice(300000 - subtotal)} más para calificar a envío gratis a nivel nacional (o pagas el flete al cobro al recibir).
                     </p>

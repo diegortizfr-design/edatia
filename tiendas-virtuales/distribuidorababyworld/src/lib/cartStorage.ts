@@ -11,9 +11,10 @@ export interface StoredCheckoutCustomer {
   telefono: string
   direccion: string
   barrio: string
-  selectedCityZone: string
-  nationalCity: string
-  customCity: string
+  ciudad?: string
+  selectedCityZone?: string
+  nationalCity?: string
+  customCity?: string
 }
 
 interface StoredCartPayload {
@@ -127,6 +128,7 @@ export function loadCheckoutCustomer(storeSlug: string): Partial<StoredCheckoutC
       telefono: sanitizeField(c.telefono),
       direccion: sanitizeField(c.direccion),
       barrio: sanitizeField(c.barrio),
+      ciudad: sanitizeField(c.ciudad),
       selectedCityZone: sanitizeField(c.selectedCityZone),
       nationalCity: sanitizeField(c.nationalCity),
       customCity: sanitizeField(c.customCity),
@@ -144,7 +146,8 @@ export function saveCheckoutCustomer(storeSlug: string, customer: StoredCheckout
     customer.nombre.trim().length > 0 ||
     customer.telefono.trim().length > 0 ||
     customer.direccion.trim().length > 0 ||
-    customer.barrio.trim().length > 0
+    customer.barrio.trim().length > 0 ||
+    (customer.ciudad || '').trim().length > 0
 
   if (!hasAnyAddressInput) return
 
@@ -157,9 +160,10 @@ export function saveCheckoutCustomer(storeSlug: string, customer: StoredCheckout
         telefono: customer.telefono.slice(0, 160),
         direccion: customer.direccion.slice(0, 160),
         barrio: customer.barrio.slice(0, 160),
-        selectedCityZone: customer.selectedCityZone.slice(0, 160),
-        nationalCity: customer.nationalCity.slice(0, 160),
-        customCity: customer.customCity.slice(0, 160),
+        ciudad: customer.ciudad !== undefined ? customer.ciudad.slice(0, 160) : undefined,
+        selectedCityZone: customer.selectedCityZone !== undefined ? customer.selectedCityZone.slice(0, 160) : undefined,
+        nationalCity: customer.nationalCity !== undefined ? customer.nationalCity.slice(0, 160) : undefined,
+        customCity: customer.customCity !== undefined ? customer.customCity.slice(0, 160) : undefined,
       },
     }
     window.localStorage.setItem(key, JSON.stringify(payload))

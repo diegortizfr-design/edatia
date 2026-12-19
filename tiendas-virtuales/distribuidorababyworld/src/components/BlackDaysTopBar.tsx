@@ -18,6 +18,13 @@ interface TimeRemaining {
   isExpired: boolean
 }
 
+const CHRISTMAS_CUTOFF_ITEM = {
+  icon: '🎄',
+  highlight: 'ENTREGAS ANTES DEL 24 DIC:',
+  text: 'Garantizadas en Cali, Candelaria, Palmira, Jamundí, Yumbo y Valle cercano • Envíos a otras ciudades salen el lunes 21 (sin garantía antes del 24)',
+  action: 'Ver Juguetería →',
+}
+
 const MARQUEE_ITEMS = [
   {
     icon: '🎄',
@@ -83,9 +90,13 @@ export function BlackDaysTopBar({ onPromoClick }: BlackDaysTopBarProps) {
   const whatsappUrl =
     'https://wa.me/573136546975?text=Hola%20Baby-World,%20deseo%20asesor%C3%ADa%20para%20un%20pedido%20de%20Descuentos%20de%20Temporada'
 
+  const activeMarqueeItems = timeLeft.isExpired
+    ? MARQUEE_ITEMS
+    : [CHRISTMAS_CUTOFF_ITEM, ...MARQUEE_ITEMS]
+
   const renderMarqueeSequence = (keyPrefix: string) => (
     <div key={keyPrefix} className="flex items-center gap-7 md:gap-8 shrink-0 py-0.5">
-      {MARQUEE_ITEMS.map((item, idx) => (
+      {activeMarqueeItems.map((item, idx) => (
         <div
           key={`${keyPrefix}-${idx}`}
           className="flex items-center gap-2 cursor-pointer group shrink-0"
