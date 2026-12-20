@@ -458,3 +458,147 @@ export function imprimirOrdenCompraEnIframe(
 
   setTimeout(triggerPrint, 1800)
 }
+
+/**
+ * Carga html2pdf.js si aún no está disponible en window.
+ */
+async function ensureHtml2PdfLoaded(): Promise<any> {
+  if (typeof (window as any).html2pdf !== 'undefined') {
+    return (window as any).html2pdf
+  }
+  await new Promise<void>((resolve, reject) => {
+    const script = document.createElement('script')
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'
+    script.onload = () => resolve()
+    script.onerror = () => reject(new Error('No se pudo cargar la librería para exportar a PDF'))
+    document.body.appendChild(script)
+  })
+  return (window as any).html2pdf
+}
+
+/**
+ * Espera la carga de las imágenes (ej. logo) antes de capturar el PDF.
+ */
+async function waitForImages(root: HTMLElement, timeoutMs = 1800): Promise<void> {
+  const imgs = Array.from(root.querySelectorAll('img'))
+  if (imgs.length === 0) return
+
+  await Promise.race([
+    Promise.all(
+      imgs.map(
+        (img) =>
+          new Promise<void>((resolve) => {
+            if (img.complete) return resolve()
+            img.addEventListener('load', () => resolve(), { once: true })
+            img.addEventListener('error', () => resolve(), { once: true })
+          }),
+      ),
+    ),
+    new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
+  ])
+}
+
+/**
+ * Exporta a PDF un contenedor de hojas `.oc-sheet` sin desplazamientos horizontales
+ * ni recortes por centrado (`margin: auto`) del contenedor interno de html2pdf.js.
+ */
+export async function exportarDocumentoGraficoPDF(
+  sourceEl: HTMLElement,
+  filename: string,
+  paperSpec: PaperSpec,
+): Promise<void> {
+  const html2pdf = await ensureHtml2PdfLoaded()
+  await waitForImages(sourceEl)
+
+  // Clonar el contenido para no alterar ni parpadear la vista previa en el modal
+  const clone = sourceEl.cloneNode(true) as HTMLElement
+  clone.id = 'oc-pdf-export-clone'
+  clone.classList.remove('mx-auto', 'gap-6')
+  clone.classList.add('oc-pdf-export')
+  clone.style.width = `${paperSpec.widthPx}px`
+  clone.style.margin = '0'
+  clone.style.padding = '0'
+  clone.style.gap = '0'
+  clone.style.background = '#ffffff'
+
+  clone.querySelectorAll<HTMLElement>('.oc-sheet').forEach((sheet) => {
+    sheet.style.width = `${paperSpec.widthPx}px`
+    sheet.style.height = `${paperSpec.safeHeightPx}px`
+    sheet.style.minHeight = `${paperSpec.safeHeightPx}px`
+    sheet.style.maxHeight = `${paperSpec.safeHeightPx}px`
+    sheet.style.margin = '0'
+    sheet.style.border = 'none'
+    sheet.style.boxShadow = 'none'
+    sheet.style.borderRadius = '0'
+  })
+
+  // Forzar el contenedor interno de html2pdf a iniciar exactamente en (0, 0) sin margin: auto
+  const styleFix = document.createElement('style')
+  styleFix.setAttribute('data-oc-pdf-fix', '1')
+  styleFix.textContent = `
+    .html2pdf__overlay {
+      position: fixed !important;
+      left: 0 !important;
+      top: 0 !important;
+      right: auto !important;
+      width: ${paperSpec.widthPx}px !important;
+    }
+    .html2pdf__container {
+      position: absolute !important;
+      left: 0 !important;
+      top: 0 !important;
+      right: auto !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      width: ${paperSpec.widthPx}px !important;
+    }
+  `
+  document.head.appendChild(styleFix)
+
+  try {
+    const opt = {
+      margin: 0,
+      filename,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: {
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        x: 0,
+        y: 0,
+        scrollX: 0,
+        scrollY: 0,
+        width: paperSpec.widthPx,
+        windowWidth: paperSpec.widthPx,
+        onclone: (clonedDoc: Document) => {
+          const overlay = clonedDoc.querySelector<HTMLElement>('.html2pdf__overlay')
+          if (overlay) {
+            overlay.style.left = '0px'
+            overlay.style.top = '0px'
+            overlay.style.right = 'auto'
+            overlay.style.width = `${paperSpec.widthPx}px`
+          }
+          const container = clonedDoc.querySelector<HTMLElement>('.html2pdf__container')
+          if (container) {
+            container.style.left = '0px'
+            container.style.top = '0px'
+            container.style.right = 'auto'
+            container.style.margin = '0px'
+            container.style.padding = '0px'
+            container.style.width = `${paperSpec.widthPx}px`
+          }
+        },
+      },
+      jsPDF: {
+        unit: 'mm',
+        format: [paperSpec.widthMm, paperSpec.heightMm],
+        orientation: paperSpec.jsPdfOrientation,
+      },
+      pagebreak: { mode: ['css'], after: '.oc-page-break' },
+    }
+
+    await html2pdf().set(opt).from(clone).save()
+  } finally {
+    styleFix.remove()
+  }
+}

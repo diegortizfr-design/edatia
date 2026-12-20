@@ -6,6 +6,7 @@ import { getEmpresaConfig, getMediosPago } from '../services/configuracion.servi
 import { getFormatosImpresion } from '../services/erp.service'
 import { getMediaUrl } from '../services/api'
 import {
+  exportarDocumentoGraficoPDF,
   getPaperSpec,
   imprimirOrdenCompraEnIframe,
   mmToPx,
@@ -386,50 +387,13 @@ export function ReciboCajaPrintModal({
 
     setPdfError(null)
     setIsGeneratingPdf(true)
-    element.classList.add('oc-pdf-export')
     try {
-      if (typeof (window as any).html2pdf === 'undefined') {
-        await new Promise<void>((resolve, reject) => {
-          const script = document.createElement('script')
-          script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'
-          script.onload = () => resolve()
-          script.onerror = () => reject(new Error('No se pudo cargar la librería para exportar a PDF'))
-          document.body.appendChild(script)
-        })
-      }
-
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      )
-
       const safeNumero = String(recibo?.numero || reciboId).replace(/[^a-zA-Z0-9_-]/g, '_')
-      const opt = {
-        margin: 0,
-        filename: `Recibo_Caja_${safeNumero}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          logging: false,
-          width: paperSpec.widthPx,
-          windowWidth: paperSpec.widthPx,
-          scrollX: 0,
-          scrollY: 0,
-        },
-        jsPDF: {
-          unit: 'mm',
-          format: [paperSpec.widthMm, paperSpec.heightMm],
-          orientation: paperSpec.jsPdfOrientation,
-        },
-        pagebreak: { mode: ['css'], after: '.oc-page-break' },
-      }
-
-      await (window as any).html2pdf().set(opt).from(element).save()
+      await exportarDocumentoGraficoPDF(element, `Recibo_Caja_${safeNumero}.pdf`, paperSpec)
     } catch (err) {
       console.error('Error generando PDF de recibo:', err)
       setPdfError('No se pudo generar el PDF automáticamente. Puedes usar el botón Imprimir → Guardar como PDF.')
     } finally {
-      element.classList.remove('oc-pdf-export')
       setIsGeneratingPdf(false)
     }
   }
