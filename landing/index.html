@@ -2126,6 +2126,297 @@
             box-shadow: 0 14px 32px rgba(37, 99, 235, 0.35);
         }
 
+        /* BLOQUE ADICIONAL: FACTURACIÓN ELECTRÓNICA DIAN */
+        .fe-addon-card {
+            max-width: 1220px;
+            margin: 2.25rem auto 0 auto;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 24px;
+            box-shadow: 0 16px 42px rgba(15, 23, 42, 0.07);
+            position: relative;
+            overflow: hidden;
+            display: grid;
+            grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+        }
+
+        .fe-addon-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #10b981 0%, #2563eb 50%, #7c3aed 100%);
+        }
+
+        .fe-addon-left {
+            padding: 2rem 2rem 1.85rem 2rem;
+            background: linear-gradient(180deg, #f8faff 0%, #f1f5f9 100%);
+            border-right: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 1.15rem;
+        }
+
+        .fe-addon-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            align-self: flex-start;
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1.3px;
+            color: #1d4ed8;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            padding: 0.3rem 0.85rem;
+            border-radius: 999px;
+        }
+
+        .fe-addon-left h3 {
+            font-size: 1.45rem;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.2;
+            margin: 0.45rem 0 0.35rem 0;
+        }
+
+        .fe-addon-left p {
+            font-size: 0.86rem;
+            color: #475569;
+            line-height: 1.5;
+            margin: 0;
+        }
+
+        .fe-cert-box {
+            background: #ffffff;
+            border: 1px solid #dbeafe;
+            border-radius: 16px;
+            padding: 1rem 1.15rem;
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.06);
+        }
+
+        .fe-cert-label {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.9px;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 0.3rem;
+        }
+
+        .fe-cert-label i {
+            color: #2563eb;
+        }
+
+        .fe-cert-price {
+            display: flex;
+            align-items: baseline;
+            gap: 0.4rem;
+            margin-bottom: 0.4rem;
+        }
+
+        .fe-cert-price strong {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.75rem;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1;
+        }
+
+        .fe-cert-price span {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .fe-cert-note {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #059669;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .fe-addon-right {
+            padding: 2rem 2.2rem 1.85rem 2.2rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 1.25rem;
+        }
+
+        .fe-rates-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .fe-rates-header h4 {
+            font-size: 1rem;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .fe-postpaid-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: #047857;
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            padding: 0.28rem 0.8rem;
+            border-radius: 999px;
+        }
+
+        .fe-rates-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1rem;
+        }
+
+        .fe-rate-tile {
+            border-radius: 16px;
+            padding: 1.15rem 1rem;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            transition: transform 0.22s ease, box-shadow 0.22s ease;
+        }
+
+        .fe-rate-tile:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 26px rgba(15, 23, 42, 0.08);
+        }
+
+        .fe-rate-tile.tile-emprendedor {
+            border-top: 3px solid #10b981;
+        }
+
+        .fe-rate-tile.tile-pymes {
+            border-top: 3px solid #7c3aed;
+            background: #faf5ff;
+            border-color: #e9d5ff;
+        }
+
+        .fe-rate-tile.tile-comercio {
+            border-top: 3px solid #2563eb;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            border-color: #334155;
+        }
+
+        .fe-rate-plan {
+            font-size: 0.76rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: #475569;
+        }
+
+        .tile-pymes .fe-rate-plan {
+            color: #6d28d9;
+        }
+
+        .tile-comercio .fe-rate-plan {
+            color: #7dd3fc;
+        }
+
+        .fe-rate-value {
+            display: flex;
+            align-items: baseline;
+            gap: 0.3rem;
+        }
+
+        .fe-rate-value strong {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.9rem;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.1;
+        }
+
+        .tile-comercio .fe-rate-value strong {
+            color: #ffffff;
+        }
+
+        .fe-rate-value span {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .tile-comercio .fe-rate-value span {
+            color: #94a3b8;
+        }
+
+        .fe-rate-sub {
+            font-size: 0.74rem;
+            color: #64748b;
+            line-height: 1.35;
+        }
+
+        .tile-comercio .fe-rate-sub {
+            color: #cbd5e1;
+        }
+
+        .fe-addon-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding-top: 0.9rem;
+            border-top: 1px solid #f1f5f9;
+            flex-wrap: wrap;
+        }
+
+        .fe-folio-note {
+            font-size: 0.77rem;
+            color: #64748b;
+            line-height: 1.45;
+            max-width: 500px;
+            margin: 0;
+        }
+
+        .fe-folio-note strong {
+            color: #334155;
+        }
+
+        .btn-fe-whatsapp {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 0.78rem 1.35rem;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #16a34a 0%, #10b981 100%);
+            color: #ffffff;
+            font-size: 0.86rem;
+            font-weight: 800;
+            text-decoration: none;
+            white-space: nowrap;
+            box-shadow: 0 8px 22px rgba(16, 185, 129, 0.28);
+            transition: all 0.25s ease;
+        }
+
+        .btn-fe-whatsapp:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 28px rgba(16, 185, 129, 0.4);
+            filter: brightness(1.05);
+        }
+
         .pricing-footnote {
             max-width: 900px;
             margin: 2rem auto 0 auto;
@@ -2162,6 +2453,14 @@
                 grid-template-columns: 1fr;
                 max-width: 540px;
             }
+            .fe-addon-card {
+                grid-template-columns: 1fr;
+                max-width: 540px;
+            }
+            .fe-addon-left {
+                border-right: none;
+                border-bottom: 1px solid #e2e8f0;
+            }
         }
 
         @media (max-width: 640px) {
@@ -2181,9 +2480,17 @@
                 flex-wrap: wrap;
             }
             .plan-card-head,
-            .plan-card-body {
+            .plan-card-body,
+            .fe-addon-left,
+            .fe-addon-right {
                 padding-left: 1.35rem;
                 padding-right: 1.35rem;
+            }
+            .fe-rates-grid {
+                grid-template-columns: 1fr;
+            }
+            .btn-fe-whatsapp {
+                width: 100%;
             }
             .plan-price-amount {
                 font-size: 2.05rem;
@@ -4544,6 +4851,80 @@
                 </div>
             </article>
 
+        </div>
+
+        <!-- ADICIONAL: FACTURACIÓN ELECTRÓNICA DIAN (POR USO · MES VENCIDO) -->
+        <div class="fe-addon-card" id="facturacion-electronica">
+            <div class="fe-addon-left">
+                <div>
+                    <span class="fe-addon-tag">
+                        <i class="fa-solid fa-file-invoice-dollar"></i> Adicional · Facturación Electrónica DIAN
+                    </span>
+                    <h3>Paga solo por lo que emites</h3>
+                    <p>Sin paquetes adelantados ni folios que se vencen. Adiciónala a cualquiera de nuestros planes ERP y paga a mes vencido.</p>
+                </div>
+
+                <div class="fe-cert-box">
+                    <span class="fe-cert-label"><i class="fa-solid fa-certificate"></i> Certificado Digital de Firma</span>
+                    <div class="fe-cert-price">
+                        <strong>$180.000</strong>
+                        <span>COP / año</span>
+                    </div>
+                    <div class="fe-cert-note">
+                        <i class="fa-solid fa-circle-check"></i> Incluye integración y habilitación ante la DIAN
+                    </div>
+                </div>
+            </div>
+
+            <div class="fe-addon-right">
+                <div class="fe-rates-header">
+                    <h4>Valor por folio según tu plan de Edatia ERP</h4>
+                    <span class="fe-postpaid-pill"><i class="fa-solid fa-calendar-check"></i> Cobro mes vencido</span>
+                </div>
+
+                <div class="fe-rates-grid">
+                    <div class="fe-rate-tile tile-emprendedor">
+                        <span class="fe-rate-plan">Plan Emprendedor</span>
+                        <div class="fe-rate-value">
+                            <strong>$100</strong>
+                            <span>COP / folio</span>
+                        </div>
+                        <span class="fe-rate-sub">Ideal para bajo volumen mensual de facturación.</span>
+                    </div>
+
+                    <div class="fe-rate-tile tile-pymes">
+                        <span class="fe-rate-plan">Plan Pymes</span>
+                        <div class="fe-rate-value">
+                            <strong>$50</strong>
+                            <span>COP / folio</span>
+                        </div>
+                        <span class="fe-rate-sub">Mitad de precio por folio para operación diaria.</span>
+                    </div>
+
+                    <div class="fe-rate-tile tile-comercio">
+                        <span class="fe-rate-plan">Plan Gran Comercio</span>
+                        <div class="fe-rate-value">
+                            <strong>$10</strong>
+                            <span>COP / folio</span>
+                        </div>
+                        <span class="fe-rate-sub">Tarifa preferencial para alto volumen comercial.</span>
+                    </div>
+                </div>
+
+                <div class="fe-addon-footer">
+                    <p class="fe-folio-note">
+                        <strong>1 folio = 1 documento electrónico validado ante la DIAN</strong> (factura electrónica, POS electrónico, nota crédito o débito). Se liquida y cobra a mes vencido.
+                    </p>
+                    <a
+                        href="https://wa.me/573506659930?text=Hola%20Edatia,%20quiero%20activar%20Facturaci%C3%B3n%20Electr%C3%B3nica%20DIAN%20(certificado%20digital%20%24180.000/a%C3%B1o%20%2B%20cobro%20por%20folio%20mes%20vencido)."
+                        target="_blank"
+                        rel="noopener"
+                        class="btn-fe-whatsapp"
+                    >
+                        <i class="fa-brands fa-whatsapp"></i> Activar Facturación Electrónica
+                    </a>
+                </div>
+            </div>
         </div>
 
         <p class="pricing-footnote">
