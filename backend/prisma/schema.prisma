@@ -171,6 +171,16 @@ model Empresa {
   egresos              Egreso[]
   cajasMenores         CajaMenor[]
   categoriasGasto      CategoriaGasto[]
+
+  // ── RRHH & Nómina ─────────────────────────────────
+  parametrosNomina        ParametroNomina[]
+  empleados               Empleado[]
+  conceptosNomina         ConceptoNomina[]
+  novedadesNomina         NovedadNomina[]
+  prestamosEmpleado       PrestamoEmpleado[]
+  nominasPeriodo          NominaPeriodo[]
+  nominasEmpleado         NominaEmpleado[]
+  prestacionesLiquidacion PrestacionLiquidacion[]
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -195,6 +205,7 @@ model Sucursal {
 
   bodegas       Bodega[]
   documentosConfig DocumentoConfig[]
+  empleados     Empleado[]
 
   // Soft delete con auditoría
   deletedAt     DateTime?
@@ -256,6 +267,7 @@ model DocumentoConfig {
   egresos               Egreso[]
   facturasVenta         FacturaVenta[]   @relation("FacturaDocumentoConfig")
   facturasVentaCxc      FacturaVenta[]   @relation("FacturaDocumentoCXC")
+  nominasPeriodo        NominaPeriodo[]
 
   @@unique([empresaId, prefijo])
   @@index([empresaId])
@@ -1472,6 +1484,7 @@ model Tercero {
   proveedoresRel      ProductoProveedor[]
   egresos             Egreso[]
   categoriasGasto     CategoriaGasto[]
+  empleado            Empleado?
 
   @@unique([empresaId, tipoDocumento, numeroDocumento])
   @@index([empresaId])
@@ -1884,6 +1897,8 @@ model Comprobante {
   referenciaTipo   String?  // FACTURA_VENTA | NOTA_CREDITO | RECIBO_CAJA | etc.
   egresos          Egreso[]
   reembolsosCajaMenor ReembolsoCajaMenor[]
+  nominasPeriodo   NominaPeriodo[]
+  prestacionesLiquidacion PrestacionLiquidacion[]
 
   usuarioId        Int?
 
@@ -2789,6 +2804,8 @@ model Egreso {
   documentoConfig   DocumentoConfig? @relation(fields: [documentoConfigId], references: [id])
 
   facturasCompra    FacturaCompra[]  @relation("FacturaCompraEgresoDirecto")
+  nominasPeriodo    NominaPeriodo[]
+  prestacionesLiquidacion PrestacionLiquidacion[]
 
   estado            String       @default("APROBADO") // APROBADO | ANULADO
   notas             String?
@@ -3019,4 +3036,406 @@ model ConsumoIa {
 
   @@index([empresaId, categoria, createdAt])
   @@index([empresaId, createdAt])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MÓDULO RRHH & NÓMINA (Colombia — Multi-Tenant por empresaId)
+// ─────────────────────────────────────────────────────────────────────────────
+
+model ParametroNomina {
+  id                     Int      @id @default(autoincrement())
+  empresaId              Int
+  empresa                Empresa  @relation(fields: [empresaId], references: [id])
+
+  anio                   Int
+  smmlv                  Decimal  @default(1423500) @db.Decimal(14, 2)
+  auxilioTransporte      Decimal  @default(200000) @db.Decimal(14, 2)
+  uvt                    Decimal  @default(49799) @db.Decimal(14, 2)
+  horasMesLegal          Int      @default(220)
+  topeAuxTransporteSmmlv Decimal  @default(2) @db.Decimal(5, 2)
+  exoneradoLey1607       Boolean  @default(true)
+
+  // Tasas Seguridad Social y Parafiscales (%)
+  saludEmpleadoPct       Decimal  @default(4) @db.Decimal(6, 4)
+  pensionEmpleadoPct     Decimal  @default(4) @db.Decimal(6, 4)
+  saludEmpleadorPct      Decimal  @default(8.5) @db.Decimal(6, 4)
+  pensionEmpleadorPct    Decimal  @default(12) @db.Decimal(6, 4)
+  ccfPct                 Decimal  @default(4) @db.Decimal(6, 4)
+  senaPct                Decimal  @default(2) @db.Decimal(6, 4)
+  icbfPct                Decimal  @default(3) @db.Decimal(6, 4)
+
+  // Tasas ARL por nivel de riesgo (%)
+  arlRiesgo1Pct          Decimal  @default(0.522) @db.Decimal(6, 4)
+  arlRiesgo2Pct          Decimal  @default(1.044) @db.Decimal(6, 4)
+  arlRiesgo3Pct          Decimal  @default(2.436) @db.Decimal(6, 4)
+  arlRiesgo4Pct          Decimal  @default(4.35) @db.Decimal(6, 4)
+  arlRiesgo5Pct          Decimal  @default(6.96) @db.Decimal(6, 4)
+
+  // Tasas Provisiones Prestaciones Sociales (%)
+  cesantiasPct           Decimal  @default(8.3333) @db.Decimal(6, 4)
+  interesesCesantiasPct  Decimal  @default(1) @db.Decimal(6, 4)
+  primaPct               Decimal  @default(8.3333) @db.Decimal(6, 4)
+  vacacionesPct          Decimal  @default(4.1667) @db.Decimal(6, 4)
+
+  // Mapeo Cuentas PUC Colombia (Decreto 2650)
+  pucSueldoAdmin         String   @default("510506")
+  pucSueldoVentas        String   @default("520506")
+  pucAuxTransporte       String   @default("510527")
+  pucHorasExtras         String   @default("510515")
+  pucComisiones          String   @default("5210")
+  pucAporteEps           String   @default("510545")
+  pucAportePension       String   @default("510548")
+  pucAporteArl           String   @default("510555")
+  pucAporteCcf           String   @default("510560")
+  pucProvisionCesantias  String   @default("510530")
+  pucProvisionIntereses  String   @default("510533")
+  pucProvisionPrima      String   @default("510536")
+  pucProvisionVacaciones String   @default("510539")
+  pucSalariosPorPagar    String   @default("2505")
+  pucAportesPorPagar     String   @default("2370")
+  pucFondosPensionPagar  String   @default("2380")
+  pucRetefuentePagar     String   @default("2365")
+  pucPrestamosEmpleados  String   @default("1365")
+  pucPasivoCesantias     String   @default("2510")
+  pucPasivoIntereses     String   @default("2515")
+  pucPasivoPrima         String   @default("2520")
+  pucPasivoVacaciones    String   @default("2525")
+
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@unique([empresaId, anio])
+  @@index([empresaId])
+}
+
+model Empleado {
+  id                    Int       @id @default(autoincrement())
+  empresaId             Int
+  empresa               Empresa   @relation(fields: [empresaId], references: [id])
+
+  terceroId             Int       @unique
+  tercero               Tercero   @relation(fields: [terceroId], references: [id])
+
+  sucursalId            Int?
+  sucursal              Sucursal? @relation(fields: [sucursalId], references: [id])
+
+  codigo                String
+  cargo                 String
+  area                  String?
+  centroCosto           String    @default("ADMIN") // ADMIN | VENTAS
+
+  tipoContrato          String    @default("INDEFINIDO") // INDEFINIDO | FIJO | OBRA_LABOR | APRENDIZAJE | PRESTACION_SERVICIOS
+  tipoSalario           String    @default("ORDINARIO")  // ORDINARIO | INTEGRAL | POR_DIAS
+  salarioBase           Decimal   @db.Decimal(14, 2)
+  aplicaAuxTransporte   Boolean   @default(true)
+  frecuenciaPago        String    @default("QUINCENAL")  // QUINCENAL | MENSUAL | SEMANAL
+
+  fechaIngreso          DateTime
+  fechaFinContrato      DateTime?
+  fechaRetiro           DateTime?
+  motivoRetiro          String?
+  fechaNacimiento       DateTime?
+
+  // Seguridad Social
+  riesgoArl             Int       @default(1) // 1..5
+  eps                   String?
+  fondoPension          String?
+  fondoCesantias        String?
+  arl                   String?
+  cajaCompensacion      String?
+
+  // Datos Bancarios
+  banco                 String?
+  tipoCuenta            String?   // AHORROS | CORRIENTE | NEQUI | DAVIPLATA
+  numeroCuenta          String?
+  medioPago             String    @default("TRANSFERENCIA") // TRANSFERENCIA | EFECTIVO | CHEQUE
+
+  // Preparación DIAN Nómina Electrónica
+  tipoTrabajadorDian    String    @default("01")
+  subtipoTrabajadorDian String    @default("00")
+  altoRiesgoPension     Boolean   @default(false)
+
+  estado                String    @default("ACTIVO") // ACTIVO | INACTIVO | LICENCIA | RETIRADO
+  observaciones         String?
+
+  novedades             NovedadNomina[]
+  prestamos             PrestamoEmpleado[]
+  nominas               NominaEmpleado[]
+  prestaciones          PrestacionLiquidacion[]
+
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([empresaId, codigo])
+  @@index([empresaId, estado])
+  @@index([empresaId, sucursalId])
+}
+
+model ConceptoNomina {
+  id                    Int             @id @default(autoincrement())
+  empresaId             Int
+  empresa               Empresa         @relation(fields: [empresaId], references: [id])
+
+  codigo                String
+  nombre                String
+  tipo                  String          // DEVENGADO | DEDUCCION
+  categoria             String          @default("OTRO")
+  esSalarial            Boolean         @default(true)
+  aplicaSeguridadSocial Boolean         @default(true)
+  factorHora            Decimal?        @db.Decimal(6, 4)
+  cuentaPucCodigo       String?
+  codigoDian            String?
+  esSistema             Boolean         @default(false)
+  activo                Boolean         @default(true)
+
+  novedades             NovedadNomina[]
+  detalles              NominaDetalle[]
+
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@unique([empresaId, codigo])
+  @@index([empresaId, tipo])
+}
+
+model NominaPeriodo {
+  id                    Int              @id @default(autoincrement())
+  empresaId             Int
+  empresa               Empresa          @relation(fields: [empresaId], references: [id])
+
+  numero                String
+  documentoConfigId     Int?
+  documentoConfig       DocumentoConfig? @relation(fields: [documentoConfigId], references: [id])
+
+  nombre                String
+  frecuencia            String           @default("QUINCENAL") // QUINCENAL | MENSUAL | SEMANAL
+  anio                  Int
+  mes                   Int
+  numeroPeriodo         Int              @default(1)
+  fechaInicio           DateTime
+  fechaFin              DateTime
+  fechaPago             DateTime
+  diasPeriodo           Int              @default(15)
+
+  totalEmpleados        Int              @default(0)
+  totalDevengado        Decimal          @default(0) @db.Decimal(15, 2)
+  totalDeducciones      Decimal          @default(0) @db.Decimal(15, 2)
+  totalNeto             Decimal          @default(0) @db.Decimal(15, 2)
+  totalAportesEmpleador Decimal          @default(0) @db.Decimal(15, 2)
+  totalProvisiones      Decimal          @default(0) @db.Decimal(15, 2)
+  costoTotalEmpresa     Decimal          @default(0) @db.Decimal(15, 2)
+
+  estado                String           @default("BORRADOR") // BORRADOR | APROBADA | PAGADA | ANULADA
+  comprobanteId         Int?
+  comprobante           Comprobante?     @relation(fields: [comprobanteId], references: [id])
+  egresoId              Int?
+  egreso                Egreso?          @relation(fields: [egresoId], references: [id])
+
+  observaciones         String?
+  usuarioId             Int?
+  aprobadoPorId         Int?
+  aprobadoAt            DateTime?
+  pagadoPorId           Int?
+  pagadoAt              DateTime?
+
+  empleados             NominaEmpleado[]
+  novedades             NovedadNomina[]
+
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  @@unique([empresaId, numero])
+  @@index([empresaId, estado])
+  @@index([empresaId, anio, mes])
+}
+
+model NominaEmpleado {
+  id                     Int             @id @default(autoincrement())
+  empresaId              Int
+  empresa                Empresa         @relation(fields: [empresaId], references: [id])
+
+  periodoId              Int
+  periodo                NominaPeriodo   @relation(fields: [periodoId], references: [id], onDelete: Cascade)
+
+  empleadoId             Int
+  empleado               Empleado        @relation(fields: [empleadoId], references: [id])
+
+  diasTrabajados         Int             @default(15)
+  diasIncapacidad        Int             @default(0)
+  diasLicenciaNoRem      Int             @default(0)
+
+  salarioBaseMensual     Decimal         @db.Decimal(14, 2)
+  salarioBasePeriodo     Decimal         @db.Decimal(14, 2)
+  auxilioTransporte      Decimal         @default(0) @db.Decimal(14, 2)
+  totalOtrosDevengados   Decimal         @default(0) @db.Decimal(14, 2)
+  ibc                    Decimal         @default(0) @db.Decimal(14, 2)
+  totalDevengado         Decimal         @default(0) @db.Decimal(15, 2)
+
+  saludEmpleado          Decimal         @default(0) @db.Decimal(14, 2)
+  pensionEmpleado        Decimal         @default(0) @db.Decimal(14, 2)
+  fondoSolidaridad       Decimal         @default(0) @db.Decimal(14, 2)
+  retefuente             Decimal         @default(0) @db.Decimal(14, 2)
+  totalOtrasDeducciones  Decimal         @default(0) @db.Decimal(14, 2)
+  totalDeducciones       Decimal         @default(0) @db.Decimal(15, 2)
+  netoPagar              Decimal         @default(0) @db.Decimal(15, 2)
+
+  // Aportes Patronales
+  epsEmpleador           Decimal         @default(0) @db.Decimal(14, 2)
+  pensionEmpleador       Decimal         @default(0) @db.Decimal(14, 2)
+  arlEmpleador           Decimal         @default(0) @db.Decimal(14, 2)
+  ccfEmpleador           Decimal         @default(0) @db.Decimal(14, 2)
+  senaEmpleador          Decimal         @default(0) @db.Decimal(14, 2)
+  icbfEmpleador          Decimal         @default(0) @db.Decimal(14, 2)
+  totalAportesEmpleador  Decimal         @default(0) @db.Decimal(15, 2)
+
+  // Provisiones de Prestaciones Sociales
+  provCesantias          Decimal         @default(0) @db.Decimal(14, 2)
+  provInteresesCesantias Decimal         @default(0) @db.Decimal(14, 2)
+  provPrima              Decimal         @default(0) @db.Decimal(14, 2)
+  provVacaciones         Decimal         @default(0) @db.Decimal(14, 2)
+  totalProvisiones       Decimal         @default(0) @db.Decimal(15, 2)
+
+  costoTotalEmpresa      Decimal         @default(0) @db.Decimal(15, 2)
+
+  // Preparación DIAN Nómina Electrónica
+  cune                   String?
+  estadoDian             String          @default("NO_APLICA") // NO_APLICA | PENDIENTE | ENVIADA | ACEPTADA | RECHAZADA
+  xmlUrl                 String?
+
+  detalles               NominaDetalle[]
+
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  @@unique([periodoId, empleadoId])
+  @@index([empresaId, periodoId])
+  @@index([empresaId, empleadoId])
+}
+
+model NominaDetalle {
+  id               Int             @id @default(autoincrement())
+  nominaEmpleadoId Int
+  nominaEmpleado   NominaEmpleado  @relation(fields: [nominaEmpleadoId], references: [id], onDelete: Cascade)
+
+  conceptoId       Int?
+  concepto         ConceptoNomina? @relation(fields: [conceptoId], references: [id], onDelete: SetNull)
+
+  codigo           String
+  descripcion      String
+  tipo             String          // DEVENGADO | DEDUCCION
+  cantidad         Decimal         @default(1) @db.Decimal(10, 3)
+  unidad           String          @default("UND") // DIAS | HORAS | UND
+  valorUnitario    Decimal         @default(0) @db.Decimal(14, 2)
+  valorTotal       Decimal         @db.Decimal(14, 2)
+  esSalarial       Boolean         @default(true)
+
+  novedadId        Int?
+  prestamoId       Int?
+  orden            Int             @default(0)
+
+  @@index([nominaEmpleadoId])
+}
+
+model NovedadNomina {
+  id            Int            @id @default(autoincrement())
+  empresaId     Int
+  empresa       Empresa        @relation(fields: [empresaId], references: [id])
+
+  empleadoId    Int
+  empleado      Empleado       @relation(fields: [empleadoId], references: [id])
+
+  conceptoId    Int
+  concepto      ConceptoNomina @relation(fields: [conceptoId], references: [id])
+
+  periodoId     Int?
+  periodo       NominaPeriodo? @relation(fields: [periodoId], references: [id], onDelete: SetNull)
+
+  fecha         DateTime
+  cantidad      Decimal        @default(1) @db.Decimal(10, 3)
+  valorUnitario Decimal        @default(0) @db.Decimal(14, 2)
+  valorTotal    Decimal        @db.Decimal(14, 2)
+  observacion   String?
+  estado        String         @default("PENDIENTE") // PENDIENTE | APLICADA | ANULADA
+  usuarioId     Int?
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([empresaId, estado])
+  @@index([empresaId, empleadoId])
+  @@index([periodoId])
+}
+
+model PrestamoEmpleado {
+  id                  Int      @id @default(autoincrement())
+  empresaId           Int
+  empresa             Empresa  @relation(fields: [empresaId], references: [id])
+
+  empleadoId          Int
+  empleado            Empleado @relation(fields: [empleadoId], references: [id])
+
+  fechaDesembolso     DateTime
+  concepto            String
+  montoTotal          Decimal  @db.Decimal(14, 2)
+  cuotasTotales       Int      @default(1)
+  cuotasPagadas       Int      @default(0)
+  valorCuota          Decimal  @db.Decimal(14, 2)
+  saldoPendiente      Decimal  @db.Decimal(14, 2)
+  descuentoAutomatico Boolean  @default(true)
+  estado              String   @default("ACTIVO") // ACTIVO | PAGADO | ANULADO
+  observaciones       String?
+  usuarioId           Int?
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([empresaId, estado])
+  @@index([empresaId, empleadoId])
+}
+
+model PrestacionLiquidacion {
+  id                      Int          @id @default(autoincrement())
+  empresaId               Int
+  empresa                 Empresa      @relation(fields: [empresaId], references: [id])
+
+  numero                  String
+  empleadoId              Int
+  empleado                Empleado     @relation(fields: [empleadoId], references: [id])
+
+  tipo                    String       // PRIMA | VACACIONES | CESANTIAS | LIQUIDACION_CONTRATO
+  fechaInicio             DateTime
+  fechaCorte              DateTime
+  diasLiquidados          Int
+
+  salarioBase             Decimal      @db.Decimal(14, 2)
+  auxilioTransporte       Decimal      @default(0) @db.Decimal(14, 2)
+  promedioVariables       Decimal      @default(0) @db.Decimal(14, 2)
+  baseLiquidacion         Decimal      @db.Decimal(14, 2)
+
+  valorPrima              Decimal      @default(0) @db.Decimal(14, 2)
+  valorCesantias          Decimal      @default(0) @db.Decimal(14, 2)
+  valorInteresesCesantias Decimal      @default(0) @db.Decimal(14, 2)
+  valorVacaciones         Decimal      @default(0) @db.Decimal(14, 2)
+  valorIndemnizacion      Decimal      @default(0) @db.Decimal(14, 2)
+  otrosDevengados         Decimal      @default(0) @db.Decimal(14, 2)
+  totalDeducciones        Decimal      @default(0) @db.Decimal(14, 2)
+  totalNeto               Decimal      @db.Decimal(15, 2)
+
+  motivoRetiro            String?
+  detalleJson             Json?
+  observaciones           String?
+  estado                  String       @default("BORRADOR") // BORRADOR | APROBADA | PAGADA | ANULADA
+
+  comprobanteId           Int?
+  comprobante             Comprobante? @relation(fields: [comprobanteId], references: [id])
+  egresoId                Int?
+  egreso                  Egreso?      @relation(fields: [egresoId], references: [id])
+  usuarioId               Int?
+
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+
+  @@unique([empresaId, numero])
+  @@index([empresaId, tipo])
+  @@index([empresaId, empleadoId])
 }

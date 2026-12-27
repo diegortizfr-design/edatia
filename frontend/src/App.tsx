@@ -104,6 +104,14 @@ import { CajaMenor } from './pages/contabilidad/CajaMenor'
 import { ReportesHub } from './pages/reportes/ReportesHub'
 import { ReporteComprasVentas } from './pages/reportes/ReporteComprasVentas'
 
+// ── RRHH & Nómina ──
+import { RrhhDashboard } from './pages/rrhh/RrhhDashboard'
+import { Empleados } from './pages/rrhh/Empleados'
+import { Novedades } from './pages/rrhh/Novedades'
+import { LiquidacionNomina } from './pages/rrhh/LiquidacionNomina'
+import { Prestaciones } from './pages/rrhh/Prestaciones'
+import { ParametrosNomina } from './pages/rrhh/ParametrosNomina'
+
 function P({ children }: { children: React.ReactNode }) {
   return (
     <ProtectedRoute>
@@ -263,6 +271,14 @@ function App() {
         <Route path="/reportes" element={<P><ReportesHub /></P>} />
         <Route path="/reportes/inventario/compras-vs-ventas" element={<P><ReporteComprasVentas /></P>} />
         <Route path="/reportes/:seccion" element={<P><ReportesHub /></P>} />
+
+        {/* ── RRHH & Nómina ── */}
+        <Route path="/rrhh" element={<P><RrhhDashboard /></P>} />
+        <Route path="/rrhh/empleados" element={<P><Empleados /></P>} />
+        <Route path="/rrhh/novedades" element={<P><Novedades /></P>} />
+        <Route path="/rrhh/nomina" element={<P><LiquidacionNomina /></P>} />
+        <Route path="/rrhh/prestaciones" element={<P><Prestaciones /></P>} />
+        <Route path="/rrhh/configuracion" element={<P><ParametrosNomina /></P>} />
 
         <Route path="/404" element={<NotFound />} />
         <Route path="*" element={<Navigate to="/404" replace />} />

@@ -32,6 +32,7 @@ import { GruposProductoModule } from './grupos-producto/grupos-producto.module';
 import { AuditoriaErpModule } from './auditoria-erp/auditoria-erp.module';
 import { NotificacionesModule } from './notificaciones/notificaciones.module';
 import { CierrePeriodoModule } from './cierre-periodo/cierre-periodo.module';
+import { RrhhModule } from './rrhh/rrhh.module';
 import { AuditoriaInterceptor } from './common/interceptors/auditoria.interceptor';
 
 @Module({
@@ -73,6 +74,7 @@ import { AuditoriaInterceptor } from './common/interceptors/auditoria.intercepto
     AuditoriaErpModule,
     NotificacionesModule,
     CierrePeriodoModule,
+    RrhhModule,
   ],
   controllers: [AppController],
   providers: [

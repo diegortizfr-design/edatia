@@ -5,7 +5,7 @@ import {
   BarChart2, Hash, Layers, RotateCcw, Archive, FileText, Receipt, 
   Settings, Calculator, ClipboardList, TrendingUp, ClipboardCheck, 
   Monitor, Building2, Globe, ChevronLeft, ChevronRight, Menu, X, Percent, Coins, Store, Wallet,
-  Shield, Lock, Bell, ShieldAlert, Tag, Palette, SlidersHorizontal, LayoutTemplate, ArrowLeftRight, CreditCard, ShoppingBag
+  Shield, Lock, Bell, ShieldAlert, Tag, Palette, SlidersHorizontal, LayoutTemplate, ArrowLeftRight, CreditCard, ShoppingBag, Briefcase, Award, Clock
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
@@ -102,6 +102,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     seguridad: location.pathname.startsWith('/seguridad'),
     terceros: location.pathname.startsWith('/configuracion/terceros'),
     reportes: location.pathname.startsWith('/reportes'),
+    rrhh: location.pathname.startsWith('/rrhh'),
   })
 
   // Auto-colapsar menú al cambiar de ruta para priorizar el área de visualización
@@ -265,6 +266,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </NavGroup>
             )}
           </div>
+
+          {(hasModule('nomina') || hasModule('rrhh') || hasModule('administrativo')) && (
+            <div className="py-2">
+              {!collapsed && <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-3 mb-2">Talento Humano</p>}
+              <NavGroup label="RRHH y Nómina" icon={<Briefcase size={18} />} isCollapsed={collapsed} isOpen={openGroups.rrhh} onClick={() => toggleGroup('rrhh')}>
+                <NavItem to="/rrhh" icon={<LayoutDashboard size={14}/>} label="Panel RRHH" isCollapsed={collapsed} end />
+                <NavItem to="/rrhh/empleados" icon={<Users size={14}/>} label="Empleados y Contratos" isCollapsed={collapsed} />
+                <NavItem to="/rrhh/novedades" icon={<Clock size={14}/>} label="Novedades y Préstamos" isCollapsed={collapsed} />
+                <NavItem to="/rrhh/nomina" icon={<FileText size={14}/>} label="Liquidación de Nómina" isCollapsed={collapsed} />
+                <NavItem to="/rrhh/prestaciones" icon={<Award size={14}/>} label="Prestaciones y Liquidación" isCollapsed={collapsed} />
+                <NavItem to="/rrhh/configuracion" icon={<SlidersHorizontal size={14}/>} label="Parámetros Legales" isCollapsed={collapsed} />
+              </NavGroup>
+            </div>
+          )}
 
           {(hasModule('inventario') || hasModule('ventas') || hasModule('contable')) && (
             <div className="py-2">
