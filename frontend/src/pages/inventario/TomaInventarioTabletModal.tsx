@@ -7,10 +7,10 @@ import {
   ClipboardCheck, Search, Check, AlertCircle, X, Shield, Lock, Eye, EyeOff, 
   Plus, Minus, ArrowRight, RefreshCw, Printer, FileText, CheckCircle, 
   AlertTriangle, Layers, Save, Trash2, ArrowLeft, Filter, SlidersHorizontal,
-  ChevronDown, ChevronUp, Package
+  ChevronDown, ChevronUp, Package, RotateCcw, ScanLine
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { getApiError } from '../../services/api'
+import { getApiError, getMediaUrl } from '../../services/api'
 
 interface TomaInventarioProps {
   bodegas: any[]
@@ -60,19 +60,24 @@ export function TomaInventarioTabletModal({
     return bodegas[0]?.id || 0
   })
 
-  // Sincronizar bodega inicial cuando se reciban las bodegas
+  // Sincronizar bodega inicial SOLO si aún no hay bodega seleccionada (sin revertir cambios manuales)
   useEffect(() => {
-    if (bodegaInicialId && bodegaInicialId !== 'todas') {
-      setBodegaId(Number(bodegaInicialId))
-    } else if (bodegas.length > 0 && (!bodegaId || bodegaId === 0)) {
-      setBodegaId(bodegas[0].id)
+    if ((!bodegaId || bodegaId === 0) && bodegas.length > 0) {
+      if (bodegaInicialId && bodegaInicialId !== 'todas') {
+        setBodegaId(Number(bodegaInicialId))
+      } else {
+        setBodegaId(bodegas[0].id)
+      }
     }
-  }, [bodegaInicialId, bodegas, bodegaId])
+  }, [bodegas, bodegaInicialId])
 
   const [categoriaFiltro, setCategoriaFiltro] = useState<string>('todas')
+  const [estadoFiltro, setEstadoFiltro] = useState<'todos' | 'pendientes' | 'contados'>('todos')
   const [busqueda, setBusqueda] = useState('')
   const [soloDiferenciasReconteo, setSoloDiferenciasReconteo] = useState(false)
   const [reconteoIds, setReconteoIds] = useState<Set<number>>(new Set())
+  const [imgErrors, setImgErrors] = useState<Record<number, boolean>>({})
+  const searchInputRef = useRef<HTMLInputElement>(null)
 
   // Fases: 'conteo' (Fase 1: Conteo físico) | 'conciliacion' (Fase 2: Comparativa de diferencias)
   const [fase, setFase] = useState<'conteo' | 'conciliacion'>('conteo')
@@ -162,8 +167,22 @@ export function TomaInventarioTabletModal({
     return Array.from(setCats.entries()).map(([id, nombre]) => ({ id, nombre }))
   }, [productos])
 
-  // Filtrado de productos para la fase de conteo
-  const productosFiltrados = useMemo(() => {
+  // Helper para saber si un producto (o todas sus variantes) ya fue contado
+  const isProductoContado = (p: any): boolean => {
+    const tieneVars = Boolean(p.variantes && p.variantes.length > 0)
+    if (tieneVars) {
+      return p.variantes.every((v: any) => Boolean(conteos[`var_${v.id}`]?.contado))
+    }
+    return Boolean(conteos[`prod_${p.id}`]?.contado)
+  }
+
+  const getVariantesContadasCount = (p: any): number => {
+    if (!p.variantes || p.variantes.length === 0) return 0
+    return p.variantes.filter((v: any) => Boolean(conteos[`var_${v.id}`]?.contado)).length
+  }
+
+  // Base de productos tras filtros de reconteo, categoría y búsqueda (antes del filtro Pendientes/Contados)
+  const productosBaseFiltrados = useMemo(() => {
     return productos.filter(p => {
       // Si estamos en reconteo, solo mostrar los que tenían diferencias
       if (soloDiferenciasReconteo && !reconteoIds.has(p.id)) return false
@@ -171,21 +190,51 @@ export function TomaInventarioTabletModal({
       // Filtro de categoría
       if (categoriaFiltro !== 'todas' && String(p.categoriaId) !== categoriaFiltro) return false
 
-      // Búsqueda por texto (nombre, sku, codigoBarras)
+      // Búsqueda completa: nombre, sku, referencia, código de barras, códigos adicionales y variantes
       if (busqueda.trim()) {
         const q = busqueda.toLowerCase().trim()
         const matchNombre = p.nombre?.toLowerCase().includes(q)
         const matchSku = p.sku?.toLowerCase().includes(q)
+        const matchRef = p.referencia?.toLowerCase().includes(q)
         const matchBar = p.codigoBarras?.toLowerCase().includes(q)
-        const matchVar = p.variantes?.some((v: any) => 
-          v.nombre?.toLowerCase().includes(q) || v.sku?.toLowerCase().includes(q)
+        const matchMultiBar = Array.isArray(p.codigosBarrasRel) && p.codigosBarrasRel.some((c: any) =>
+          c.codigo?.toLowerCase().includes(q)
         )
-        return matchNombre || matchSku || matchBar || matchVar
+        const matchVar = p.variantes?.some((v: any) =>
+          v.nombre?.toLowerCase().includes(q) ||
+          v.sku?.toLowerCase().includes(q) ||
+          v.codigoBarras?.toLowerCase().includes(q)
+        )
+        return matchNombre || matchSku || matchRef || matchBar || matchMultiBar || matchVar
       }
 
       return true
     })
   }, [productos, categoriaFiltro, busqueda, soloDiferenciasReconteo, reconteoIds])
+
+  // Contadores para las pestañas Todos / Pendientes / Contados
+  const resumenFiltrosEstado = useMemo(() => {
+    let contados = 0
+    productosBaseFiltrados.forEach(p => {
+      if (isProductoContado(p)) contados++
+    })
+    return {
+      todos: productosBaseFiltrados.length,
+      contados,
+      pendientes: productosBaseFiltrados.length - contados,
+    }
+  }, [productosBaseFiltrados, conteos])
+
+  // Filtrado final de productos para la fase de conteo
+  const productosFiltrados = useMemo(() => {
+    if (estadoFiltro === 'pendientes') {
+      return productosBaseFiltrados.filter(p => !isProductoContado(p))
+    }
+    if (estadoFiltro === 'contados') {
+      return productosBaseFiltrados.filter(p => isProductoContado(p))
+    }
+    return productosBaseFiltrados
+  }, [productosBaseFiltrados, estadoFiltro, conteos])
 
   // Helper para obtener el stock del sistema de un producto o variante en la bodega actual
   const getStockSistema = (prod: any, varianteId?: number): number => {
@@ -212,7 +261,7 @@ export function TomaInventarioTabletModal({
     return st ? parseFloat((st.cantidad ?? 0).toString()) : 0
   }
 
-  // Handlers para actualizar conteo
+  // Handlers para actualizar o desmarcar conteo
   const handleSetConteo = (productoId: number, valor: number, varianteId?: number) => {
     const key = varianteId ? `var_${varianteId}` : `prod_${productoId}`
     const cantLimpia = isNaN(valor) || valor < 0 ? 0 : valor
@@ -228,10 +277,76 @@ export function TomaInventarioTabletModal({
     }))
   }
 
+  const handleClearConteo = (productoId: number, varianteId?: number) => {
+    const key = varianteId ? `var_${varianteId}` : `prod_${productoId}`
+    setConteos(prev => {
+      if (!prev[key]) return prev
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+  }
+
+  const handleInputConteo = (productoId: number, rawValue: string, varianteId?: number) => {
+    if (rawValue.trim() === '') {
+      handleClearConteo(productoId, varianteId)
+      return
+    }
+    const parsed = parseFloat(rawValue)
+    if (isNaN(parsed)) return
+    handleSetConteo(productoId, Math.max(0, parsed), varianteId)
+  }
+
   const handleIncrement = (productoId: number, delta: number, varianteId?: number) => {
     const key = varianteId ? `var_${varianteId}` : `prod_${productoId}`
     const actual = conteos[key]?.conteo ?? 0
     handleSetConteo(productoId, Math.max(0, actual + delta), varianteId)
+  }
+
+  // Escáner de código de barras rápido: al presionar Enter con coincidencia exacta suma +1 automático
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return
+    const q = busqueda.trim().toLowerCase()
+    if (!q) return
+
+    // 1. Buscar coincidencia exacta en variantes primero
+    for (const p of productos) {
+      if (Array.isArray(p.variantes) && p.variantes.length > 0) {
+        const varExact = p.variantes.find((v: any) =>
+          (v.codigoBarras && v.codigoBarras.toLowerCase() === q) ||
+          (v.sku && v.sku.toLowerCase() === q)
+        )
+        if (varExact) {
+          e.preventDefault()
+          const key = `var_${varExact.id}`
+          const nuevoTotal = (conteos[key]?.conteo ?? 0) + 1
+          handleSetConteo(p.id, nuevoTotal, varExact.id)
+          toast.success(`+1 → ${p.nombre} (${varExact.nombre}) · Total: ${nuevoTotal}`, { id: 'scan-add', duration: 2200 })
+          setBusqueda('')
+          return
+        }
+      }
+    }
+
+    // 2. Buscar coincidencia exacta en producto principal (código de barras, códigos adicionales, SKU o referencia)
+    const prodExact = productos.find(p =>
+      (p.codigoBarras && p.codigoBarras.toLowerCase() === q) ||
+      (Array.isArray(p.codigosBarrasRel) && p.codigosBarrasRel.some((c: any) => c.codigo?.toLowerCase() === q)) ||
+      (p.sku && p.sku.toLowerCase() === q) ||
+      (p.referencia && p.referencia.toLowerCase() === q)
+    )
+    if (prodExact) {
+      e.preventDefault()
+      if (Array.isArray(prodExact.variantes) && prodExact.variantes.length > 0) {
+        toast(`"${prodExact.nombre}" tiene variantes: selecciona la talla/variante abajo`, { icon: '📦', id: 'scan-var' })
+        return
+      }
+      const key = `prod_${prodExact.id}`
+      const nuevoTotal = (conteos[key]?.conteo ?? 0) + 1
+      handleSetConteo(prodExact.id, nuevoTotal)
+      toast.success(`+1 → ${prodExact.nombre} · Total: ${nuevoTotal}`, { id: 'scan-add', duration: 2200 })
+      setBusqueda('')
+    }
   }
 
   // Cálculo de discrepancias para la fase de conciliación
@@ -489,32 +604,21 @@ export function TomaInventarioTabletModal({
     }).format(n)
   }
 
-  // Progreso de conteo
-  const totalItemsEnVista = productosFiltrados.length
-  const totalItemsContados = useMemo(() => {
-    let count = 0
-    productosFiltrados.forEach(p => {
-      const tieneVars = p.variantes && p.variantes.length > 0
-      if (tieneVars) {
-        const algunaContada = p.variantes.some((v: any) => conteos[`var_${v.id}`]?.contado)
-        if (algunaContada) count++
-      } else {
-        if (conteos[`prod_${p.id}`]?.contado) count++
-      }
-    })
-    return count
-  }, [productosFiltrados, conteos])
+  // Progreso de conteo (siempre sobre todos los productos de la categoría/búsqueda, sin alterarse al filtrar Pendientes)
+  const totalItemsEnVista = resumenFiltrosEstado.todos
+  const totalItemsContados = resumenFiltrosEstado.contados
+  const totalReferenciasContadasGlobal = useMemo(() => Object.keys(conteos).length, [conteos])
 
-  const porcentajeProgreso = totalItemsEnVista > 0 
+  const porcentajeProgreso = totalItemsEnVista > 0
     ? Math.round((totalItemsContados / totalItemsEnVista) * 100)
     : 0
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] bg-slate-900/95 backdrop-blur-sm flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
-      <div className="w-full h-full flex flex-col bg-slate-100 overflow-hidden">
+    <div id="toma-tablet-portal" className="fixed inset-0 z-[9999] bg-slate-900/95 backdrop-blur-sm flex flex-col h-[100dvh] w-screen overflow-hidden select-none">
+      <div className="w-full h-full flex flex-col bg-slate-100 overflow-hidden toma-tablet-shell">
         
         {/* Cabecera Superior */}
-        <header className="px-3 sm:px-6 py-2.5 sm:py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0 border-b border-slate-800">
+        <header className="px-3 sm:px-6 py-2.5 sm:py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0 border-b border-slate-800 print:hidden">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="p-2 bg-emerald-500/20 text-emerald-400 rounded-xl border border-emerald-500/30 shrink-0">
               <ClipboardCheck size={20} className="sm:w-[22px] sm:h-[22px]" />
@@ -595,22 +699,29 @@ export function TomaInventarioTabletModal({
             <div className="p-2.5 sm:p-4 bg-white border-b border-slate-200 shadow-sm shrink-0">
               <div className="max-w-5xl mx-auto w-full flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between">
                 
-                {/* Buscador táctil */}
+                {/* Buscador táctil + Escáner de barras */}
                 <div className="relative flex-1 min-w-0">
                   <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
+                    ref={searchInputRef}
                     value={busqueda}
                     onChange={e => setBusqueda(e.target.value)}
-                    placeholder="Escanear código de barras, SKU o buscar por nombre..."
-                    className="w-full pl-10 pr-9 py-2 bg-slate-50 hover:bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white shadow-sm transition-all"
+                    onKeyDown={handleSearchKeyDown}
+                    placeholder="Escanear código (+1 con Enter), SKU, referencia o nombre..."
+                    className="w-full pl-10 pr-24 py-2 bg-slate-50 hover:bg-white border border-slate-200 rounded-xl text-xs sm:text-sm font-medium outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white shadow-sm transition-all"
                   />
-                  {busqueda && (
+                  {busqueda ? (
                     <button
-                      onClick={() => setBusqueda('')}
+                      type="button"
+                      onClick={() => { setBusqueda(''); searchInputRef.current?.focus() }}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                     >
                       <X size={15} />
                     </button>
+                  ) : (
+                    <span className="hidden sm:inline-flex items-center gap-1 absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold pointer-events-none">
+                      <ScanLine size={12} /> Enter = +1
+                    </span>
                   )}
                 </div>
 
@@ -670,6 +781,43 @@ export function TomaInventarioTabletModal({
                 </div>
 
               </div>
+
+              {/* Pestañas rápidas de avance: Todos / Pendientes / Contados */}
+              <div className="max-w-5xl mx-auto w-full flex items-center gap-1.5 mt-2.5 pt-2.5 border-t border-slate-100 overflow-x-auto">
+                <button
+                  type="button"
+                  onClick={() => setEstadoFiltro('todos')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                    estadoFiltro === 'todos'
+                      ? 'bg-slate-900 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  Todos ({resumenFiltrosEstado.todos})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEstadoFiltro('pendientes')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                    estadoFiltro === 'pendientes'
+                      ? 'bg-amber-500 text-white shadow-sm'
+                      : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+                  }`}
+                >
+                  Pendientes ({resumenFiltrosEstado.pendientes})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEstadoFiltro('contados')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
+                    estadoFiltro === 'contados'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                  }`}
+                >
+                  Contados ({resumenFiltrosEstado.contados})
+                </button>
+              </div>
             </div>
 
             {/* Aviso de Modo A Ciegas para Colaborador */}
@@ -687,7 +835,9 @@ export function TomaInventarioTabletModal({
                   const tieneVariantes = prod.variantes && prod.variantes.length > 0
                   const keyProd = `prod_${prod.id}`
                   const conteoActual = conteos[keyProd]?.conteo ?? 0
-                  const estaContado = conteos[keyProd]?.contado
+                  const estaContado = tieneVariantes ? isProductoContado(prod) : Boolean(conteos[keyProd]?.contado)
+                  const varsContadas = tieneVariantes ? getVariantesContadasCount(prod) : 0
+                  const imgSrc = getMediaUrl(prod.imagen || prod.imagenUrl)
 
                   const stockSis = getStockSistema(prod)
                   const mostrarStock = esAdmin && modoConteo === 'guiado'
@@ -698,7 +848,9 @@ export function TomaInventarioTabletModal({
                       className={`bg-white border rounded-2xl p-3 sm:p-4 transition-all shadow-sm ${
                         estaContado
                           ? 'border-emerald-300 ring-1 ring-emerald-200 bg-emerald-50/15'
-                          : 'border-slate-200 hover:border-slate-300'
+                          : varsContadas > 0
+                            ? 'border-amber-300 ring-1 ring-amber-100 bg-amber-50/10'
+                            : 'border-slate-200 hover:border-slate-300'
                       }`}
                     >
                       {/* Fila Principal de Producto */}
@@ -706,8 +858,14 @@ export function TomaInventarioTabletModal({
                         {/* Datos del Producto */}
                         <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
                           <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-center shrink-0 overflow-hidden">
-                            {prod.imagenUrl ? (
-                              <img src={prod.imagenUrl} alt={prod.nombre} className="w-full h-full object-cover" />
+                            {imgSrc && !imgErrors[prod.id] ? (
+                              <img
+                                src={imgSrc}
+                                alt={prod.nombre}
+                                loading="lazy"
+                                onError={() => setImgErrors(prev => ({ ...prev, [prod.id]: true }))}
+                                className="w-full h-full object-cover"
+                              />
                             ) : (
                               <Package size={22} className="text-slate-400" />
                             )}
@@ -717,14 +875,25 @@ export function TomaInventarioTabletModal({
                               <span className="font-mono text-xs font-bold text-indigo-600">
                                 {prod.sku || 'SIN-SKU'}
                               </span>
+                              {(prod.valorMedida != null && Number(prod.valorMedida) > 0 && prod.unidadMedida?.abreviatura) && (
+                                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                  {Number(prod.valorMedida)} {prod.unidadMedida.abreviatura}
+                                </span>
+                              )}
                               {prod.categoria?.nombre && (
                                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 truncate max-w-[150px]">
                                   {prod.categoria.nombre}
                                 </span>
                               )}
                               {tieneVariantes && (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">
-                                  {prod.variantes.length} Variantes
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  estaContado
+                                    ? 'bg-emerald-100 text-emerald-700'
+                                    : varsContadas > 0
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-violet-100 text-violet-700'
+                                }`}>
+                                  {varsContadas}/{prod.variantes.length} Variantes
                                 </span>
                               )}
                               {estaContado && (
@@ -736,9 +905,11 @@ export function TomaInventarioTabletModal({
                             <h4 className="font-bold text-slate-800 text-sm mt-0.5 leading-snug">
                               {prod.nombre}
                             </h4>
-                            {prod.codigoBarras && (
+                            {(prod.codigoBarras || prod.referencia) && (
                               <span className="text-[11px] font-mono text-slate-400 block">
-                                Código: {prod.codigoBarras}
+                                {prod.codigoBarras ? `Código: ${prod.codigoBarras}` : ''}
+                                {prod.codigoBarras && prod.referencia ? ' · ' : ''}
+                                {prod.referencia ? `Ref: ${prod.referencia}` : ''}
                               </span>
                             )}
                           </div>
@@ -746,7 +917,7 @@ export function TomaInventarioTabletModal({
 
                         {/* Control Numérico Táctil (Si NO tiene variantes) */}
                         {!tieneVariantes && (
-                          <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                          <div className="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
                             {/* Stock Teórico (Solo en modo guiado para admin) */}
                             {mostrarStock && (
                               <div className="flex flex-col items-start sm:items-end justify-center px-2.5 py-1 bg-slate-100/90 rounded-xl border border-slate-200">
@@ -767,11 +938,14 @@ export function TomaInventarioTabletModal({
 
                               <input
                                 type="number"
+                                inputMode="decimal"
                                 min={0}
+                                step="any"
                                 value={estaContado ? conteoActual : ''}
-                                placeholder="0"
-                                onChange={e => handleSetConteo(prod.id, parseFloat(e.target.value) || 0)}
-                                className="w-16 h-11 text-center font-mono font-black text-lg bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-emerald-400 shadow-inner"
+                                placeholder="—"
+                                onFocus={e => e.target.select()}
+                                onChange={e => handleInputConteo(prod.id, e.target.value)}
+                                className="w-16 h-11 text-center font-mono font-black text-lg bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-emerald-400 shadow-inner select-text"
                               />
 
                               <button
@@ -787,11 +961,23 @@ export function TomaInventarioTabletModal({
                             <button
                               type="button"
                               onClick={() => handleSetConteo(prod.id, 0)}
-                              className="px-3 h-11 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl transition-colors border border-slate-200"
-                              title="Marcar con saldo físico 0"
+                              className="px-2.5 h-11 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold rounded-xl transition-colors border border-slate-200"
+                              title="Confirmar saldo físico real en 0"
                             >
                               Cero (0)
                             </button>
+
+                            {/* Botón Desmarcar si fue tocado por accidente */}
+                            {estaContado && (
+                              <button
+                                type="button"
+                                onClick={() => handleClearConteo(prod.id)}
+                                className="w-10 h-11 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl flex items-center justify-center transition-colors border border-red-200 shrink-0"
+                                title="Desmarcar este conteo (volver a pendiente)"
+                              >
+                                <RotateCcw size={15} />
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -849,11 +1035,14 @@ export function TomaInventarioTabletModal({
 
                                     <input
                                       type="number"
+                                      inputMode="decimal"
                                       min={0}
+                                      step="any"
                                       value={varContada ? cVar : ''}
-                                      placeholder="0"
-                                      onChange={e => handleSetConteo(prod.id, parseFloat(e.target.value) || 0, v.id)}
-                                      className="w-12 h-9 text-center font-mono font-bold text-sm bg-white border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-emerald-400"
+                                      placeholder="—"
+                                      onFocus={e => e.target.select()}
+                                      onChange={e => handleInputConteo(prod.id, e.target.value, v.id)}
+                                      className="w-12 h-9 text-center font-mono font-bold text-sm bg-white border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-emerald-400 select-text"
                                     />
 
                                     <button
@@ -863,6 +1052,17 @@ export function TomaInventarioTabletModal({
                                     >
                                       <Plus size={14} />
                                     </button>
+
+                                    {varContada && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleClearConteo(prod.id, v.id)}
+                                        className="w-8 h-9 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg flex items-center justify-center border border-red-200"
+                                        title="Desmarcar variante"
+                                      >
+                                        <RotateCcw size={12} />
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
                               )
@@ -914,7 +1114,7 @@ export function TomaInventarioTabletModal({
                   <button
                     type="button"
                     onClick={() => {
-                      if (totalItemsContados === 0) {
+                      if (totalReferenciasContadasGlobal === 0) {
                         toast.error('Debes registrar el conteo de al menos un producto')
                         return
                       }
@@ -933,7 +1133,23 @@ export function TomaInventarioTabletModal({
 
         {/* ── FASE 2: CONCILIACIÓN Y DISCREPANCIAS ──────────────────────────── */}
         {fase === 'conciliacion' && (
-          <div className="flex-1 flex flex-col overflow-hidden">
+          <div id="printable-acta-toma" className="flex-1 flex flex-col overflow-hidden">
+            {/* Encabezado visible únicamente al imprimir el Acta */}
+            <div className="hidden print:block px-4 pt-3 pb-2 border-b-2 border-slate-900 bg-white">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h1 className="text-lg font-black text-slate-900 uppercase">Acta de Conciliación — Toma de Inventario Físico</h1>
+                  <p className="text-xs text-slate-600">
+                    Bodega: <strong>{bodegaActual ? `${bodegaActual.nombre} (${bodegaActual.codigo})` : 'N/A'}</strong> · Responsable: <strong>{user?.nombre || user?.email || 'Usuario'}</strong>
+                  </p>
+                </div>
+                <div className="text-right text-xs text-slate-600">
+                  <div>Fecha: <strong>{new Date().toLocaleDateString('es-CO')}</strong></div>
+                  <div>Hora: <strong>{new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}</strong></div>
+                </div>
+              </div>
+            </div>
+
             {/* Tarjetas Superiores de Métricas y Semáforo */}
             <div className="p-3 sm:p-4 bg-white border-b border-slate-200 shadow-sm shrink-0">
               <div className="max-w-5xl mx-auto w-full grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
@@ -990,13 +1206,13 @@ export function TomaInventarioTabletModal({
             </div>
 
             {/* Tabla de Discrepancias */}
-            <div className="flex-1 overflow-y-auto p-2.5 sm:p-4">
+            <div className="flex-1 overflow-y-auto p-2.5 sm:p-4 toma-print-scroll">
               <div className="max-w-5xl mx-auto w-full bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm min-w-[650px]">
+                  <table className="w-full text-sm min-w-[650px] print:min-w-0">
                     <thead>
                       <tr className="bg-slate-50 text-xs text-slate-500 uppercase tracking-wider border-b border-slate-200 font-semibold">
-                        <th className="p-3 text-center w-12">
+                        <th className="p-3 text-center w-12 print:hidden">
                           <input
                             type="checkbox"
                             checked={discrepancias.length > 0 && discrepancias.every(d => seleccionadosMap[d.key])}
@@ -1030,7 +1246,7 @@ export function TomaInventarioTabletModal({
                               esFaltante ? 'bg-red-50/20' : esSobrante ? 'bg-blue-50/20' : ''
                             }`}
                           >
-                            <td className="p-3 text-center">
+                            <td className="p-3 text-center print:hidden">
                               <input
                                 type="checkbox"
                                 checked={!!seleccionadosMap[d.key]}
@@ -1089,10 +1305,22 @@ export function TomaInventarioTabletModal({
                   </table>
                 </div>
               </div>
+
+              {/* Bloque de firmas visible al imprimir el Acta */}
+              <div className="hidden print:grid grid-cols-2 gap-12 max-w-5xl mx-auto mt-10 pt-4 text-xs text-slate-700">
+                <div className="border-t border-slate-800 pt-1.5 text-center">
+                  <div className="font-bold">Firma Responsable de Conteo</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5">C.C. _________________________</div>
+                </div>
+                <div className="border-t border-slate-800 pt-1.5 text-center">
+                  <div className="font-bold">Firma Administrador / Auditoría</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5">C.C. _________________________</div>
+                </div>
+              </div>
             </div>
 
             {/* Acciones de Conciliación */}
-            <footer className="p-3 sm:px-6 sm:py-3.5 bg-white border-t border-slate-200 shadow-lg shrink-0 z-20">
+            <footer className="p-3 sm:px-6 sm:py-3.5 bg-white border-t border-slate-200 shadow-lg shrink-0 z-20 print:hidden">
               <div className="max-w-5xl mx-auto w-full flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
                   <button
@@ -1269,6 +1497,40 @@ export function TomaInventarioTabletModal({
           </div>
         </div>
       )}
+
+      {/* CSS dedicado para imprimir el Acta de Conciliación completa sin recortes */}
+      <style>{`
+        @media print {
+          body > *:not(#toma-tablet-portal) {
+            display: none !important;
+          }
+          #toma-tablet-portal {
+            position: static !important;
+            inset: auto !important;
+            height: auto !important;
+            width: 100% !important;
+            overflow: visible !important;
+            background: #ffffff !important;
+          }
+          #toma-tablet-portal .toma-tablet-shell,
+          #printable-acta-toma,
+          #toma-tablet-portal .toma-print-scroll {
+            height: auto !important;
+            overflow: visible !important;
+            background: #ffffff !important;
+          }
+          #printable-acta-toma thead {
+            display: table-header-group !important;
+          }
+          #printable-acta-toma tr {
+            page-break-inside: avoid !important;
+          }
+          @page {
+            size: letter portrait;
+            margin: 10mm;
+          }
+        }
+      `}</style>
     </div>,
     document.body
   )

@@ -1352,9 +1352,9 @@ export class MovimientosService {
     });
     if (!bodega) throw new NotFoundException('Bodega no encontrada');
 
-    // 3. Ejecutar en transacción atómica
+    // 3. Ejecutar en transacción atómica con timeout extendido para inventarios completos
     return this.prisma.$transaction(async (tx: any) => {
-      // 3.1 Resolver DocumentoConfig AJ
+      // 3.1 Resolver DocumentoConfig priorizando AI (Ajuste de Inventario)
       let docConfig: any = null;
       if (dto.documentoId) {
         docConfig = await tx.documentoConfig.findFirst({
@@ -1366,9 +1366,19 @@ export class MovimientosService {
           where: {
             empresaId,
             tipoOperacion: 'INVENTARIO',
+            OR: [{ prefijo: 'AI' }, { sigla: 'AI' }],
+            estado: 'ACTIVO',
+            deletedAt: null,
+          },
+          orderBy: [{ id: 'asc' }],
+        });
+      }
+      if (!docConfig) {
+        docConfig = await tx.documentoConfig.findFirst({
+          where: {
+            empresaId,
+            tipoOperacion: 'INVENTARIO',
             OR: [
-              { prefijo: 'AI' },
-              { sigla: 'AI' },
               { prefijo: 'AJ' },
               { sigla: 'AJ' },
               { nombre: { contains: 'Ajuste', mode: 'insensitive' } },
@@ -1382,13 +1392,29 @@ export class MovimientosService {
 
       let numeroDocumentoBase = '';
       let documentoConfigId: number | null = null;
+      const docRefTipo = (docConfig?.sigla || docConfig?.prefijo || 'AI').toUpperCase();
       if (docConfig) {
-        numeroDocumentoBase = `${docConfig.prefijo}-${docConfig.consecutivoSiguiente}`;
+        let consecutivo = docConfig.consecutivoSiguiente;
+        while (
+          await tx.movimientoInventario.findFirst({
+            where: {
+              empresaId,
+              OR: [
+                { numero: `${docConfig.prefijo}-${consecutivo}` },
+                { numero: { startsWith: `${docConfig.prefijo}-${consecutivo}-` } },
+                { referenciaId: `${docConfig.prefijo}-${consecutivo}` },
+              ],
+            },
+          })
+        ) {
+          consecutivo++;
+        }
+        numeroDocumentoBase = `${docConfig.prefijo}-${consecutivo}`;
         documentoConfigId = docConfig.id;
-        // Incrementar el consecutivo del documento una sola vez para la sesión de toma física
+        // Incrementar el consecutivo del documento una sola vez para toda la toma física
         await tx.documentoConfig.update({
           where: { id: docConfig.id },
-          data: { consecutivoSiguiente: { increment: 1 } },
+          data: { consecutivoSiguiente: consecutivo + 1 },
         });
       } else {
         numeroDocumentoBase = `AI-${Date.now().toString().slice(-6)}`;
@@ -1442,6 +1468,7 @@ export class MovimientosService {
               }
 
               const tipoMov = dif >= 0 ? 'AJUSTE_POSITIVO' : 'AJUSTE_NEGATIVO';
+              const cantAbs = Math.abs(dif);
               const mov = await tx.movimientoInventario.create({
                 data: {
                   numero: `${numMov}-V${variante.id}`,
@@ -1449,16 +1476,17 @@ export class MovimientosService {
                   tipo: tipoMov,
                   concepto: 'AJUSTE_TOMA_FISICA',
                   productoId: item.productoId,
-                  bodegaDestinoId: dto.bodegaId,
-                  cantidad: dif,
+                  bodegaOrigenId: dif < 0 ? dto.bodegaId : null,
+                  bodegaDestinoId: dif >= 0 ? dto.bodegaId : null,
+                  cantidad: cantAbs,
                   costoUnitario: cpp,
-                  costoTotal: Math.abs(dif) * cpp,
+                  costoTotal: cantAbs * cpp,
                   saldoCantidad: nuevoStockNum,
                   saldoCostoTotal: nuevoStockNum * cpp,
                   saldoCpp: cpp,
                   usuarioId,
                   referenciaId: numeroDocumentoBase,
-                  referenciaTipo: 'AJ',
+                  referenciaTipo: docRefTipo,
                   documentoConfigId,
                   notas: `Ajuste Toma Física Tablet [${numeroDocumentoBase}]. Variante: ${variante.nombre} (${variante.sku}). Anterior: ${cantActualVar} -> Físico: ${nuevoStockNum}. Motivo: ${dto.motivo}`,
                 },
@@ -1493,6 +1521,7 @@ export class MovimientosService {
             });
 
             const tipoMov = dif >= 0 ? 'AJUSTE_POSITIVO' : 'AJUSTE_NEGATIVO';
+            const cantAbs = Math.abs(dif);
             const mov = await tx.movimientoInventario.create({
               data: {
                 numero: numMov,
@@ -1500,16 +1529,17 @@ export class MovimientosService {
                 tipo: tipoMov,
                 concepto: 'AJUSTE_TOMA_FISICA',
                 productoId: item.productoId,
-                bodegaDestinoId: dto.bodegaId,
-                cantidad: dif,
+                bodegaOrigenId: dif < 0 ? dto.bodegaId : null,
+                bodegaDestinoId: dif >= 0 ? dto.bodegaId : null,
+                cantidad: cantAbs,
                 costoUnitario: cpp,
-                costoTotal: Math.abs(dif) * cpp,
+                costoTotal: cantAbs * cpp,
                 saldoCantidad: nuevoStock,
                 saldoCostoTotal: nuevoStock * cpp,
                 saldoCpp: cpp,
                 usuarioId,
                 referenciaId: numeroDocumentoBase,
-                referenciaTipo: 'AJ',
+                referenciaTipo: docRefTipo,
                 documentoConfigId,
                 notas: `Ajuste Toma Física Tablet [${numeroDocumentoBase}]: Saldo anterior ${cantActual} -> Físico contado ${nuevoStock}. Motivo: ${dto.motivo}`,
               },
@@ -1545,7 +1575,7 @@ export class MovimientosService {
         itemsAjustados,
         totalDiferenciaUnidades,
       };
-    });
+    }, { timeout: 120000, maxWait: 15000 });
   }
 
   // ── Traslado ──────────────────────────────────────────────────────────────
