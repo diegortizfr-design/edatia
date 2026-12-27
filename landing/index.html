@@ -2626,6 +2626,363 @@
                 text-align: center;
             }
         }
+
+        /* -------------------------------------------------- */
+        /* SECCIÓN 2: EDATIA POR DENTRO (SHOWCASE INTERFAZ)   */
+        /* -------------------------------------------------- */
+        .inside-erp-section {
+            position: relative;
+            background: linear-gradient(180deg, #ffffff 0%, #f8faff 55%, #ffffff 100%);
+            padding: 6rem 2rem;
+            overflow: hidden;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .inside-erp-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #2563eb, #8b5cf6, #06b6d4, #2563eb);
+        }
+
+        .inside-erp-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 2;
+        }
+
+        .inside-erp-section .section-header {
+            margin-bottom: 3rem;
+        }
+
+        .inside-erp-title-accent {
+            background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .erp-showcase-stage {
+            position: relative;
+            max-width: 1120px;
+            margin: 0 auto 2.8rem auto;
+        }
+
+        .erp-showcase-glow {
+            position: absolute;
+            inset: -18px;
+            background: radial-gradient(circle at 25% 20%, rgba(139, 92, 246, 0.22), transparent 55%),
+                        radial-gradient(circle at 80% 80%, rgba(37, 99, 235, 0.20), transparent 55%);
+            filter: blur(36px);
+            border-radius: 32px;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .erp-browser-frame {
+            position: relative;
+            z-index: 1;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 28px 70px rgba(15, 23, 42, 0.14), 0 6px 20px rgba(99, 102, 241, 0.08);
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease;
+        }
+
+        .erp-browser-frame:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 34px 80px rgba(15, 23, 42, 0.18), 0 10px 28px rgba(139, 92, 246, 0.16);
+        }
+
+        .erp-browser-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.75rem 1.15rem;
+            background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .erp-window-dots {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            flex-shrink: 0;
+        }
+
+        .erp-window-dots span {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            display: block;
+        }
+
+        .erp-window-dots span:nth-child(1) { background: #f87171; }
+        .erp-window-dots span:nth-child(2) { background: #fbbf24; }
+        .erp-window-dots span:nth-child(3) { background: #34d399; }
+
+        .erp-url-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 999px;
+            padding: 0.28rem 1rem;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #475569;
+            max-width: 340px;
+            width: 100%;
+            justify-content: center;
+        }
+
+        .erp-url-pill i {
+            color: #10b981;
+            font-size: 0.72rem;
+        }
+
+        .erp-cloud-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #4f46e5;
+            background: #eef2ff;
+            border: 1px solid #c7d2fe;
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .erp-cloud-pill .live-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+        }
+
+        .erp-screen-wrapper {
+            position: relative;
+            background: #f8fafc;
+            cursor: zoom-in;
+            overflow: hidden;
+        }
+
+        .erp-screen-wrapper img {
+            width: 100%;
+            height: auto;
+            display: block;
+            transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .erp-screen-wrapper:hover img {
+            transform: scale(1.01);
+        }
+
+        .erp-zoom-badge {
+            position: absolute;
+            bottom: 16px;
+            right: 16px;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 0.5rem 0.95rem;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(8px);
+            color: #ffffff;
+            font-size: 0.76rem;
+            font-weight: 600;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+            transition: all 0.25s ease;
+        }
+
+        .erp-screen-wrapper:hover .erp-zoom-badge {
+            background: #4f46e5;
+            transform: translateY(-2px);
+        }
+
+        .inside-highlights-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.15rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .inside-highlight-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 1.25rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.9rem;
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+            transition: var(--transition);
+        }
+
+        .inside-highlight-card:hover {
+            border-color: #c4b5fd;
+            transform: translateY(-3px);
+            box-shadow: 0 14px 30px rgba(139, 92, 246, 0.10);
+        }
+
+        .inside-highlight-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 11px;
+            background: #f5f3ff;
+            border: 1px solid #ddd6fe;
+            color: #7c3aed;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+
+        .inside-highlight-card h4 {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 0.25rem;
+        }
+
+        .inside-highlight-card p {
+            font-size: 0.8rem;
+            color: #64748b;
+            line-height: 1.45;
+        }
+
+        .inside-cta-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .btn-inside-secondary {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0.72rem 1.45rem;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #0f172a;
+            text-decoration: none;
+            font-size: 0.88rem;
+            font-weight: 700;
+            transition: var(--transition);
+        }
+
+        .btn-inside-secondary:hover {
+            border-color: #8b5cf6;
+            color: #7c3aed;
+            background: #f5f3ff;
+            transform: translateY(-2px);
+        }
+
+        /* Lightbox para ampliar captura del ERP */
+        .erp-lightbox {
+            position: fixed;
+            inset: 0;
+            z-index: 3000;
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+
+        .erp-lightbox.active {
+            display: flex;
+        }
+
+        .erp-lightbox-content {
+            position: relative;
+            max-width: 94vw;
+            max-height: 90vh;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: #ffffff;
+        }
+
+        .erp-lightbox-content img {
+            display: block;
+            max-width: 94vw;
+            max-height: 88vh;
+            width: auto;
+            height: auto;
+        }
+
+        .erp-lightbox-close {
+            position: fixed;
+            top: 20px;
+            right: 24px;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(15, 23, 42, 0.85);
+            color: #ffffff;
+            font-size: 1.15rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            z-index: 3005;
+        }
+
+        .erp-lightbox-close:hover {
+            background: #4f46e5;
+            transform: scale(1.06);
+        }
+
+        @media (max-width: 1024px) {
+            .inside-highlights-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 640px) {
+            .inside-erp-section {
+                padding: 4rem 1.25rem;
+            }
+            .inside-erp-section .section-title {
+                font-size: 2rem;
+            }
+            .inside-highlights-grid {
+                grid-template-columns: 1fr;
+            }
+            .erp-cloud-pill {
+                display: none;
+            }
+            .erp-browser-bar {
+                padding: 0.6rem 0.85rem;
+            }
+            .erp-zoom-badge {
+                bottom: 10px;
+                right: 10px;
+                font-size: 0.7rem;
+                padding: 0.4rem 0.75rem;
+            }
+        }
     </style>
 </head>
 
@@ -2932,6 +3289,101 @@
             </a>
         </div>
     </section>
+
+    <!-- ================================================== -->
+    <!-- SECCIÓN 2: CONOCE EDATIA POR DENTRO (INTERFAZ ERP) -->
+    <!-- ================================================== -->
+    <section id="edatia-por-dentro" class="inside-erp-section">
+        <div class="inside-erp-inner">
+            <div class="section-header">
+                <span class="section-tag"><i class="fa-solid fa-desktop"></i> Edatia por dentro</span>
+                <h2 class="section-title">Conoce la interfaz real de <span class="inside-erp-title-accent">Edatia ERP</span></h2>
+                <p class="section-desc">
+                    Moderna, rápida y pensada para el día a día. Centraliza Punto de Venta (POS), facturación, inventarios, cartera, contabilidad, reportes y tu tienda digital en una sola pantalla.
+                </p>
+            </div>
+
+            <div class="erp-showcase-stage">
+                <div class="erp-showcase-glow"></div>
+                <div class="erp-browser-frame">
+                    <div class="erp-browser-bar">
+                        <div class="erp-window-dots" aria-hidden="true">
+                            <span></span><span></span><span></span>
+                        </div>
+                        <div class="erp-url-pill">
+                            <i class="fa-solid fa-lock"></i>
+                            <span>https://erp.edatia.com</span>
+                        </div>
+                        <div class="erp-cloud-pill">
+                            <span class="live-dot"></span>
+                            100% en la nube
+                        </div>
+                    </div>
+
+                    <div class="erp-screen-wrapper" onclick="openErpLightbox()" role="button" tabindex="0" aria-label="Ampliar vista previa de Edatia ERP" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openErpLightbox();}">
+                        <img
+                            src="assets/edatia-por-dentro.png"
+                            alt="Panel principal de Edatia ERP por dentro: accesos rápidos a Punto de Venta POS, Crear Factura, Inventario, Contabilidad, Módulo Digital y Reportes"
+                            loading="lazy"
+                        >
+                        <span class="erp-zoom-badge">
+                            <i class="fa-solid fa-magnifying-glass-plus"></i> Ver pantalla completa
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="inside-highlights-grid">
+                <div class="inside-highlight-card">
+                    <div class="inside-highlight-icon"><i class="fa-solid fa-bolt"></i></div>
+                    <div>
+                        <h4>Accesos en 1 clic</h4>
+                        <p>Abre POS, crea facturas, consulta inventario, contabilidad o pedidos web directo desde el inicio.</p>
+                    </div>
+                </div>
+                <div class="inside-highlight-card">
+                    <div class="inside-highlight-icon"><i class="fa-solid fa-layer-group"></i></div>
+                    <div>
+                        <h4>Menú modular claro</h4>
+                        <p>Configuración, Operaciones, Análisis de Reportes y Finanzas organizados según los módulos activos.</p>
+                    </div>
+                </div>
+                <div class="inside-highlight-card">
+                    <div class="inside-highlight-icon"><i class="fa-solid fa-shield-halved"></i></div>
+                    <div>
+                        <h4>Roles y trazabilidad</h4>
+                        <p>Cada usuario ve únicamente los módulos permitidos con control de auditoría y permisos.</p>
+                    </div>
+                </div>
+                <div class="inside-highlight-card">
+                    <div class="inside-highlight-icon"><i class="fa-solid fa-cloud"></i></div>
+                    <div>
+                        <h4>Desde cualquier equipo</h4>
+                        <p>Funciona en computador, tablet o celular sin instalaciones ni servidores locales costosos.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="inside-cta-row">
+                <button type="button" onclick="openDemoModal()" class="btn-cta">
+                    Solicitar demostración guiada <i class="fa-solid fa-arrow-right"></i>
+                </button>
+                <a href="#modulos" class="btn-inside-secondary">
+                    Explorar módulos <i class="fa-solid fa-cubes"></i>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- LIGHTBOX AMPLIAR CAPTURA EDATIA POR DENTRO -->
+    <div id="erp-lightbox" class="erp-lightbox" onclick="if(event.target===this) closeErpLightbox();" role="dialog" aria-modal="true" aria-label="Vista ampliada de Edatia ERP">
+        <button type="button" class="erp-lightbox-close" onclick="closeErpLightbox()" aria-label="Cerrar vista ampliada">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+        <div class="erp-lightbox-content">
+            <img src="assets/edatia-por-dentro.png" alt="Edatia ERP por dentro — vista ampliada">
+        </div>
+    </div>
 
     <!-- ================================================== -->
     <!-- SECCIÓN MÓDULOS DEL SOFTWARE (PRODUCTOS)          -->
@@ -3553,6 +4005,28 @@
         function closeDemoModal() {
             document.getElementById('demo-modal').classList.remove('active');
         }
+
+        function openErpLightbox() {
+            const lb = document.getElementById('erp-lightbox');
+            if (lb) {
+                lb.classList.add('active');
+                document.body.style.overflow = 'hidden';
+            }
+        }
+
+        function closeErpLightbox() {
+            const lb = document.getElementById('erp-lightbox');
+            if (lb) {
+                lb.classList.remove('active');
+                document.body.style.overflow = '';
+            }
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                closeErpLightbox();
+            }
+        });
 
         function handleDemoSubmit(e) {
             e.preventDefault();
