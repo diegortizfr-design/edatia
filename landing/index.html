@@ -17,7 +17,6 @@
     <!-- Google Fonts & FontAwesome -->
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='20' y='50' width='8' height='30' rx='4' fill='%238b5cf6'/%3E%3Crect x='40' y='30' width='8' height='50' rx='4' fill='%238b5cf6'/%3E%3Crect x='60' y='45' width='8' height='35' rx='4' fill='%238b5cf6'/%3E%3Crect x='80' y='20' width='8' height='60' rx='4' fill='%238b5cf6'/%3E%3Ccircle cx='24' cy='45' r='3' fill='%23a855f7'/%3E%3Ccircle cx='44' cy='25' r='3' fill='%23a855f7'/%3E%3Ccircle cx='64' cy='40' r='3' fill='%23a855f7'/%3E%3Ccircle cx='84' cy='15' r='3' fill='%23a855f7'/%3E%3Cpath d='M24 45L44 25L64 40L84 15' stroke='%23a855f7' stroke-width='3'/%3E%3C/svg%3E">
 
     <style>
@@ -1576,322 +1575,570 @@
             text-decoration: underline;
         }
 
-        /* PLANES Y PRECIOS ESTILO EDATIA CON OVERLAPPING CIRCLE BADGES */
+        /* -------------------------------------------------- */
+        /* PLANES Y PRECIOS EDATIA (3 PLANES + SWITCH IA)     */
+        /* -------------------------------------------------- */
         .pricing-section {
             padding: 5rem 2rem;
-            background: #fafbfd;
+            background: linear-gradient(180deg, #fafbfd 0%, #f1f5f9 100%);
             position: relative;
+            scroll-margin-top: 74px;
         }
 
-        .pricing-top-bar {
-            max-width: 1280px;
-            margin: 2rem auto 3rem auto;
+        .pricing-section .section-header {
+            margin-bottom: 2.25rem;
+        }
+
+        .pricing-controls-bar {
+            max-width: 920px;
+            margin: 0 auto 2.75rem auto;
             display: flex;
             align-items: center;
-            justify-content: space-between;
+            justify-content: center;
             background: #ffffff;
-            padding: 0.85rem 2rem;
-            border-radius: 50px;
+            padding: 0.75rem 1.25rem;
+            border-radius: 20px;
             border: 1px solid #e2e8f0;
-            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
-            gap: 1.5rem;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+            gap: 1.25rem;
             flex-wrap: wrap;
-        }
-
-        .pricing-extra-info {
-            font-size: 0.86rem;
-            color: #475569;
-            display: flex;
-            align-items: center;
-            gap: 0.8rem;
-            flex-wrap: wrap;
-        }
-
-        .pib-divider {
-            color: #cbd5e1;
-            font-weight: bold;
-        }
-
-        .pib-link {
-            color: #0284c7;
-            font-weight: 700;
-            text-decoration: none;
-            transition: all 0.2s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-        }
-
-        .pib-link:hover {
-            color: #2563eb;
-            text-decoration: underline;
         }
 
         .pricing-billing-toggle {
             background: #f1f5f9;
             padding: 4px;
-            border-radius: 30px;
-            display: flex;
+            border-radius: 999px;
+            display: inline-flex;
             align-items: center;
             gap: 4px;
         }
 
         .pricing-toggle-btn {
-            padding: 0.5rem 1.2rem;
-            border-radius: 25px;
+            padding: 0.55rem 1.25rem;
+            border-radius: 999px;
             border: none;
-            font-size: 0.85rem;
+            font-size: 0.86rem;
             font-weight: 700;
             cursor: pointer;
             transition: all 0.25s ease;
-            color: #64748b;
+            color: #475569;
             background: transparent;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
         }
 
         .pricing-toggle-btn.active {
-            background: linear-gradient(135deg, #8b5cf6 0%, #2563eb 100%);
+            background: linear-gradient(135deg, #7c3aed 0%, #2563eb 100%);
             color: #ffffff;
-            box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+            box-shadow: 0 6px 16px rgba(124, 58, 237, 0.3);
         }
 
         .discount-badge {
-            background: #22c55e;
+            background: #10b981;
             color: #ffffff;
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             font-weight: 800;
             padding: 2px 8px;
-            border-radius: 10px;
-            margin-left: 4px;
+            border-radius: 999px;
         }
 
-        /* PRICING SWIPER CAROUSEL */
-        .pricing-swiper {
-            max-width: 1350px;
-            margin: 0 auto;
-            padding-top: 65px !important;
-            padding-bottom: 50px !important;
-            padding-left: 15px !important;
-            padding-right: 15px !important;
+        .pricing-controls-divider {
+            width: 1px;
+            height: 28px;
+            background: #e2e8f0;
+        }
+
+        .pricing-ai-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.7rem;
+            padding: 0.45rem 1rem;
+            border-radius: 999px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.25s ease;
+        }
+
+        .pricing-ai-toggle:hover {
+            border-color: #c4b5fd;
+            background: #f5f3ff;
+        }
+
+        .pricing-ai-toggle.is-on {
+            border-color: #8b5cf6;
+            background: linear-gradient(135deg, #f5f3ff 0%, #eff6ff 100%);
+            box-shadow: 0 6px 18px rgba(139, 92, 246, 0.16);
+        }
+
+        .pricing-ai-switch {
+            width: 42px;
+            height: 24px;
+            border-radius: 999px;
+            background: #cbd5e1;
             position: relative;
-            overflow: visible !important;
+            transition: background 0.25s ease;
+            flex-shrink: 0;
         }
 
-        .pricing-swiper .swiper-wrapper {
+        .pricing-ai-switch::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 2px 5px rgba(15, 23, 42, 0.2);
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .pricing-ai-toggle.is-on .pricing-ai-switch {
+            background: linear-gradient(135deg, #7c3aed 0%, #2563eb 100%);
+        }
+
+        .pricing-ai-toggle.is-on .pricing-ai-switch::after {
+            transform: translateX(18px);
+        }
+
+        .pricing-ai-label {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: #1e293b;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .pricing-ai-label i {
+            color: #7c3aed;
+        }
+
+        .pricing-ai-rates {
+            font-size: 0.7rem;
+            font-weight: 800;
+            color: #6d28d9;
+            background: #ede9fe;
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        /* GRILLA FIJA DE 3 PLANES */
+        .pricing-grid-3 {
+            max-width: 1220px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1.6rem;
             align-items: stretch;
         }
 
-        .pricing-swiper .swiper-slide {
-            height: auto;
-            display: flex;
-            box-sizing: border-box;
-        }
-
-        .pricing-swiper .swiper-slide .edatia-price-card {
-            width: 100%;
-            margin-top: 0;
-            min-height: 100%;
-        }
-
-
-
-
-
-        .pricing-swiper .swiper-pagination-bullet-active {
-            background: #8b5cf6 !important;
-            width: 26px;
-            border-radius: 6px;
-        }
-
-        .pricing-swiper .swiper-button-next,
-        .pricing-swiper .swiper-button-prev {
-            color: #8b5cf6;
+        .plan-card {
             background: #ffffff;
-            width: 48px;
-            height: 48px;
-            border-radius: 50%;
-            box-shadow: 0 4px 15px rgba(15, 23, 42, 0.12);
             border: 1px solid #cbd5e1;
-            top: 50%;
-            z-index: 25;
-        }
-
-        .pricing-swiper .swiper-button-prev {
-            left: -20px;
-        }
-        .pricing-swiper .swiper-button-next {
-            right: -20px;
-        }
-
-        @media (max-width: 1400px) {
-            .pricing-swiper .swiper-button-prev { left: 5px; }
-            .pricing-swiper .swiper-button-next { right: 5px; }
-        }
-
-        .pricing-swiper .swiper-button-next::after,
-        .pricing-swiper .swiper-button-prev::after {
-            font-size: 1.1rem;
-            font-weight: bold;
-        }
-
-        .pricing-swiper .swiper-button-next:hover,
-        .pricing-swiper .swiper-button-prev:hover {
-            background: linear-gradient(135deg, #a855f7 0%, #2563eb 100%);
-            color: #ffffff;
-            border-color: transparent;
-        }
-
-        .edatia-price-card {
-            background: #ffffff;
             border-radius: 24px;
-            border: 1px solid #cbd5e1;
-            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
-            overflow: visible !important;
+            box-shadow: 0 12px 35px rgba(15, 23, 42, 0.06);
             display: flex;
             flex-direction: column;
             position: relative;
-            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-            margin-top: 50px;
+            overflow: hidden;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease, border-color 0.3s ease;
         }
 
-        .edatia-price-card:hover {
-            transform: translateY(-8px);
-            box-shadow: 0 20px 45px rgba(139, 92, 246, 0.2);
-            border-color: #8b5cf6;
+        .plan-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 22px 50px rgba(15, 23, 42, 0.11);
+            border-color: #94a3b8;
         }
 
-        /* OVERLAPPING CIRCLE PRICE BADGE */
-        .circle-price-badge {
-            position: absolute;
-            top: -45px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 95px;
-            height: 95px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #8b5cf6 0%, #2563eb 100%);
+        .plan-card.plan-popular {
+            border: 2px solid #7c3aed;
+            box-shadow: 0 22px 55px rgba(124, 58, 237, 0.16);
+        }
+
+        .plan-card.plan-popular:hover {
+            border-color: #6d28d9;
+            box-shadow: 0 28px 65px rgba(124, 58, 237, 0.22);
+        }
+
+        .plan-card.plan-enterprise {
+            border-color: #334155;
+            box-shadow: 0 18px 45px rgba(15, 23, 42, 0.12);
+        }
+
+        .plan-card.ai-active {
+            box-shadow: 0 22px 55px rgba(124, 58, 237, 0.2);
+        }
+
+        .plan-card-head {
+            padding: 1.75rem 1.75rem 1.4rem 1.75rem;
+            border-bottom: 1px solid #f1f5f9;
+            position: relative;
+        }
+
+        .plan-popular .plan-card-head {
+            background: linear-gradient(180deg, #f5f3ff 0%, #ffffff 100%);
+        }
+
+        .plan-enterprise .plan-card-head {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #172554 100%);
+            border-bottom-color: rgba(255, 255, 255, 0.08);
+        }
+
+        .plan-badges-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .plan-tier-badge {
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            padding: 0.28rem 0.75rem;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .badge-emprendedor {
+            background: #ecfdf5;
+            color: #047857;
+            border: 1px solid #a7f3d0;
+        }
+
+        .badge-pymes {
+            background: linear-gradient(135deg, #7c3aed 0%, #2563eb 100%);
             color: #ffffff;
+        }
+
+        .badge-comercio {
+            background: rgba(56, 189, 248, 0.16);
+            color: #7dd3fc;
+            border: 1px solid rgba(125, 211, 252, 0.3);
+        }
+
+        .plan-free-pill {
+            font-size: 0.7rem;
+            font-weight: 800;
+            color: #047857;
+            background: #d1fae5;
+            padding: 0.24rem 0.65rem;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .plan-enterprise .plan-free-pill {
+            background: rgba(16, 185, 129, 0.2);
+            color: #6ee7b7;
+            border: 1px solid rgba(110, 231, 183, 0.3);
+        }
+
+        .plan-card-head h3 {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: #0f172a;
+            margin-bottom: 0.3rem;
+        }
+
+        .plan-enterprise .plan-card-head h3 {
+            color: #ffffff;
+        }
+
+        .plan-subtitle {
+            font-size: 0.84rem;
+            color: #64748b;
+            line-height: 1.45;
+            margin-bottom: 1.2rem;
+            min-height: 2.5em;
+        }
+
+        .plan-enterprise .plan-subtitle {
+            color: #cbd5e1;
+        }
+
+        .plan-price-block {
             display: flex;
             flex-direction: column;
+            gap: 0.3rem;
+        }
+
+        .plan-old-price {
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: #94a3b8;
+            text-decoration: line-through;
+            min-height: 1.25em;
+        }
+
+        .plan-price-line {
+            display: flex;
+            align-items: baseline;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .plan-price-amount {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2.35rem;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1;
+            letter-spacing: -1px;
+        }
+
+        .plan-enterprise .plan-price-amount {
+            color: #ffffff;
+        }
+
+        .plan-price-unit {
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: #64748b;
+        }
+
+        .plan-enterprise .plan-price-unit {
+            color: #94a3b8;
+        }
+
+        .plan-price-note {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #059669;
+            margin-top: 0.15rem;
+            min-height: 1.3em;
+        }
+
+        .plan-enterprise .plan-price-note {
+            color: #6ee7b7;
+        }
+
+        .plan-card-body {
+            padding: 1.4rem 1.75rem 1.75rem 1.75rem;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            gap: 1.15rem;
+        }
+
+        .plan-capacity-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.45rem;
+        }
+
+        .plan-cap-chip {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 0.55rem 0.35rem;
+            text-align: center;
+        }
+
+        .plan-cap-chip strong {
+            display: block;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.92rem;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.15;
+        }
+
+        .plan-cap-chip span {
+            display: block;
+            font-size: 0.68rem;
+            font-weight: 600;
+            color: #64748b;
+            margin-top: 2px;
+        }
+
+        .plan-features-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.62rem;
+            flex: 1;
+        }
+
+        .plan-features-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.65rem;
+            font-size: 0.86rem;
+            color: #334155;
+            line-height: 1.4;
+        }
+
+        .plan-features-list li i {
+            margin-top: 3px;
+            font-size: 0.82rem;
+            color: #10b981;
+            flex-shrink: 0;
+        }
+
+        .plan-features-list li.plan-feat-highlight {
+            color: #0f172a;
+            font-weight: 600;
+        }
+
+        .plan-features-list li.plan-feat-highlight i {
+            color: #7c3aed;
+        }
+
+        .plan-features-list li small {
+            display: block;
+            font-size: 0.74rem;
+            color: #64748b;
+            font-weight: 500;
+            margin-top: 1px;
+        }
+
+        .plan-meta-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 0.85rem 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            font-size: 0.8rem;
+            color: #475569;
+        }
+
+        .plan-meta-line {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+
+        .plan-meta-line strong {
+            color: #0f172a;
+            font-weight: 700;
+            text-align: right;
+        }
+
+        .plan-meta-line .meta-free {
+            color: #059669;
+            font-weight: 800;
+        }
+
+        .plan-meta-line .meta-strike {
+            color: #94a3b8;
+            text-decoration: line-through;
+            font-weight: 600;
+            margin-right: 4px;
+        }
+
+        .plan-meta-line .meta-discount {
+            color: #059669;
+            font-weight: 800;
+        }
+
+        .plan-ai-status {
+            border-radius: 12px;
+            padding: 0.62rem 0.9rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            background: #f8fafc;
+            border: 1px dashed #cbd5e1;
+            color: #475569;
+            transition: all 0.25s ease;
+        }
+
+        .plan-ai-status i {
+            color: #8b5cf6;
+        }
+
+        .plan-card.ai-active .plan-ai-status {
+            background: linear-gradient(135deg, #f5f3ff 0%, #eff6ff 100%);
+            border: 1px solid #8b5cf6;
+            color: #5b21b6;
+            font-weight: 700;
+        }
+
+        .btn-plan-cta {
+            width: 100%;
+            padding: 0.9rem 1.25rem;
+            border-radius: 13px;
+            font-size: 0.9rem;
+            font-weight: 800;
+            text-decoration: none;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 8px 25px rgba(139, 92, 246, 0.4);
-            border: 4px solid #ffffff;
-            z-index: 20;
-            text-align: center;
+            gap: 9px;
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+            cursor: pointer;
+            margin-top: 0.25rem;
         }
 
-        .circle-price-badge .amount {
-            font-size: 0.95rem;
-            font-weight: 800;
-            line-height: 1.1;
-        }
-
-        .circle-price-badge .unit {
-            font-size: 0.65rem;
-            font-weight: 600;
-            opacity: 0.9;
-        }
-
-        .card-header-banner {
-            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-            color: #ffffff;
-            padding: 3.5rem 1rem 1.5rem 1rem;
-            text-align: center;
-            border-top-left-radius: 23px;
-            border-top-right-radius: 23px;
-        }
-
-        .card-header-banner h3 {
-            font-size: 1.4rem;
-            font-weight: 800;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            color: #ffffff;
-        }
-
-        .card-body-content {
-            padding: 2rem 1.5rem;
-            display: flex;
-            flex-direction: column;
-            gap: 1.2rem;
-            text-align: center;
-            flex-grow: 1;
+        .btn-plan-cta-outline {
             background: #ffffff;
-            border-bottom-left-radius: 23px;
-            border-bottom-right-radius: 23px;
+            color: #0f172a;
+            border: 2px solid #cbd5e1;
         }
 
-        .card-feature-item {
-            font-size: 0.88rem;
-            font-weight: 700;
-            color: #334155;
-            padding-bottom: 0.8rem;
-            border-bottom: 1px dashed #e2e8f0;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
+        .btn-plan-cta-outline:hover {
+            border-color: #7c3aed;
+            color: #7c3aed;
+            background: #f5f3ff;
+            transform: translateY(-2px);
         }
 
-        .card-feature-item.highlight-text {
-            color: #8b5cf6;
-            font-weight: 800;
+        .btn-plan-cta-primary {
+            background: linear-gradient(135deg, #7c3aed 0%, #2563eb 100%);
+            color: #ffffff;
+            border: none;
+            box-shadow: 0 10px 25px rgba(124, 58, 237, 0.35);
         }
 
-        .card-feature-item:last-child {
-            border-bottom: none;
+        .btn-plan-cta-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 32px rgba(124, 58, 237, 0.45);
+            filter: brightness(1.05);
         }
 
-        /* ESTILOS DE BOTONES DE PLANES */
-        .btn-plan {
-            width: 100% !important;
-            padding: 0.9rem 1.4rem !important;
-            border-radius: 14px !important;
-            font-size: 0.92rem !important;
-            font-weight: 700 !important;
-            cursor: pointer !important;
-            transition: all 0.25s ease !important;
-            display: inline-flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            gap: 8px !important;
-            margin-top: auto !important;
-            text-decoration: none !important;
-            box-sizing: border-box !important;
+        .btn-plan-cta-dark {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            color: #ffffff;
+            border: none;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.28);
         }
 
-        .btn-plan-outline {
-            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%) !important;
-            color: #0f172a !important;
-            border: 2px solid #cbd5e1 !important;
-            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05) !important;
+        .btn-plan-cta-dark:hover {
+            transform: translateY(-2px);
+            background: linear-gradient(135deg, #1e1b4b 0%, #2563eb 100%);
+            box-shadow: 0 14px 32px rgba(37, 99, 235, 0.35);
         }
 
-        .btn-plan-outline:hover {
-            border-color: #8b5cf6 !important;
-            color: #8b5cf6 !important;
-            background: #f5f3ff !important;
-            transform: translateY(-2px) !important;
-            box-shadow: 0 6px 20px rgba(139, 92, 246, 0.2) !important;
+        .pricing-footnote {
+            max-width: 900px;
+            margin: 2rem auto 0 auto;
+            text-align: center;
+            font-size: 0.82rem;
+            color: #64748b;
+            line-height: 1.6;
         }
-
-        .btn-plan-primary {
-            background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%) !important;
-            color: #ffffff !important;
-            border: none !important;
-            box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4) !important;
-        }
-
-        .btn-plan-primary:hover {
-            background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%) !important;
-            box-shadow: 0 8px 25px rgba(139, 92, 246, 0.5) !important;
-            transform: translateY(-2px) !important;
-        }
-
-        /* (pro-card eliminado - Plan Mi Negocio igual a los demas) */
 
         /* BOTTOM CTA BANNER */
         .pricing-cta-banner {
             max-width: 700px;
-            margin: 3.5rem auto 0 auto;
+            margin: 2.25rem auto 0 auto;
             text-align: center;
         }
 
@@ -1899,8 +2146,8 @@
             background: linear-gradient(135deg, #2563eb 0%, #8b5cf6 100%);
             color: #ffffff;
             font-weight: 800;
-            font-size: 1.05rem;
-            padding: 1rem 2.2rem;
+            font-size: 1rem;
+            padding: 0.95rem 2.1rem;
             border-radius: 50px;
             text-decoration: none;
             display: inline-flex;
@@ -1908,6 +2155,39 @@
             gap: 12px;
             box-shadow: 0 8px 25px rgba(37, 99, 235, 0.35);
             transition: all 0.25s ease;
+        }
+
+        @media (max-width: 1024px) {
+            .pricing-grid-3 {
+                grid-template-columns: 1fr;
+                max-width: 540px;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .pricing-section {
+                padding: 3.75rem 1.15rem;
+            }
+            .pricing-controls-bar {
+                padding: 0.85rem;
+                gap: 0.85rem;
+            }
+            .pricing-controls-divider {
+                display: none;
+            }
+            .pricing-ai-toggle {
+                width: 100%;
+                justify-content: center;
+                flex-wrap: wrap;
+            }
+            .plan-card-head,
+            .plan-card-body {
+                padding-left: 1.35rem;
+                padding-right: 1.35rem;
+            }
+            .plan-price-amount {
+                font-size: 2.05rem;
+            }
         }
 
         .btn-whatsapp-banner:hover {
@@ -4065,145 +4345,215 @@
     <!-- ================================================== -->
     <section id="planes" class="pricing-section">
         <div class="section-header">
-            <span class="section-tag"><i class="fa-solid fa-tags mr-1"></i> Planes & Precios</span>
+            <span class="section-tag"><i class="fa-solid fa-tags mr-1"></i> Planes &amp; Precios</span>
             <h2 class="section-title">Elige el plan ideal para tu negocio</h2>
-            <p class="section-desc">Soluciones escalables para empresas en Colombia con facturación electrónica, punto de venta y control total en la nube.</p>
+            <p class="section-desc">Todos los planes incluyen tu primer mes gratis y contrato de 1 a 2 años. Activa el plan anual con 20% de descuento o suma Inteligencia Artificial cuando lo necesites.</p>
         </div>
 
-        <!-- BARRA SUPERIOR UNIFICADA DE INFORMACIÓN Y TOGGLE -->
-        <div class="pricing-top-bar">
-            <!-- TEXTO DE FOLIOS Y USUARIOS ADICIONALES -->
-            <div class="pricing-extra-info">
-                <span>👥 Usuario adicional: <strong>$35.000 COP</strong></span>
-                <span class="pib-divider">•</span>
-                <a href="https://wa.me/573506659930?text=Hola%20Edatia,%20deseo%20consultar%20por%20paquetes%20adicionales%20de%20emisión%20de%20documentos%20electrónicos" target="_blank" class="pib-link">
-                    ⚡ Paquetes adicionales de emisión electrónica: <u>consulta aquí</u> <i class="fa-brands fa-whatsapp ml-1"></i>
-                </a>
+        <!-- CONTROLES INTERACTIVOS: MENSUAL/ANUAL + INTELIGENCIA ARTIFICIAL -->
+        <div class="pricing-controls-bar">
+            <div class="pricing-billing-toggle" role="group" aria-label="Periodicidad de pago">
+                <button type="button" id="btn-mensual" onclick="toggleBilling('mensual')" class="pricing-toggle-btn active">Mensual</button>
+                <button type="button" id="btn-anual" onclick="toggleBilling('anual')" class="pricing-toggle-btn">
+                    Anual <span class="discount-badge">-20%</span>
+                </button>
             </div>
 
-            <!-- CONMUTADOR MENSUAL / ANUAL -->
-            <div class="pricing-billing-toggle">
-                <button id="btn-mensual" onclick="toggleBilling('mensual')" class="pricing-toggle-btn active">Mensual</button>
-                <button id="btn-anual" onclick="toggleBilling('anual')" class="pricing-toggle-btn">Anual <span class="discount-badge">-20%</span></button>
-            </div>
+            <span class="pricing-controls-divider" aria-hidden="true"></span>
+
+            <button type="button" id="btn-ai-toggle" class="pricing-ai-toggle" onclick="toggleAIAddon()" aria-pressed="false">
+                <span class="pricing-ai-switch" aria-hidden="true"></span>
+                <span class="pricing-ai-label">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Incluir Inteligencia Artificial
+                </span>
+                <span class="pricing-ai-rates">+40% / +30% / +20%</span>
+            </button>
         </div>
 
-        <!-- CARROUSEL INTERACTIVO SWIPER DE PLANES Y PRECIOS -->
-        <div class="swiper pricing-swiper">
-            <div class="swiper-wrapper">
+        <!-- 3 PLANES PRINCIPALES LADO A LADO -->
+        <div class="pricing-grid-3">
 
-                <!-- 1. PLAN PYME -->
-                <div class="swiper-slide">
-                    <div class="edatia-price-card">
-                        <div class="circle-price-badge">
-                            <span class="amount" id="price-val-1">$59,000</span>
-                            <span class="unit" id="price-unit-1">COP / mes</span>
+            <!-- 1. PLAN EMPRENDEDOR -->
+            <article class="plan-card" id="plan-card-emprendedor">
+                <div class="plan-card-head">
+                    <div class="plan-badges-row">
+                        <span class="plan-tier-badge badge-emprendedor"><i class="fa-solid fa-seedling"></i> Más Económico</span>
+                        <span class="plan-free-pill"><i class="fa-solid fa-gift"></i> 1er mes gratis</span>
+                    </div>
+                    <h3>Plan Emprendedor</h3>
+                    <p class="plan-subtitle">Ideal para emprendedores que buscan orden y control total sin pagar de más.</p>
+
+                    <div class="plan-price-block">
+                        <span class="plan-old-price" id="plan-old-emprendedor"></span>
+                        <div class="plan-price-line">
+                            <span class="plan-price-amount" id="plan-price-emprendedor">$80.000</span>
+                            <span class="plan-price-unit" id="plan-unit-emprendedor">COP / mes</span>
                         </div>
-                        <div class="card-header-banner">
-                            <h3>PLAN PYME</h3>
-                        </div>
-                        <div class="card-body-content">
-                            <div class="card-feature-item">🏢 <strong>1 SUCURSAL / SEDE</strong></div>
-                            <div class="card-feature-item">👥 <strong>2 USUARIOS ACCESO</strong></div>
-                            <div class="card-feature-item highlight-text">📦 INVENTARIOS & POS ILIMITADO</div>
-                            <div class="card-feature-item">📊 <strong>CONTROL CAJA Y REPORTES</strong></div>
-                            <div class="card-feature-item">🎧 SOPORTE PERMANENTE</div>
-                        </div>
+                        <span class="plan-price-note" id="plan-note-emprendedor">Anual (-20%): $768.000 / año ($64.000/mes)</span>
                     </div>
                 </div>
 
-                <!-- 2. PLAN MI NEGOCIO (DESTACADO / MÁS POPULAR) -->
-                <div class="swiper-slide">
-                    <div class="edatia-price-card">
-                        <div class="circle-price-badge">
-                            <span class="amount" id="price-val-2">$110,000</span>
-                            <span class="unit" id="price-unit-2">COP / mes</span>
+                <div class="plan-card-body">
+                    <div class="plan-capacity-row">
+                        <div class="plan-cap-chip"><strong>1</strong><span>Sucursal</span></div>
+                        <div class="plan-cap-chip"><strong>1</strong><span>Caja POS</span></div>
+                        <div class="plan-cap-chip"><strong>1</strong><span>Usuario</span></div>
+                    </div>
+
+                    <ul class="plan-features-list">
+                        <li class="plan-feat-highlight"><i class="fa-solid fa-check"></i><span>Ventas y POS (1 caja)</span></li>
+                        <li class="plan-feat-highlight"><i class="fa-solid fa-check"></i><span>Inventario (1 sucursal)</span></li>
+                        <li><i class="fa-solid fa-check"></i><span>Módulo de Cartera</span></li>
+                        <li><i class="fa-solid fa-check"></i><span>Módulo de Reportes</span></li>
+                        <li><i class="fa-solid fa-check"></i><span>Primer mes gratis · Contrato de 1 a 2 años</span></li>
+                    </ul>
+
+                    <div class="plan-meta-box">
+                        <div class="plan-meta-line">
+                            <span>Integración y capacitación</span>
+                            <strong id="plan-onboard-emprendedor"><span class="meta-free">GRATIS</span></strong>
                         </div>
-                        <div class="card-header-banner">
-                            <h3>PLAN MI NEGOCIO</h3>
+                        <div class="plan-meta-line">
+                            <span>Usuario adicional</span>
+                            <strong>$30.000 / mes</strong>
                         </div>
-                        <div class="card-body-content">
-                            <div class="card-feature-item">🏢 <strong>2 SUCURSALES / SEDES</strong></div>
-                            <div class="card-feature-item">👥 <strong>4 USUARIOS ACCESO</strong></div>
-                            <div class="card-feature-item">🧾 <strong>200 DOCS ELECTRÓNICOS / MES</strong></div>
-                            <div class="card-feature-item highlight-text">📦 INVENTARIOS & POS ILIMITADO</div>
-                            <div class="card-feature-item">🎧 SOPORTE PERMANENTE VIP</div>
+                    </div>
+
+                    <div class="plan-ai-status" id="plan-ai-emprendedor">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Sin IA · Opcional con recargo del +40%</span>
+                    </div>
+
+                    <a id="plan-cta-emprendedor" href="https://wa.me/573506659930?text=Hola%20Edatia,%20me%20interesa%20el%20Plan%20Emprendedor%20(Mensual,%20sin%20IA)%20por%20%2480.000%20COP/mes." target="_blank" rel="noopener" class="btn-plan-cta btn-plan-cta-outline">
+                        <i class="fa-brands fa-whatsapp"></i> Elegir Plan Emprendedor
+                    </a>
+                </div>
+            </article>
+
+            <!-- 2. PLAN PYMES (DESTACADO / MÁS POPULAR) -->
+            <article class="plan-card plan-popular" id="plan-card-pymes">
+                <div class="plan-card-head">
+                    <div class="plan-badges-row">
+                        <span class="plan-tier-badge badge-pymes"><i class="fa-solid fa-star"></i> Más Popular</span>
+                        <span class="plan-free-pill"><i class="fa-solid fa-gift"></i> 1er mes gratis</span>
+                    </div>
+                    <h3>Plan Pymes</h3>
+                    <p class="plan-subtitle">Para negocios en crecimiento que requieren contabilidad, nómina y operación en 2 sedes.</p>
+
+                    <div class="plan-price-block">
+                        <span class="plan-old-price" id="plan-old-pymes"></span>
+                        <div class="plan-price-line">
+                            <span class="plan-price-amount" id="plan-price-pymes">$140.000</span>
+                            <span class="plan-price-unit" id="plan-unit-pymes">COP / mes</span>
                         </div>
+                        <span class="plan-price-note" id="plan-note-pymes">Anual (-20%): $1.344.000 / año ($112.000/mes)</span>
                     </div>
                 </div>
 
-                <!-- 3. PLAN EMPRESA -->
-                <div class="swiper-slide">
-                    <div class="edatia-price-card">
-                        <div class="circle-price-badge">
-                            <span class="amount" id="price-val-3">$190,000</span>
-                            <span class="unit" id="price-unit-3">COP / mes</span>
+                <div class="plan-card-body">
+                    <div class="plan-capacity-row">
+                        <div class="plan-cap-chip"><strong>2</strong><span>Sucursales</span></div>
+                        <div class="plan-cap-chip"><strong>2</strong><span>Cajas POS</span></div>
+                        <div class="plan-cap-chip"><strong>3</strong><span>Usuarios</span></div>
+                    </div>
+
+                    <ul class="plan-features-list">
+                        <li class="plan-feat-highlight"><i class="fa-solid fa-check"></i><span>Ventas y POS (2 cajas · 1 por sucursal)</span></li>
+                        <li class="plan-feat-highlight"><i class="fa-solid fa-check"></i><span>Inventario multi-sede (2 sucursales)</span></li>
+                        <li><i class="fa-solid fa-check"></i><span>Cartera y Reportes avanzados</span></li>
+                        <li class="plan-feat-highlight"><i class="fa-solid fa-check"></i><span>Contabilidad y Nómina incluidos</span></li>
+                        <li><i class="fa-solid fa-check"></i><span>Primer mes gratis · Contrato de 1 a 2 años</span></li>
+                    </ul>
+
+                    <div class="plan-meta-box">
+                        <div class="plan-meta-line">
+                            <span>Integración y capacitación</span>
+                            <strong id="plan-onboard-pymes">$250.000 <small style="display:block;font-weight:600;color:#059669;">50% OFF en plan anual</small></strong>
                         </div>
-                        <div class="card-header-banner">
-                            <h3>PLAN EMPRESA</h3>
+                        <div class="plan-meta-line">
+                            <span>Usuario adicional</span>
+                            <strong>$25.000 / mes</strong>
                         </div>
-                        <div class="card-body-content">
-                            <div class="card-feature-item">🏢 <strong>3 SUCURSALES / SEDES</strong></div>
-                            <div class="card-feature-item">👥 <strong>6 USUARIOS ACCESO</strong></div>
-                            <div class="card-feature-item">🧾 <strong>700 DOCS ELECTRÓNICOS / MES</strong></div>
-                            <div class="card-feature-item highlight-text">📦 INVENTARIOS & POS ILIMITADO</div>
-                            <div class="card-feature-item">🎧 SOPORTE PERMANENTE VIP</div>
+                    </div>
+
+                    <div class="plan-ai-status" id="plan-ai-pymes">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Sin IA · Opcional con recargo del +30%</span>
+                    </div>
+
+                    <a id="plan-cta-pymes" href="https://wa.me/573506659930?text=Hola%20Edatia,%20me%20interesa%20el%20Plan%20Pymes%20(Mensual,%20sin%20IA)%20por%20%24140.000%20COP/mes." target="_blank" rel="noopener" class="btn-plan-cta btn-plan-cta-primary">
+                        <i class="fa-brands fa-whatsapp"></i> Elegir Plan Pymes
+                    </a>
+                </div>
+            </article>
+
+            <!-- 3. PLAN GRAN COMERCIO (TODO INCLUIDO) -->
+            <article class="plan-card plan-enterprise" id="plan-card-comercio">
+                <div class="plan-card-head">
+                    <div class="plan-badges-row">
+                        <span class="plan-tier-badge badge-comercio"><i class="fa-solid fa-crown"></i> Todo Incluido</span>
+                        <span class="plan-free-pill"><i class="fa-solid fa-gift"></i> 1er mes gratis</span>
+                    </div>
+                    <h3>Plan Gran Comercio</h3>
+                    <p class="plan-subtitle">Control total multisede, todos los módulos, tienda virtual y acompañamiento prioritario.</p>
+
+                    <div class="plan-price-block">
+                        <span class="plan-old-price" id="plan-old-comercio"></span>
+                        <div class="plan-price-line">
+                            <span class="plan-price-amount" id="plan-price-comercio">$235.000</span>
+                            <span class="plan-price-unit" id="plan-unit-comercio">COP / mes</span>
                         </div>
+                        <span class="plan-price-note" id="plan-note-comercio">Anual (-20%): $2.256.000 / año ($188.000/mes)</span>
                     </div>
                 </div>
 
-                <!-- 4. PLAN PREMIUM -->
-                <div class="swiper-slide">
-                    <div class="edatia-price-card">
-                        <div class="circle-price-badge">
-                            <span class="amount" id="price-val-4">$330,000</span>
-                            <span class="unit" id="price-unit-4">COP / mes</span>
+                <div class="plan-card-body">
+                    <div class="plan-capacity-row">
+                        <div class="plan-cap-chip"><strong>4</strong><span>Sucursales</span></div>
+                        <div class="plan-cap-chip"><strong>8</strong><span>Cajas (2/sede)</span></div>
+                        <div class="plan-cap-chip"><strong>7</strong><span>Usuarios</span></div>
+                    </div>
+
+                    <ul class="plan-features-list">
+                        <li class="plan-feat-highlight"><i class="fa-solid fa-check"></i><span>Acceso a todos los módulos de Edatia ERP</span></li>
+                        <li class="plan-feat-highlight"><i class="fa-solid fa-check"></i><span>Tienda virtual bajo dominio .edatia.com<small>Si deseas dominio propio, asumes solo el costo del dominio</small></span></li>
+                        <li><i class="fa-solid fa-check"></i><span>Soporte personalizado prioritario</span></li>
+                        <li><i class="fa-solid fa-check"></i><span>Personalizaciones a medida<small>Prioridad en ajustes y desarrollos (sujeto a alcance)</small></span></li>
+                        <li><i class="fa-solid fa-check"></i><span>Primer mes gratis · Contrato de 1 a 2 años</span></li>
+                    </ul>
+
+                    <div class="plan-meta-box">
+                        <div class="plan-meta-line">
+                            <span>Integración y capacitación</span>
+                            <strong id="plan-onboard-comercio">$500.000 <small style="display:block;font-weight:600;color:#059669;">70% OFF en plan anual</small></strong>
                         </div>
-                        <div class="card-header-banner">
-                            <h3>PLAN PREMIUM</h3>
-                        </div>
-                        <div class="card-body-content">
-                            <div class="card-feature-item">🏢 <strong>4 SUCURSALES / SEDES</strong></div>
-                            <div class="card-feature-item">👥 <strong>8 USUARIOS ACCESO</strong></div>
-                            <div class="card-feature-item">🧾 <strong>1,800 DOCS ELECTRÓNICOS / MES</strong></div>
-                            <div class="card-feature-item highlight-text">📦 INVENTARIOS & POS ILIMITADO</div>
-                            <div class="card-feature-item">🎧 SOPORTE PERMANENTE VIP</div>
+                        <div class="plan-meta-line">
+                            <span>Usuario adicional</span>
+                            <strong>$20.000 / mes</strong>
                         </div>
                     </div>
-                </div>
 
-                <!-- 5. PLAN ENTERPRISE -->
-                <div class="swiper-slide">
-                    <div class="edatia-price-card">
-                        <div class="circle-price-badge">
-                            <span class="amount" id="price-val-5">$500,000</span>
-                            <span class="unit" id="price-unit-5">COP / mes</span>
-                        </div>
-                        <div class="card-header-banner">
-                            <h3>PLAN ENTERPRISE</h3>
-                        </div>
-                        <div class="card-body-content">
-                            <div class="card-feature-item">🏢 <strong>6 SUCURSALES / SEDES</strong></div>
-                            <div class="card-feature-item">👥 <strong>10 USUARIOS ACCESO</strong></div>
-                            <div class="card-feature-item">🧾 <strong>5,000 DOCS ELECTRÓNICOS / MES</strong></div>
-                            <div class="card-feature-item highlight-text">📦 INVENTARIOS & POS ILIMITADO</div>
-                            <div class="card-feature-item">🎧 SOPORTE PERMANENTE VIP</div>
-                        </div>
+                    <div class="plan-ai-status" id="plan-ai-comercio">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>Sin IA · Opcional con recargo del +20%</span>
                     </div>
+
+                    <a id="plan-cta-comercio" href="https://wa.me/573506659930?text=Hola%20Edatia,%20me%20interesa%20el%20Plan%20Gran%20Comercio%20(Mensual,%20sin%20IA)%20por%20%24235.000%20COP/mes." target="_blank" rel="noopener" class="btn-plan-cta btn-plan-cta-dark">
+                        <i class="fa-brands fa-whatsapp"></i> Elegir Gran Comercio
+                    </a>
                 </div>
+            </article>
 
-            </div>
-
-            <!-- CONTROLES NAVEGACIÓN SLIDER PRECIOS -->
-            <div class="swiper-pagination"></div>
-            <div class="swiper-button-prev"></div>
-            <div class="swiper-button-next"></div>
         </div>
+
+        <p class="pricing-footnote">
+            Valores expresados en pesos colombianos (COP). Contratos de 1 año o máximo 2 años · <strong>Primer mes gratis</strong> en todos los planes.
+        </p>
 
         <!-- BANNER DE ASESORÍA GRATUITA AL PIE -->
         <div class="pricing-cta-banner">
-            <a href="https://wa.me/573506659930" target="_blank" class="btn-whatsapp-banner">
-                <i class="fa-brands fa-whatsapp"></i> ¡Solicita asesoría gratuita: +57 350 665 9930!
+            <a href="https://wa.me/573506659930?text=Hola%20Edatia,%20quiero%20asesor%C3%ADa%20para%20elegir%20el%20mejor%20plan%20para%20mi%20negocio" target="_blank" rel="noopener" class="btn-whatsapp-banner">
+                <i class="fa-brands fa-whatsapp"></i> ¿Dudas? Solicita asesoría gratuita: +57 350 665 9930
             </a>
         </div>
     </section>
@@ -4314,8 +4664,7 @@
         </div>
     </footer>
 
-    <!-- SWIPER JS LIBRARY & INICIALIZACIÓN -->
-    <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+    <!-- SCRIPTS DE INTERACTIVIDAD EDATIA -->
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const tabList = document.getElementById('modules-tablist');
@@ -4331,25 +4680,7 @@
                 });
             }
 
-            const pricingSwiper = new Swiper('.pricing-swiper', {
-                slidesPerView: 1,
-                spaceBetween: 24,
-                loop: false,
-                grabCursor: true,
-                pagination: {
-                    el: '.pricing-swiper .swiper-pagination',
-                    clickable: true,
-                },
-                navigation: {
-                    nextEl: '.pricing-swiper .swiper-button-next',
-                    prevEl: '.pricing-swiper .swiper-button-prev',
-                },
-                breakpoints: {
-                    640: { slidesPerView: 2, spaceBetween: 20 },
-                    1024: { slidesPerView: 3, spaceBetween: 24 },
-                    1280: { slidesPerView: 4, spaceBetween: 24 }
-                }
-            });
+            renderPricingPlans();
         });
 
         function switchMegaTab(event, tabId) {
@@ -4803,34 +5134,129 @@
             closeDemoModal();
         }
 
-        function toggleBilling(period) {
+        const pricingPlansConfig = [
+            {
+                id: 'emprendedor',
+                name: 'Plan Emprendedor',
+                baseMonthly: 80000,
+                aiPct: 40,
+                onboardingBase: 0,
+                onboardingAnnualDiscountPct: 0
+            },
+            {
+                id: 'pymes',
+                name: 'Plan Pymes',
+                baseMonthly: 140000,
+                aiPct: 30,
+                onboardingBase: 250000,
+                onboardingAnnualDiscountPct: 50
+            },
+            {
+                id: 'comercio',
+                name: 'Plan Gran Comercio',
+                baseMonthly: 235000,
+                aiPct: 20,
+                onboardingBase: 500000,
+                onboardingAnnualDiscountPct: 70
+            }
+        ];
+
+        let currentBillingPeriod = 'mensual';
+        let includeAIAddon = false;
+
+        function formatCOP(value) {
+            return '$' + Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+
+        function renderPricingPlans() {
             const btnMensual = document.getElementById('btn-mensual');
             const btnAnual = document.getElementById('btn-anual');
-            
-            const prices = {
-                mensual: ['$59,000', '$110,000', '$190,000', '$330,000', '$500,000'],
-                anual: ['$47,200', '$88,000', '$152,000', '$264,000', '$400,000']
-            };
+            const btnAi = document.getElementById('btn-ai-toggle');
 
-            if (period === 'anual') {
-                btnAnual.classList.add('active');
-                btnMensual.classList.remove('active');
-                for (let i = 1; i <= 5; i++) {
-                    const elVal = document.getElementById(`price-val-${i}`);
-                    const elUnit = document.getElementById(`price-unit-${i}`);
-                    if (elVal) elVal.innerText = prices.anual[i - 1];
-                    if (elUnit) elUnit.innerText = 'COP / mes (-20%)';
-                }
-            } else {
-                btnMensual.classList.add('active');
-                btnAnual.classList.remove('active');
-                for (let i = 1; i <= 5; i++) {
-                    const elVal = document.getElementById(`price-val-${i}`);
-                    const elUnit = document.getElementById(`price-unit-${i}`);
-                    if (elVal) elVal.innerText = prices.mensual[i - 1];
-                    if (elUnit) elUnit.innerText = 'COP / mes';
-                }
+            if (btnMensual) btnMensual.classList.toggle('active', currentBillingPeriod === 'mensual');
+            if (btnAnual) btnAnual.classList.toggle('active', currentBillingPeriod === 'anual');
+            if (btnAi) {
+                btnAi.classList.toggle('is-on', includeAIAddon);
+                btnAi.setAttribute('aria-pressed', includeAIAddon ? 'true' : 'false');
             }
+
+            pricingPlansConfig.forEach(plan => {
+                const monthly = includeAIAddon
+                    ? Math.round(plan.baseMonthly * (1 + plan.aiPct / 100))
+                    : plan.baseMonthly;
+                const annualFull = monthly * 12;
+                const annualDiscounted = Math.round(annualFull * 0.8);
+                const annualSavings = annualFull - annualDiscounted;
+                const monthlyEquivalent = Math.round(annualDiscounted / 12);
+
+                const card = document.getElementById(`plan-card-${plan.id}`);
+                const elOld = document.getElementById(`plan-old-${plan.id}`);
+                const elPrice = document.getElementById(`plan-price-${plan.id}`);
+                const elUnit = document.getElementById(`plan-unit-${plan.id}`);
+                const elNote = document.getElementById(`plan-note-${plan.id}`);
+                const elOnboard = document.getElementById(`plan-onboard-${plan.id}`);
+                const elAi = document.getElementById(`plan-ai-${plan.id}`);
+                const elCta = document.getElementById(`plan-cta-${plan.id}`);
+
+                if (card) card.classList.toggle('ai-active', includeAIAddon);
+
+                if (currentBillingPeriod === 'anual') {
+                    if (elOld) elOld.textContent = `Antes ${formatCOP(annualFull)} / año`;
+                    if (elPrice) elPrice.textContent = formatCOP(annualDiscounted);
+                    if (elUnit) elUnit.textContent = 'COP / año (-20%)';
+                    if (elNote) elNote.textContent = `Equivale a ${formatCOP(monthlyEquivalent)}/mes · Ahorras ${formatCOP(annualSavings)}`;
+                } else {
+                    if (elOld) elOld.textContent = includeAIAddon ? `Base ${formatCOP(plan.baseMonthly)} + ${plan.aiPct}% IA` : '';
+                    if (elPrice) elPrice.textContent = formatCOP(monthly);
+                    if (elUnit) elUnit.textContent = 'COP / mes';
+                    if (elNote) elNote.textContent = `Anual (-20%): ${formatCOP(annualDiscounted)} / año (${formatCOP(monthlyEquivalent)}/mes)`;
+                }
+
+                if (elOnboard) {
+                    if (plan.onboardingBase === 0) {
+                        elOnboard.innerHTML = '<span class="meta-free">GRATIS</span>';
+                    } else if (currentBillingPeriod === 'anual') {
+                        const discountedOnboard = Math.round(plan.onboardingBase * (1 - plan.onboardingAnnualDiscountPct / 100));
+                        elOnboard.innerHTML = `<span class="meta-strike">${formatCOP(plan.onboardingBase)}</span><span class="meta-discount">${formatCOP(discountedOnboard)} (${plan.onboardingAnnualDiscountPct}% OFF)</span>`;
+                    } else {
+                        elOnboard.innerHTML = `${formatCOP(plan.onboardingBase)} <small style="display:block;font-weight:600;color:#059669;">${plan.onboardingAnnualDiscountPct}% OFF en plan anual</small>`;
+                    }
+                }
+
+                if (elAi) {
+                    elAi.innerHTML = includeAIAddon
+                        ? `<i class="fa-solid fa-wand-magic-sparkles"></i><span>Inteligencia Artificial incluida (+${plan.aiPct}%)</span>`
+                        : `<i class="fa-solid fa-wand-magic-sparkles"></i><span>Sin IA · Opcional con recargo del +${plan.aiPct}%</span>`;
+                }
+
+                if (elCta) {
+                    const aiText = includeAIAddon ? `con Inteligencia Artificial (+${plan.aiPct}%)` : 'sin IA';
+                    const periodText = currentBillingPeriod === 'anual'
+                        ? `Anual (-20%) por ${formatCOP(annualDiscounted)} COP/año`
+                        : `Mensual por ${formatCOP(monthly)} COP/mes`;
+                    let onboardText = 'Integración y capacitación gratis';
+                    if (plan.onboardingBase > 0) {
+                        if (currentBillingPeriod === 'anual') {
+                            const discountedOnboard = Math.round(plan.onboardingBase * (1 - plan.onboardingAnnualDiscountPct / 100));
+                            onboardText = `Integración con ${plan.onboardingAnnualDiscountPct}% OFF (${formatCOP(discountedOnboard)} COP)`;
+                        } else {
+                            onboardText = `Integración ${formatCOP(plan.onboardingBase)} COP`;
+                        }
+                    }
+                    const waMsg = `Hola Edatia, me interesa el ${plan.name} (${periodText}, ${aiText} · ${onboardText}).`;
+                    elCta.href = `https://wa.me/573506659930?text=${encodeURIComponent(waMsg)}`;
+                }
+            });
+        }
+
+        function toggleBilling(period) {
+            currentBillingPeriod = period === 'anual' ? 'anual' : 'mensual';
+            renderPricingPlans();
+        }
+
+        function toggleAIAddon() {
+            includeAIAddon = !includeAIAddon;
+            renderPricingPlans();
         }
 
         // ANIMACIÓN DE RED NODAL ENFOCADA EN SOFTWARE ERP & DATOS EN TIEMPO REAL
