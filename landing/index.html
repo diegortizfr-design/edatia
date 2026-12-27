@@ -619,12 +619,13 @@
         /* SECCIÓN MÓDULOS DEL SOFTWARE (#modulos)            */
         /* -------------------------------------------------- */
         #modulos {
-            background-color: #fafbfd;
+            background: linear-gradient(180deg, #f8faff 0%, #f1f5f9 100%);
             position: relative;
             overflow: hidden;
             border-top: 1px solid #e2e8f0;
             border-bottom: 1px solid #e2e8f0;
-            padding: 6rem 2rem;
+            padding: 4.75rem 2rem;
+            scroll-margin-top: 74px;
         }
 
         /* LÍNEA DE ACENTO SUPERIOR MORADA/AZUL */
@@ -700,179 +701,633 @@
             color: var(--text-body);
         }
 
-        /* SWIPER SLIDER DE MÓDULOS DEL SOFTWARE (TARJETAS LADO A LADO) */
-        .modules-swiper {
-            max-width: 1280px;
+        /* -------------------------------------------------- */
+        /* EXPLORADOR INTERACTIVO DE MÓDULOS (2 COLUMNAS)     */
+        /* -------------------------------------------------- */
+        #modulos .section-header {
+            margin-bottom: 2.5rem;
+        }
+
+        #modulos .section-title {
+            font-size: clamp(2rem, 3.2vw, 2.65rem);
+            margin-bottom: 0.75rem;
+        }
+
+        .modules-explorer {
+            max-width: 1220px;
             margin: 0 auto;
-            padding: 1rem 1rem 4rem 1rem !important;
+            display: grid;
+            grid-template-columns: minmax(320px, 390px) minmax(0, 1fr);
+            gap: 1.75rem;
+            align-items: stretch;
             position: relative;
             z-index: 2;
         }
 
-        .modules-swiper .swiper-slide {
-            height: auto;
+        /* COLUMNA IZQUIERDA: SELECTOR DE MÓDULOS */
+        .modules-rail {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 22px;
+            padding: 0.9rem;
+            box-shadow: 0 16px 40px rgba(15, 23, 42, 0.06);
             display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
         }
 
-        .modules-swiper .module-card {
-            width: 100% !important;
-            height: 100% !important;
-            background: #ffffff !important;
-            border: 1px solid #cbd5e1 !important;
-            border-radius: 20px !important;
-            padding: 2.2rem !important;
-            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08) !important;
-            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
-            display: flex !important;
-            flex-direction: column !important;
-            gap: 1.2rem !important;
-            position: relative !important;
-            box-sizing: border-box !important;
+        .modules-rail-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.35rem 0.65rem 0.65rem 0.65rem;
+            border-bottom: 1px solid #f1f5f9;
+            margin-bottom: 0.2rem;
         }
 
-        .modules-swiper .module-card:hover {
-            border-color: #8b5cf6 !important;
-            transform: translateY(-6px) !important;
-            box-shadow: 0 20px 45px rgba(139, 92, 246, 0.18) !important;
+        .modules-rail-label {
+            font-size: 0.72rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1.4px;
+            color: #64748b;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
         }
 
-        /* Tarjeta con foto de módulo (foto al final) */
-        .module-card-photo {
-            padding: 2.2rem 2.2rem 0 2.2rem !important;
-            overflow: hidden !important;
+        .modules-rail-label i {
+            color: #7c3aed;
         }
 
-        .module-photo-slot {
-            width: calc(100% + 4.4rem);
-            margin-left: -2.2rem;
-            margin-top: 1.4rem;
-            height: 210px;
-            background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+        .modules-rail-hint {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #7c3aed;
+            background: #f5f3ff;
+            border: 1px solid #ede9fe;
+            padding: 2px 9px;
+            border-radius: 999px;
+        }
+
+        .modules-nav-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.38rem;
+            flex: 1;
+            justify-content: space-between;
+        }
+
+        .module-tab-btn {
+            --mod-color: #7c3aed;
+            --mod-bg: #f5f3ff;
+            --mod-border: #ddd6fe;
+            --mod-gradient: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+            --mod-shadow: rgba(124, 58, 237, 0.22);
+
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+            padding: 0.62rem 0.85rem;
+            border-radius: 14px;
+            border: 1px solid transparent;
+            background: transparent;
+            text-align: left;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+            font-family: inherit;
+        }
+
+        .module-tab-btn::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 20%;
+            bottom: 20%;
+            width: 4px;
+            border-radius: 0 4px 4px 0;
+            background: var(--mod-gradient);
+            opacity: 0;
+            transform: scaleY(0.4);
+            transition: all 0.24s ease;
+        }
+
+        .module-tab-btn:hover:not(.is-active) {
+            background: #f8fafc;
+            border-color: #e2e8f0;
+            transform: translateX(3px);
+        }
+
+        .module-tab-btn.is-active {
+            background: linear-gradient(135deg, var(--mod-bg) 0%, #ffffff 100%);
+            border-color: var(--mod-border);
+            box-shadow: 0 8px 22px -6px var(--mod-shadow);
+            transform: translateX(4px);
+        }
+
+        .module-tab-btn.is-active::before {
+            opacity: 1;
+            transform: scaleY(1);
+        }
+
+        .module-tab-icon {
+            width: 38px;
+            height: 38px;
+            min-width: 38px;
+            border-radius: 11px;
+            background: var(--mod-bg);
+            border: 1px solid var(--mod-border);
+            color: var(--mod-color);
             display: flex;
             align-items: center;
             justify-content: center;
-            border-top: 1px solid #e2e8f0;
-            overflow: hidden;
+            font-size: 0.95rem;
+            transition: all 0.24s ease;
         }
 
-        /* Cuando se inserte la imagen real */
-        .module-photo-slot img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-        }
-
-        .modules-swiper .swiper-pagination-bullet-active {
-            background: #8b5cf6 !important;
-            width: 26px;
-            border-radius: 6px;
-        }
-
-        .modules-swiper .swiper-button-next,
-        .modules-swiper .swiper-button-prev {
-            color: #8b5cf6;
-            background: #ffffff;
-            width: 48px;
-            height: 48px;
-            border-radius: 50%;
-            box-shadow: 0 4px 15px rgba(15, 23, 42, 0.12);
-            border: 1px solid #cbd5e1;
-            top: 45%;
-        }
-
-        .modules-swiper .swiper-button-next::after,
-        .modules-swiper .swiper-button-prev::after {
-            font-size: 1.1rem;
-            font-weight: bold;
-        }
-
-        .modules-swiper .swiper-button-next:hover,
-        .modules-swiper .swiper-button-prev:hover {
-            background: linear-gradient(135deg, #a855f7 0%, #2563eb 100%);
-            color: #ffffff;
+        .module-tab-btn.is-active .module-tab-icon {
+            background: var(--mod-gradient);
             border-color: transparent;
+            color: #ffffff;
+            box-shadow: 0 6px 14px -3px var(--mod-shadow);
         }
 
-        .module-icon {
-            width: 56px !important;
-            height: 56px !important;
-            min-width: 56px !important;
-            min-height: 56px !important;
-            border-radius: 16px !important;
-            background: #f5f3ff !important;
-            border: 1px solid #ddd6fe !important;
-            color: #8b5cf6 !important;
-            display: flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            font-size: 1.5rem !important;
+        .module-tab-text {
+            flex: 1;
+            min-width: 0;
         }
 
-        .module-card h3 {
-            font-size: 1.35rem;
+        .module-tab-title {
+            display: block;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.9rem;
             font-weight: 700;
+            color: #1e293b;
+            line-height: 1.2;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .module-tab-btn.is-active .module-tab-title {
             color: #0f172a;
         }
 
-        .module-card p {
-            font-size: 0.92rem;
+        .module-tab-sub {
+            display: block;
+            font-size: 0.74rem;
+            color: #64748b;
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .module-tab-arrow {
+            font-size: 0.74rem;
+            color: #cbd5e1;
+            transition: all 0.24s ease;
+            flex-shrink: 0;
+        }
+
+        .module-tab-btn:hover .module-tab-arrow {
+            color: var(--mod-color);
+            transform: translateX(2px);
+        }
+
+        .module-tab-btn.is-active .module-tab-arrow {
+            color: var(--mod-color);
+            transform: translateX(3px);
+        }
+
+        /* COLUMNA DERECHA: ESCENARIO INTERACTIVO DE CARACTERÍSTICAS */
+        .modules-stage {
+            --mod-color: #7c3aed;
+            --mod-bg: #f5f3ff;
+            --mod-border: #ddd6fe;
+            --mod-gradient: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+            --mod-shadow: rgba(124, 58, 237, 0.24);
+
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 24px;
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.09);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .modules-stage::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 5px;
+            background: var(--mod-gradient);
+            z-index: 3;
+        }
+
+        .modules-stage-glow {
+            position: absolute;
+            top: -90px;
+            right: -90px;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            background: var(--mod-gradient);
+            opacity: 0.08;
+            filter: blur(45px);
+            pointer-events: none;
+            z-index: 0;
+            transition: background 0.35s ease;
+        }
+
+        .modules-stage-inner {
+            position: relative;
+            z-index: 2;
+            padding: 2rem 2.25rem 1.75rem 2.25rem;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            gap: 1.4rem;
+        }
+
+        .modules-stage-inner.animate-in {
+            animation: modDetailReveal 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes modDetailReveal {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .stage-meta-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .stage-cat-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 1.3px;
+            text-transform: uppercase;
+            color: var(--mod-color);
+            background: var(--mod-bg);
+            border: 1px solid var(--mod-border);
+            padding: 0.32rem 0.85rem;
+            border-radius: 999px;
+        }
+
+        .stage-live-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 0.74rem;
+            font-weight: 600;
             color: #475569;
-            line-height: 1.6;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 0.3rem 0.8rem;
+            border-radius: 999px;
         }
 
-        .module-features {
-            list-style: none;
+        .stage-live-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+        }
+
+        .stage-hero-head {
             display: flex;
-            flex-direction: column;
-            gap: 8px;
-            margin-top: 0.5rem;
+            align-items: flex-start;
+            gap: 1.15rem;
         }
 
-        .module-features li {
-            font-size: 0.88rem;
-            color: #334155;
+        .stage-icon-badge {
+            width: 62px;
+            height: 62px;
+            min-width: 62px;
+            border-radius: 18px;
+            background: var(--mod-gradient);
+            color: #ffffff;
             display: flex;
             align-items: center;
-            gap: 8px;
+            justify-content: center;
+            font-size: 1.55rem;
+            box-shadow: 0 12px 26px -6px var(--mod-shadow);
         }
 
-        .module-features li i {
-            color: #8b5cf6;
-            font-size: 0.85rem;
+        .stage-hero-head h3 {
+            font-size: 1.75rem;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.18;
+            margin-bottom: 0.45rem;
         }
 
-        .module-card h3 {
-            font-size: 1.35rem;
+        .stage-hero-head p {
+            font-size: 0.94rem;
+            color: #475569;
+            line-height: 1.58;
+        }
+
+        .stage-features-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.85rem;
+        }
+
+        .stage-feature-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 15px;
+            padding: 1rem 1.05rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.8rem;
+            transition: all 0.22s ease;
+        }
+
+        .stage-feature-card:hover {
+            background: #ffffff;
+            border-color: var(--mod-border);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 24px -10px var(--mod-shadow);
+        }
+
+        .stage-feature-check {
+            width: 30px;
+            height: 30px;
+            min-width: 30px;
+            border-radius: 9px;
+            background: var(--mod-bg);
+            border: 1px solid var(--mod-border);
+            color: var(--mod-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.78rem;
+            margin-top: 1px;
+        }
+
+        .stage-feature-card h4 {
+            font-size: 0.9rem;
             font-weight: 700;
             color: #0f172a;
+            margin-bottom: 0.2rem;
+            line-height: 1.25;
         }
 
-        .module-card p {
-            font-size: 0.92rem;
-            color: var(--text-body);
-            line-height: 1.6;
+        .stage-feature-card p {
+            font-size: 0.8rem;
+            color: #64748b;
+            line-height: 1.45;
         }
 
-        .module-features {
-            list-style: none;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            margin-top: 0.5rem;
-        }
-
-        .module-features li {
-            font-size: 0.88rem;
-            color: #334155;
+        .stage-sync-bar {
+            background: linear-gradient(90deg, #f8fafc 0%, var(--mod-bg) 100%);
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 0.75rem 1rem;
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 0.65rem;
+            flex-wrap: wrap;
         }
 
-        .module-features li i {
-            color: #10b981;
+        .stage-sync-label {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #475569;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .stage-sync-label i {
+            color: var(--mod-color);
+        }
+
+        .stage-sync-pill {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #1e293b;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 999px;
+            padding: 0.24rem 0.72rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        .stage-sync-pill:hover {
+            border-color: var(--mod-color);
+            color: var(--mod-color);
+            transform: translateY(-1px);
+        }
+
+        .stage-footer-bar {
+            margin-top: auto;
+            padding-top: 1rem;
+            border-top: 1px solid #f1f5f9;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .stage-cta-group {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .stage-primary-btn {
+            background: var(--mod-gradient);
+            color: #ffffff;
+            border: none;
+            border-radius: 11px;
+            padding: 0.72rem 1.35rem;
+            font-size: 0.86rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 8px 20px -4px var(--mod-shadow);
+            transition: all 0.25s ease;
+            font-family: inherit;
+        }
+
+        .stage-primary-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.06);
+        }
+
+        .stage-secondary-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 0.68rem 1.15rem;
+            border-radius: 11px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #1e293b;
+            text-decoration: none;
+            font-size: 0.84rem;
+            font-weight: 700;
+            transition: all 0.22s ease;
+        }
+
+        .stage-secondary-link:hover {
+            border-color: var(--mod-color);
+            color: var(--mod-color);
+            background: var(--mod-bg);
+        }
+
+        .stage-step-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .stage-step-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #334155;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             font-size: 0.85rem;
+            transition: all 0.2s ease;
+        }
+
+        .stage-step-btn:hover {
+            background: var(--mod-bg);
+            border-color: var(--mod-border);
+            color: var(--mod-color);
+        }
+
+        .stage-step-counter {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #64748b;
+            min-width: 44px;
+            text-align: center;
+        }
+
+        @media (max-width: 980px) {
+            .modules-explorer {
+                grid-template-columns: 1fr;
+                gap: 1.25rem;
+            }
+
+            .modules-rail {
+                padding: 0.75rem;
+            }
+
+            .modules-nav-list {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 0.45rem;
+            }
+
+            .module-tab-btn {
+                padding: 0.6rem 0.7rem;
+                gap: 0.65rem;
+            }
+
+            .module-tab-btn:hover:not(.is-active),
+            .module-tab-btn.is-active {
+                transform: none;
+            }
+
+            .module-tab-sub,
+            .module-tab-arrow {
+                display: none;
+            }
+
+            .module-tab-title {
+                font-size: 0.82rem;
+                white-space: normal;
+                line-height: 1.22;
+            }
+
+            .module-tab-icon {
+                width: 34px;
+                height: 34px;
+                min-width: 34px;
+                font-size: 0.88rem;
+            }
+        }
+
+        @media (max-width: 640px) {
+            #modulos {
+                padding: 3.75rem 1.15rem;
+            }
+
+            .modules-stage-inner {
+                padding: 1.45rem 1.25rem;
+                gap: 1.1rem;
+            }
+
+            .stage-hero-head {
+                flex-direction: column;
+                gap: 0.85rem;
+            }
+
+            .stage-hero-head h3 {
+                font-size: 1.45rem;
+            }
+
+            .stage-features-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .stage-footer-bar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .stage-cta-group {
+                width: 100%;
+            }
+
+            .stage-primary-btn,
+            .stage-secondary-link {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .stage-step-controls {
+                justify-content: center;
+            }
         }
 
         /* -------------------------------------------------- */
@@ -3036,35 +3491,35 @@
                                         <div class="mega-item-desc">Guía técnica del módulo base</div>
                                     </div>
                                 </a>
-                                <a href="#modulos" class="mega-item">
+                                <a href="#modulos" class="mega-item" onclick="selectErpModule('inventarios', true)">
                                     <i class="fa-solid fa-boxes-stacked"></i>
                                     <div>
                                         <div class="mega-item-title">Inventarios &amp; Almacén</div>
                                         <div class="mega-item-desc">Kardex, stock y código de barras</div>
                                     </div>
                                 </a>
-                                <a href="#modulos" class="mega-item">
+                                <a href="#modulos" class="mega-item" onclick="selectErpModule('terceros', true)">
                                     <i class="fa-solid fa-address-book"></i>
                                     <div>
                                         <div class="mega-item-title">Módulo de Terceros</div>
                                         <div class="mega-item-desc">Clientes, proveedores e historial</div>
                                     </div>
                                 </a>
-                                <a href="#modulos" class="mega-item">
+                                <a href="#modulos" class="mega-item" onclick="selectErpModule('facturacion', true)">
                                     <i class="fa-solid fa-cash-register"></i>
                                     <div>
                                         <div class="mega-item-title">Facturación &amp; POS</div>
                                         <div class="mega-item-desc">Ventas rápidas e impresión</div>
                                     </div>
                                 </a>
-                                <a href="#modulos" class="mega-item">
+                                <a href="#modulos" class="mega-item" onclick="selectErpModule('contabilidad', true)">
                                     <i class="fa-solid fa-calculator"></i>
                                     <div>
                                         <div class="mega-item-title">Contabilidad &amp; Tesorería</div>
                                         <div class="mega-item-desc">Flujo de caja, ingresos y egresos</div>
                                     </div>
                                 </a>
-                                <a href="#modulos" class="mega-item">
+                                <a href="#modulos" class="mega-item" onclick="selectErpModule('soporte', true)">
                                     <i class="fa-solid fa-headset"></i>
                                     <div>
                                         <div class="mega-item-title">Módulo de Soporte</div>
@@ -3180,19 +3635,19 @@
                     <a href="https://edatia.com/guias-configuracionyparametros" class="mobile-nav-link" onclick="closeMobileDrawer()">
                         <i class="fa-solid fa-gears"></i> Configuración &amp; Parámetros
                     </a>
-                    <a href="#modulos" class="mobile-nav-link" onclick="closeMobileDrawer()">
+                    <a href="#modulos" class="mobile-nav-link" onclick="selectErpModule('inventarios', true); closeMobileDrawer()">
                         <i class="fa-solid fa-boxes-stacked"></i> Inventarios &amp; Almacén
                     </a>
-                    <a href="#modulos" class="mobile-nav-link" onclick="closeMobileDrawer()">
+                    <a href="#modulos" class="mobile-nav-link" onclick="selectErpModule('facturacion', true); closeMobileDrawer()">
                         <i class="fa-solid fa-cash-register"></i> Facturación &amp; POS
                     </a>
-                    <a href="#modulos" class="mobile-nav-link" onclick="closeMobileDrawer()">
+                    <a href="#modulos" class="mobile-nav-link" onclick="selectErpModule('contabilidad', true); closeMobileDrawer()">
                         <i class="fa-solid fa-calculator"></i> Contabilidad &amp; Tesorería
                     </a>
-                    <a href="#modulos" class="mobile-nav-link" onclick="closeMobileDrawer()">
+                    <a href="#modulos" class="mobile-nav-link" onclick="selectErpModule('terceros', true); closeMobileDrawer()">
                         <i class="fa-solid fa-address-book"></i> Módulo de Terceros
                     </a>
-                    <a href="#modulos" class="mobile-nav-link" onclick="closeMobileDrawer()">
+                    <a href="#modulos" class="mobile-nav-link" onclick="selectErpModule('soporte', true); closeMobileDrawer()">
                         <i class="fa-solid fa-headset"></i> Módulo de Soporte
                     </a>
                     <div class="mobile-nav-sub-label" style="margin-top:0.6rem;">Otros Productos</div>
@@ -3263,27 +3718,27 @@
             </div>
 
             <!-- MÓDULOS FLOTANTES (ORBIT NODES) -->
-            <a href="#modulos" class="module-node n1">
+            <a href="#modulos" class="module-node n1" onclick="selectErpModule('facturacion', true)">
                 <i class="fa-solid fa-cart-shopping" style="color: #38bdf8;"></i>
                 <span>Ventas y POS</span>
             </a>
 
-            <a href="#modulos" class="module-node n2">
+            <a href="#modulos" class="module-node n2" onclick="selectErpModule('contabilidad', true)">
                 <i class="fa-solid fa-calculator" style="color: #34d399;"></i>
                 <span>Contabilidad</span>
             </a>
 
-            <a href="#modulos" class="module-node n3">
+            <a href="#modulos" class="module-node n3" onclick="selectErpModule('inventarios', true)">
                 <i class="fa-solid fa-boxes-stacked" style="color: #fbbf24;"></i>
                 <span>Inventario</span>
             </a>
 
-            <a href="#modulos" class="module-node n4">
+            <a href="#modulos" class="module-node n4" onclick="selectErpModule('ecommerce', true)">
                 <i class="fa-solid fa-globe" style="color: #c084fc;"></i>
                 <span>E-Commerce</span>
             </a>
 
-            <a href="#modulos" class="module-node n5">
+            <a href="#modulos" class="module-node n5" onclick="selectErpModule('configuracion', true)">
                 <i class="fa-solid fa-file-invoice-dollar" style="color: #38bdf8;"></i>
                 <span>Nómina</span>
             </a>
@@ -3396,131 +3851,168 @@
         <div class="section-header">
             <span class="section-tag"><i class="fa-solid fa-cubes mr-1"></i> Nuestros Módulos</span>
             <h2 class="section-title">Todo lo que tu empresa necesita en un solo ERP</h2>
-            <p class="section-desc">Diseñado para simplificar procesos operativos, eliminar la doble digitación y garantizar el control total de tu negocio.</p>
+            <p class="section-desc">Explora cada módulo de forma interactiva: selecciona uno a la izquierda y descubre en detalle cómo potencia tu operación.</p>
         </div>
 
-        <!-- CARROUSEL INTERACTIVO SWIPER DE MÓDULOS -->
-        <div class="swiper modules-swiper">
-            <div class="swiper-wrapper">
-
-                <!-- 1. CONFIGURACIÓN & PARÁMETROS -->
-                <div class="swiper-slide">
-                    <div class="module-card">
-                        <div class="module-icon"><i class="fa-solid fa-gears"></i></div>
-                        <h3>Configuración & Parámetros</h3>
-                        <p>Módulo inicial para adaptar y personalizar el software según las reglas, impuestos, consecutivas y estructura operacional de tu empresa.</p>
-                        <ul class="module-features">
-                            <li><i class="fa-solid fa-check"></i> Datos de empresa, logo y sedes</li>
-                            <li><i class="fa-solid fa-check"></i> Roles y permisos de usuarios</li>
-                            <li><i class="fa-solid fa-check"></i> Parámetros contables e impuestos</li>
-                        </ul>
-                    </div>
+        <!-- EXPLORADOR INTERACTIVO DE 2 COLUMNAS (MÓDULOS IZQUIERDA | CARACTERÍSTICAS DERECHA) -->
+        <div class="modules-explorer">
+            <!-- COLUMNA IZQUIERDA: LISTA DE TODOS LOS MÓDULOS -->
+            <div class="modules-rail">
+                <div class="modules-rail-header">
+                    <span class="modules-rail-label"><i class="fa-solid fa-layer-group"></i> Módulos Edatia (8)</span>
+                    <span class="modules-rail-hint">Haz clic para ver</span>
                 </div>
+                <div class="modules-nav-list" role="tablist" aria-label="Módulos de Edatia ERP" id="modules-tablist">
+                    <button type="button" class="module-tab-btn is-active" role="tab" aria-selected="true" data-module="configuracion" onclick="selectErpModule('configuracion')" style="--mod-color:#7c3aed; --mod-bg:#f5f3ff; --mod-border:#ddd6fe; --mod-gradient:linear-gradient(135deg,#7c3aed 0%,#4f46e5 100%); --mod-shadow:rgba(124,58,237,0.25);">
+                        <span class="module-tab-icon"><i class="fa-solid fa-gears"></i></span>
+                        <span class="module-tab-text">
+                            <span class="module-tab-title">Configuración &amp; Parámetros</span>
+                            <span class="module-tab-sub">Sedes, impuestos, roles y formatos</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right module-tab-arrow"></i>
+                    </button>
 
-                <!-- 2. INVENTARIOS & ALMACÉN -->
-                <div class="swiper-slide">
-                    <div class="module-card">
-                        <div class="module-icon"><i class="fa-solid fa-boxes-stacked"></i></div>
-                        <h3>Inventarios & Almacén</h3>
-                        <p>Gestión multi-bodega en tiempo real con control de entradas, salidas, transferencias y alertas automáticas de stock mínimo.</p>
-                        <ul class="module-features">
-                            <li><i class="fa-solid fa-check"></i> Código de barras y categorías</li>
-                            <li><i class="fa-solid fa-check"></i> Valoración Kardex de inventario</li>
-                            <li><i class="fa-solid fa-check"></i> Ajustes y conteos físicos rápidos</li>
-                        </ul>
-                    </div>
+                    <button type="button" class="module-tab-btn" role="tab" aria-selected="false" data-module="inventarios" onclick="selectErpModule('inventarios')" style="--mod-color:#059669; --mod-bg:#ecfdf5; --mod-border:#a7f3d0; --mod-gradient:linear-gradient(135deg,#059669 0%,#0d9488 100%); --mod-shadow:rgba(5,150,105,0.25);">
+                        <span class="module-tab-icon"><i class="fa-solid fa-boxes-stacked"></i></span>
+                        <span class="module-tab-text">
+                            <span class="module-tab-title">Inventarios &amp; Almacén</span>
+                            <span class="module-tab-sub">Kardex, compras, bodegas y conteos</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right module-tab-arrow"></i>
+                    </button>
+
+                    <button type="button" class="module-tab-btn" role="tab" aria-selected="false" data-module="facturacion" onclick="selectErpModule('facturacion')" style="--mod-color:#ea580c; --mod-bg:#fff7ed; --mod-border:#fed7aa; --mod-gradient:linear-gradient(135deg,#ea580c 0%,#f59e0b 100%); --mod-shadow:rgba(234,88,12,0.25);">
+                        <span class="module-tab-icon"><i class="fa-solid fa-cash-register"></i></span>
+                        <span class="module-tab-text">
+                            <span class="module-tab-title">Facturación &amp; Ventas POS</span>
+                            <span class="module-tab-sub">POS ágil, tirilla y cierres de caja</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right module-tab-arrow"></i>
+                    </button>
+
+                    <button type="button" class="module-tab-btn" role="tab" aria-selected="false" data-module="contabilidad" onclick="selectErpModule('contabilidad')" style="--mod-color:#9333ea; --mod-bg:#faf5ff; --mod-border:#e9d5ff; --mod-gradient:linear-gradient(135deg,#9333ea 0%,#6366f1 100%); --mod-shadow:rgba(147,51,234,0.25);">
+                        <span class="module-tab-icon"><i class="fa-solid fa-calculator"></i></span>
+                        <span class="module-tab-text">
+                            <span class="module-tab-title">Contabilidad &amp; Tesorería</span>
+                            <span class="module-tab-sub">PUC, recibos, egresos y reportes</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right module-tab-arrow"></i>
+                    </button>
+
+                    <button type="button" class="module-tab-btn" role="tab" aria-selected="false" data-module="ecommerce" onclick="selectErpModule('ecommerce')" style="--mod-color:#2563eb; --mod-bg:#eff6ff; --mod-border:#bfdbfe; --mod-gradient:linear-gradient(135deg,#2563eb 0%,#0ea5e9 100%); --mod-shadow:rgba(37,99,235,0.25);">
+                        <span class="module-tab-icon"><i class="fa-solid fa-globe"></i></span>
+                        <span class="module-tab-text">
+                            <span class="module-tab-title">E-Commerce &amp; Tienda Virtual</span>
+                            <span class="module-tab-sub">Catálogo en vivo y pedidos al ERP</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right module-tab-arrow"></i>
+                    </button>
+
+                    <button type="button" class="module-tab-btn" role="tab" aria-selected="false" data-module="terceros" onclick="selectErpModule('terceros')" style="--mod-color:#4f46e5; --mod-bg:#eef2ff; --mod-border:#c7d2fe; --mod-gradient:linear-gradient(135deg,#4f46e5 0%,#3b82f6 100%); --mod-shadow:rgba(79,70,229,0.25);">
+                        <span class="module-tab-icon"><i class="fa-solid fa-address-book"></i></span>
+                        <span class="module-tab-text">
+                            <span class="module-tab-title">Gestión de Terceros</span>
+                            <span class="module-tab-sub">Clientes, proveedores y cartera</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right module-tab-arrow"></i>
+                    </button>
+
+                    <button type="button" class="module-tab-btn" role="tab" aria-selected="false" data-module="productos" onclick="selectErpModule('productos')" style="--mod-color:#0d9488; --mod-bg:#f0fdfa; --mod-border:#99f6e4; --mod-gradient:linear-gradient(135deg,#0d9488 0%,#06b6d4 100%); --mod-shadow:rgba(13,148,136,0.25);">
+                        <span class="module-tab-icon"><i class="fa-solid fa-box-open"></i></span>
+                        <span class="module-tab-text">
+                            <span class="module-tab-title">Gestión de Productos</span>
+                            <span class="module-tab-sub">SKU, presentaciones, precios y fotos</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right module-tab-arrow"></i>
+                    </button>
+
+                    <button type="button" class="module-tab-btn" role="tab" aria-selected="false" data-module="soporte" onclick="selectErpModule('soporte')" style="--mod-color:#0284c7; --mod-bg:#f0f9ff; --mod-border:#bae6fd; --mod-gradient:linear-gradient(135deg,#0284c7 0%,#6366f1 100%); --mod-shadow:rgba(2,132,199,0.25);">
+                        <span class="module-tab-icon"><i class="fa-solid fa-headset"></i></span>
+                        <span class="module-tab-text">
+                            <span class="module-tab-title">Mesa de Soporte &amp; Casos</span>
+                            <span class="module-tab-sub">Tickets, seguimiento y asistencia</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-right module-tab-arrow"></i>
+                    </button>
                 </div>
-
-                <!-- 3. FACTURACIÓN & VENTAS POS -->
-                <div class="swiper-slide">
-                    <div class="module-card">
-                        <div class="module-icon"><i class="fa-solid fa-cash-register"></i></div>
-                        <h3>Facturación & Ventas POS</h3>
-                        <p>Punto de venta intuitivo de alta velocidad con facturación rápida, manejo de múltiples medios de pago e impresión de recibos.</p>
-                        <ul class="module-features">
-                            <li><i class="fa-solid fa-check"></i> Facturación en caja e impresión</li>
-                            <li><i class="fa-solid fa-check"></i> Descuentos e impuestos automáticos</li>
-                            <li><i class="fa-solid fa-check"></i> Cierre e informe diario de caja</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <!-- 4. CONTABILIDAD & TESORERÍA -->
-                <div class="swiper-slide">
-                    <div class="module-card">
-                        <div class="module-icon"><i class="fa-solid fa-calculator"></i></div>
-                        <h3>Contabilidad & Tesorería</h3>
-                        <p>Control de ingresos, egresos, flujo de caja y balance financiero en tiempo real sin requerir procesos contables complejos.</p>
-                        <ul class="module-features">
-                            <li><i class="fa-solid fa-check"></i> Registro consecutivo de egresos e ingresos</li>
-                            <li><i class="fa-solid fa-check"></i> Caja disponible en tiempo real</li>
-                            <li><i class="fa-solid fa-check"></i> Reportes y métricas financieras</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <!-- 5. E-COMMERCE & TIENDA VIRTUAL -->
-                <div class="swiper-slide">
-                    <div class="module-card">
-                        <div class="module-icon"><i class="fa-solid fa-globe"></i></div>
-                        <h3>E-Commerce & Tienda Virtual</h3>
-                        <p>Venta en línea totalmente sincronizada con tu inventario, precios y cartera centralizada en tiempo real.</p>
-                        <ul class="module-features">
-                            <li><i class="fa-solid fa-check"></i> Catálogo web de productos automático</li>
-                            <li><i class="fa-solid fa-check"></i> Carrito de compras y pasarela de pago</li>
-                            <li><i class="fa-solid fa-check"></i> Sincronización de pedidos con el ERP</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <!-- 6. GESTIÓN DE TERCEROS -->
-                <div class="swiper-slide">
-                    <div class="module-card">
-                        <div class="module-icon"><i class="fa-solid fa-address-book"></i></div>
-                        <h3>Gestión de Terceros</h3>
-                        <p>Base de datos unificada de clientes y proveedores con historial completo de compras, facturas, documentos y cartera.</p>
-                        <ul class="module-features">
-                            <li><i class="fa-solid fa-check"></i> Registro por NIT o Cédula</li>
-                            <li><i class="fa-solid fa-check"></i> Historial comercial consolidado</li>
-                            <li><i class="fa-solid fa-check"></i> Adjunto de contratos y cédulas</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <!-- 7. GESTIÓN PRODUCTOS -->
-                <div class="swiper-slide">
-                    <div class="module-card">
-                        <div class="module-icon"><i class="fa-solid fa-box-open"></i></div>
-                        <h3>Gestión Productos</h3>
-                        <p>Control completo del catálogo de productos: creación, categorías, precios, variantes y sincronización automática con inventario y POS.</p>
-                        <ul class="module-features">
-                            <li><i class="fa-solid fa-check"></i> Catálogo de productos con imágenes</li>
-                            <li><i class="fa-solid fa-check"></i> Precios, descuentos y variantes</li>
-                            <li><i class="fa-solid fa-check"></i> Sincronización con inventario y POS</li>
-                        </ul>
-                    </div>
-                </div>
-
-                <!-- 8. MESA DE SOPORTE & CASOS -->
-                <div class="swiper-slide">
-                    <div class="module-card">
-                        <div class="module-icon"><i class="fa-solid fa-headset"></i></div>
-                        <h3>Mesa de Soporte & Casos</h3>
-                        <p>Gestión de tickets de atención al cliente, reclamos y soporte técnico con seguimiento de estados y asignación a agentes.</p>
-                        <ul class="module-features">
-                            <li><i class="fa-solid fa-check"></i> Registro y seguimiento de tickets</li>
-                            <li><i class="fa-solid fa-check"></i> Historial de solución por cliente</li>
-                            <li><i class="fa-solid fa-check"></i> Métricas de atención y satisfacción</li>
-                        </ul>
-                    </div>
-                </div>
-
             </div>
 
-            <!-- CONTROLES NAVEGACIÓN SLIDER -->
-            <div class="swiper-pagination"></div>
-            <div class="swiper-button-prev"></div>
-            <div class="swiper-button-next"></div>
+            <!-- COLUMNA DERECHA: PANEL DINÁMICO DE CARACTERÍSTICAS -->
+            <div class="modules-stage" id="module-detail-stage" role="tabpanel" aria-live="polite">
+                <div class="modules-stage-glow"></div>
+                <div class="modules-stage-inner" id="module-detail-content">
+                    <div class="stage-meta-row">
+                        <span class="stage-cat-pill"><i class="fa-solid fa-sliders"></i> MÓDULO 01 / 08 · CONFIGURACIÓN</span>
+                        <span class="stage-live-chip"><span class="stage-live-dot"></span> Conectado al ERP en tiempo real</span>
+                    </div>
+
+                    <div class="stage-hero-head">
+                        <div class="stage-icon-badge"><i class="fa-solid fa-gears"></i></div>
+                        <div>
+                            <h3>Configuración &amp; Parámetros</h3>
+                            <p>Adapta Edatia ERP a la estructura real de tu empresa: sucursales, resoluciones, impuestos, roles de seguridad y formatos de impresión personalizados.</p>
+                        </div>
+                    </div>
+
+                    <div class="stage-features-grid">
+                        <div class="stage-feature-card">
+                            <span class="stage-feature-check"><i class="fa-solid fa-building"></i></span>
+                            <div>
+                                <h4>Empresa, logo y sucursales</h4>
+                                <p>Configura múltiples sedes, bodegas y datos fiscales con tu identidad visual.</p>
+                            </div>
+                        </div>
+                        <div class="stage-feature-card">
+                            <span class="stage-feature-check"><i class="fa-solid fa-user-shield"></i></span>
+                            <div>
+                                <h4>Roles y permisos granulares</h4>
+                                <p>Controla qué módulos y acciones puede ver o ejecutar cada miembro del equipo.</p>
+                            </div>
+                        </div>
+                        <div class="stage-feature-card">
+                            <span class="stage-feature-check"><i class="fa-solid fa-print"></i></span>
+                            <div>
+                                <h4>Formatos de impresión dinámicos</h4>
+                                <p>Personaliza tirillas POS con logo y documentos PDF en Carta, A4 u Oficio.</p>
+                            </div>
+                        </div>
+                        <div class="stage-feature-card">
+                            <span class="stage-feature-check"><i class="fa-solid fa-list-ol"></i></span>
+                            <div>
+                                <h4>Consecutivos e impuestos</h4>
+                                <p>Define prefijos de facturación, compras, recibos, ajustes y reglas tributarias.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="stage-sync-bar">
+                        <span class="stage-sync-label"><i class="fa-solid fa-link"></i> Sincroniza en tiempo real con:</span>
+                        <button type="button" class="stage-sync-pill" onclick="selectErpModule('inventarios')">Inventarios &amp; Almacén</button>
+                        <button type="button" class="stage-sync-pill" onclick="selectErpModule('facturacion')">Facturación &amp; Ventas POS</button>
+                        <button type="button" class="stage-sync-pill" onclick="selectErpModule('contabilidad')">Contabilidad &amp; Tesorería</button>
+                    </div>
+
+                    <div class="stage-footer-bar">
+                        <div class="stage-cta-group">
+                            <button type="button" class="stage-primary-btn" onclick="openDemoModal('Configuración & Parámetros')">
+                                Solicitar demo de este módulo <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                            <a href="https://edatia.com/guias-configuracionyparametros" class="stage-secondary-link">
+                                Ver guía técnica <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                            </a>
+                        </div>
+                        <div class="stage-step-controls">
+                            <button type="button" class="stage-step-btn" onclick="stepErpModule(-1)" aria-label="Módulo anterior" title="Módulo anterior">
+                                <i class="fa-solid fa-chevron-left"></i>
+                            </button>
+                            <span class="stage-step-counter">01 / 08</span>
+                            <button type="button" class="stage-step-btn" onclick="stepErpModule(1)" aria-label="Siguiente módulo" title="Siguiente módulo">
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </section>
 
@@ -3886,24 +4378,18 @@
     <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            const modulesSwiper = new Swiper('.modules-swiper', {
-                slidesPerView: 1,
-                spaceBetween: 24,
-                loop: false,
-                grabCursor: true,
-                pagination: {
-                    el: '.modules-swiper .swiper-pagination',
-                    clickable: true,
-                },
-                navigation: {
-                    nextEl: '.modules-swiper .swiper-button-next',
-                    prevEl: '.modules-swiper .swiper-button-prev',
-                },
-                breakpoints: {
-                    640: { slidesPerView: 2, spaceBetween: 20 },
-                    1024: { slidesPerView: 3, spaceBetween: 24 }
-                }
-            });
+            const tabList = document.getElementById('modules-tablist');
+            if (tabList) {
+                tabList.addEventListener('keydown', function(e) {
+                    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+                        e.preventDefault();
+                        stepErpModule(1, true);
+                    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        stepErpModule(-1, true);
+                    }
+                });
+            }
 
             const accessSwiper = new Swiper('.access-swiper', {
                 slidesPerView: 1,
@@ -3998,7 +4484,362 @@
             document.getElementById('policy-modal').classList.remove('active');
         }
 
-        function openDemoModal() {
+        const erpModulesOrder = [
+            'configuracion',
+            'inventarios',
+            'facturacion',
+            'contabilidad',
+            'ecommerce',
+            'terceros',
+            'productos',
+            'soporte'
+        ];
+
+        const erpModulesData = {
+            configuracion: {
+                num: '01',
+                category: 'CONFIGURACIÓN',
+                catIcon: 'fa-solid fa-sliders',
+                icon: 'fa-solid fa-gears',
+                title: 'Configuración & Parámetros',
+                desc: 'Adapta Edatia ERP a la estructura real de tu empresa: sucursales, resoluciones, impuestos, roles de seguridad y formatos de impresión personalizados.',
+                color: '#7c3aed',
+                bg: '#f5f3ff',
+                border: '#ddd6fe',
+                gradient: 'linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%)',
+                shadow: 'rgba(124, 58, 237, 0.25)',
+                features: [
+                    { icon: 'fa-solid fa-building', title: 'Empresa, logo y sucursales', desc: 'Configura múltiples sedes, bodegas y datos fiscales con tu identidad visual.' },
+                    { icon: 'fa-solid fa-user-shield', title: 'Roles y permisos granulares', desc: 'Controla qué módulos y acciones puede ver o ejecutar cada miembro del equipo.' },
+                    { icon: 'fa-solid fa-print', title: 'Formatos de impresión dinámicos', desc: 'Personaliza tirillas POS con logo y documentos PDF en Carta, A4 u Oficio.' },
+                    { icon: 'fa-solid fa-list-ol', title: 'Consecutivos e impuestos', desc: 'Define prefijos de facturación, compras, recibos, ajustes y reglas tributarias.' }
+                ],
+                sync: [
+                    { id: 'inventarios', label: 'Inventarios & Almacén' },
+                    { id: 'facturacion', label: 'Facturación & Ventas POS' },
+                    { id: 'contabilidad', label: 'Contabilidad & Tesorería' }
+                ],
+                secondaryLink: {
+                    href: 'https://edatia.com/guias-configuracionyparametros',
+                    label: 'Ver guía técnica',
+                    icon: 'fa-solid fa-arrow-up-right-from-square'
+                }
+            },
+            inventarios: {
+                num: '02',
+                category: 'OPERACIONES',
+                catIcon: 'fa-solid fa-warehouse',
+                icon: 'fa-solid fa-boxes-stacked',
+                title: 'Inventarios & Almacén',
+                desc: 'Controla cada unidad en tiempo real con trazabilidad multi-bodega, órdenes y facturas de compra, Kardex valorizado y conteos físicos desde tablet.',
+                color: '#059669',
+                bg: '#ecfdf5',
+                border: '#a7f3d0',
+                gradient: 'linear-gradient(135deg, #059669 0%, #0d9488 100%)',
+                shadow: 'rgba(5, 150, 105, 0.25)',
+                features: [
+                    { icon: 'fa-solid fa-chart-line', title: 'Kardex y stock en tiempo real', desc: 'Valoración automática por costo promedio en cada entrada, salida o ajuste.' },
+                    { icon: 'fa-solid fa-file-signature', title: 'Compras, OC y recepciones', desc: 'Crea órdenes de compra en PDF, recibe mercancía y genera facturas de compra.' },
+                    { icon: 'fa-solid fa-clipboard-check', title: 'Toma de inventario físico', desc: 'Realiza conteos rápidos desde tablet o PC con ajustes protegidos en Kardex.' },
+                    { icon: 'fa-solid fa-bell', title: 'Multi-bodega y alertas mínimas', desc: 'Traslados entre bodegas y alertas automáticas antes de quedarte sin stock.' }
+                ],
+                sync: [
+                    { id: 'facturacion', label: 'Facturación & Ventas POS' },
+                    { id: 'productos', label: 'Gestión de Productos' },
+                    { id: 'ecommerce', label: 'E-Commerce & Tienda Virtual' }
+                ],
+                secondaryLink: {
+                    href: '#planes',
+                    label: 'Ver planes incluidos',
+                    icon: 'fa-solid fa-tags'
+                }
+            },
+            facturacion: {
+                num: '03',
+                category: 'OPERACIONES',
+                catIcon: 'fa-solid fa-bolt',
+                icon: 'fa-solid fa-cash-register',
+                title: 'Facturación & Ventas POS',
+                desc: 'Vende en mostrador a máxima velocidad con un Punto de Venta intuitivo, múltiples medios de pago, facturación oficial y cierres diarios de caja.',
+                color: '#ea580c',
+                bg: '#fff7ed',
+                border: '#fed7aa',
+                gradient: 'linear-gradient(135deg, #ea580c 0%, #f59e0b 100%)',
+                shadow: 'rgba(234, 88, 12, 0.25)',
+                features: [
+                    { icon: 'fa-solid fa-barcode', title: 'Punto de Venta (POS) ágil', desc: 'Búsqueda instantánea por código de barras o nombre con descuentos e impuestos.' },
+                    { icon: 'fa-solid fa-receipt', title: 'Tirilla térmica con tu marca', desc: 'Imprime tickets POS con tu logo, sucursal, NIT y pie de página personalizado.' },
+                    { icon: 'fa-solid fa-vault', title: 'Arqueo y cierre de caja diario', desc: 'Control exacto de efectivo, transferencias, QR y datáfono por cada turno.' },
+                    { icon: 'fa-solid fa-file-invoice-dollar', title: 'Facturación y notas crédito', desc: 'Emite facturas de venta, cotizaciones y documentos electrónicos DIAN.' }
+                ],
+                sync: [
+                    { id: 'inventarios', label: 'Inventarios & Almacén' },
+                    { id: 'contabilidad', label: 'Contabilidad & Tesorería' },
+                    { id: 'terceros', label: 'Gestión de Terceros' }
+                ],
+                secondaryLink: {
+                    href: '#planes',
+                    label: 'Ver planes incluidos',
+                    icon: 'fa-solid fa-tags'
+                }
+            },
+            contabilidad: {
+                num: '04',
+                category: 'FINANZAS & ANÁLISIS',
+                catIcon: 'fa-solid fa-chart-pie',
+                icon: 'fa-solid fa-calculator',
+                title: 'Contabilidad & Tesorería',
+                desc: 'Mantén tus finanzas claras al instante: Plan Único de Cuentas (PUC), recibos de caja en PDF, control de egresos, cartera y reportes de rentabilidad.',
+                color: '#9333ea',
+                bg: '#faf5ff',
+                border: '#e9d5ff',
+                gradient: 'linear-gradient(135deg, #9333ea 0%, #6366f1 100%)',
+                shadow: 'rgba(147, 51, 234, 0.25)',
+                features: [
+                    { icon: 'fa-solid fa-file-pdf', title: 'Recibos de caja y cartera', desc: 'Genera comprobantes gráficos descargables en PDF con abonos y saldos al día.' },
+                    { icon: 'fa-solid fa-book', title: 'Plan Único de Cuentas (PUC)', desc: 'Estructura contable y comprobantes integrados directamente con tu operación.' },
+                    { icon: 'fa-solid fa-money-bill-transfer', title: 'Control de ingresos y egresos', desc: 'Visualiza tu flujo de caja real y saldos disponibles por cuenta o caja.' },
+                    { icon: 'fa-solid fa-chart-column', title: 'Reportes de compras vs. ventas', desc: 'Analiza inversión, utilidad bruta estimada y capital necesario para reposición.' }
+                ],
+                sync: [
+                    { id: 'facturacion', label: 'Facturación & Ventas POS' },
+                    { id: 'inventarios', label: 'Inventarios & Almacén' },
+                    { id: 'terceros', label: 'Gestión de Terceros' }
+                ],
+                secondaryLink: {
+                    href: '#planes',
+                    label: 'Ver planes incluidos',
+                    icon: 'fa-solid fa-tags'
+                }
+            },
+            ecommerce: {
+                num: '05',
+                category: 'MÓDULO DIGITAL',
+                catIcon: 'fa-solid fa-bag-shopping',
+                icon: 'fa-solid fa-globe',
+                title: 'E-Commerce & Tienda Virtual',
+                desc: 'Lleva tu negocio a internet con una tienda online conectada directamente a tu inventario, precios y panel de pedidos del ERP en tiempo real.',
+                color: '#2563eb',
+                bg: '#eff6ff',
+                border: '#bfdbfe',
+                gradient: 'linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%)',
+                shadow: 'rgba(37, 99, 235, 0.25)',
+                features: [
+                    { icon: 'fa-solid fa-store', title: 'Catálogo web siempre actualizado', desc: 'Publica productos, fotos y precios sincronizados automáticamente con tu stock.' },
+                    { icon: 'fa-solid fa-bell-concierge', title: 'Carrito y pedidos en tiempo real', desc: 'Recibe alertas de pedidos web directo en el panel superior de Edatia ERP.' },
+                    { icon: 'fa-solid fa-arrows-rotate', title: 'Cero ventas sin existencias', desc: 'Al vender en punto físico o tienda online, tu inventario se descuenta al instante.' },
+                    { icon: 'fa-solid fa-mobile-screen-button', title: 'Diseño rápido para móvil y PC', desc: 'Experiencia fluida lista para compartir por WhatsApp, Instagram y Google.' }
+                ],
+                sync: [
+                    { id: 'productos', label: 'Gestión de Productos' },
+                    { id: 'inventarios', label: 'Inventarios & Almacén' },
+                    { id: 'facturacion', label: 'Facturación & Ventas POS' }
+                ],
+                secondaryLink: {
+                    href: 'developers.html',
+                    label: 'Ver tiendas web',
+                    icon: 'fa-solid fa-arrow-up-right-from-square'
+                }
+            },
+            terceros: {
+                num: '06',
+                category: 'CONFIGURACIÓN',
+                catIcon: 'fa-solid fa-users',
+                icon: 'fa-solid fa-address-book',
+                title: 'Gestión de Terceros',
+                desc: 'Centraliza en un solo directorio a todos tus clientes y proveedores con su historial completo de compras, facturas, abonos y soportes documentales.',
+                color: '#4f46e5',
+                bg: '#eef2ff',
+                border: '#c7d2fe',
+                gradient: 'linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%)',
+                shadow: 'rgba(79, 70, 229, 0.25)',
+                features: [
+                    { icon: 'fa-solid fa-id-card', title: 'Ficha completa por NIT o Cédula', desc: 'Registra datos tributarios, contacto, ciudad y clasificación comercial.' },
+                    { icon: 'fa-solid fa-clock-rotate-left', title: 'Historial comercial unificado', desc: 'Consulta compras, facturas emitidas, recibos de caja y saldos pendientes.' },
+                    { icon: 'fa-solid fa-truck-field', title: 'Directorio de proveedores', desc: 'Vincula proveedores a órdenes de compra, recepciones y cuentas por pagar.' },
+                    { icon: 'fa-solid fa-folder-open', title: 'Soporte documental en la nube', desc: 'Respalda RUT, cédulas, contratos y condiciones comerciales siempre a la mano.' }
+                ],
+                sync: [
+                    { id: 'facturacion', label: 'Facturación & Ventas POS' },
+                    { id: 'contabilidad', label: 'Contabilidad & Tesorería' },
+                    { id: 'inventarios', label: 'Inventarios & Almacén' }
+                ],
+                secondaryLink: {
+                    href: '#planes',
+                    label: 'Ver planes incluidos',
+                    icon: 'fa-solid fa-tags'
+                }
+            },
+            productos: {
+                num: '07',
+                category: 'CONFIGURACIÓN',
+                catIcon: 'fa-solid fa-tags',
+                icon: 'fa-solid fa-box-open',
+                title: 'Gestión de Productos',
+                desc: 'Organiza todo tu catálogo con categorías, unidades y contenido de presentación, listas de precios, códigos de barras e imágenes en un solo lugar.',
+                color: '#0d9488',
+                bg: '#f0fdfa',
+                border: '#99f6e4',
+                gradient: 'linear-gradient(135deg, #0d9488 0%, #06b6d4 100%)',
+                shadow: 'rgba(13, 148, 136, 0.25)',
+                features: [
+                    { icon: 'fa-solid fa-images', title: 'Catálogo visual con imágenes', desc: 'Ficha completa por producto con SKU, referencia, categoría y código de barras.' },
+                    { icon: 'fa-solid fa-ruler-combined', title: 'Unidades y presentaciones', desc: 'Define unidades (ML, g, Kg, Und) junto con el valor exacto de presentación.' },
+                    { icon: 'fa-solid fa-percent', title: 'Costos, precios y márgenes', desc: 'Controla costo de compra, precio de venta, impuestos y descuentos vigentes.' },
+                    { icon: 'fa-solid fa-rotate', title: 'Sincronización omnicanal', desc: 'Cada cambio se refleja de inmediato en POS, inventario y tienda virtual.' }
+                ],
+                sync: [
+                    { id: 'inventarios', label: 'Inventarios & Almacén' },
+                    { id: 'ecommerce', label: 'E-Commerce & Tienda Virtual' },
+                    { id: 'facturacion', label: 'Facturación & Ventas POS' }
+                ],
+                secondaryLink: {
+                    href: '#planes',
+                    label: 'Ver planes incluidos',
+                    icon: 'fa-solid fa-tags'
+                }
+            },
+            soporte: {
+                num: '08',
+                category: 'ATENCIÓN & SERVICIO',
+                catIcon: 'fa-solid fa-life-ring',
+                icon: 'fa-solid fa-headset',
+                title: 'Mesa de Soporte & Casos',
+                desc: 'Brinda seguimiento profesional a solicitudes, garantías y tickets técnicos con trazabilidad por cliente, asignación de responsables y métricas de atención.',
+                color: '#0284c7',
+                bg: '#f0f9ff',
+                border: '#bae6fd',
+                gradient: 'linear-gradient(135deg, #0284c7 0%, #6366f1 100%)',
+                shadow: 'rgba(2, 132, 199, 0.25)',
+                features: [
+                    { icon: 'fa-solid fa-ticket', title: 'Tickets con estados claros', desc: 'Registra casos, asigna responsables y controla prioridades de respuesta.' },
+                    { icon: 'fa-solid fa-clipboard-list', title: 'Historial de solución por cliente', desc: 'Consulta incidentes previos, garantías y soluciones aplicadas en segundos.' },
+                    { icon: 'fa-solid fa-headset', title: 'Acompañamiento técnico Edatia', desc: 'Acceso directo a nuestra plataforma de mesa de ayuda y soporte especializado.' },
+                    { icon: 'fa-solid fa-gauge-high', title: 'Métricas de satisfacción', desc: 'Mide tiempos de atención y calidad de respuesta de tu equipo en tiempo real.' }
+                ],
+                sync: [
+                    { id: 'terceros', label: 'Gestión de Terceros' },
+                    { id: 'configuracion', label: 'Configuración & Parámetros' },
+                    { id: 'facturacion', label: 'Facturación & Ventas POS' }
+                ],
+                secondaryLink: {
+                    href: 'https://manager.edatia.com',
+                    label: 'Ir al portal de soporte',
+                    icon: 'fa-solid fa-arrow-up-right-from-square',
+                    external: true
+                }
+            }
+        };
+
+        let activeErpModuleId = 'configuracion';
+        let selectedDemoModule = '';
+
+        function selectErpModule(moduleId, shouldScroll = false) {
+            const mod = erpModulesData[moduleId];
+            if (!mod) return;
+            activeErpModuleId = moduleId;
+
+            document.querySelectorAll('.module-tab-btn').forEach(btn => {
+                const isSelected = btn.getAttribute('data-module') === moduleId;
+                btn.classList.toggle('is-active', isSelected);
+                btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+            });
+
+            const stage = document.getElementById('module-detail-stage');
+            const content = document.getElementById('module-detail-content');
+            if (!stage || !content) return;
+
+            stage.style.setProperty('--mod-color', mod.color);
+            stage.style.setProperty('--mod-bg', mod.bg);
+            stage.style.setProperty('--mod-border', mod.border);
+            stage.style.setProperty('--mod-gradient', mod.gradient);
+            stage.style.setProperty('--mod-shadow', mod.shadow);
+
+            const featuresHtml = mod.features.map(f => `
+                <div class="stage-feature-card">
+                    <span class="stage-feature-check"><i class="${f.icon}"></i></span>
+                    <div>
+                        <h4>${f.title}</h4>
+                        <p>${f.desc}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            const syncHtml = mod.sync.map(s => `
+                <button type="button" class="stage-sync-pill" onclick="selectErpModule('${s.id}')">${s.label}</button>
+            `).join('');
+
+            const secTarget = mod.secondaryLink.external ? ' target="_blank" rel="noopener"' : '';
+            const safeTitleArg = mod.title.replace(/'/g, "\\'");
+
+            content.classList.remove('animate-in');
+            void content.offsetWidth;
+            content.innerHTML = `
+                <div class="stage-meta-row">
+                    <span class="stage-cat-pill"><i class="${mod.catIcon}"></i> MÓDULO ${mod.num} / 08 · ${mod.category}</span>
+                    <span class="stage-live-chip"><span class="stage-live-dot"></span> Conectado al ERP en tiempo real</span>
+                </div>
+
+                <div class="stage-hero-head">
+                    <div class="stage-icon-badge"><i class="${mod.icon}"></i></div>
+                    <div>
+                        <h3>${mod.title}</h3>
+                        <p>${mod.desc}</p>
+                    </div>
+                </div>
+
+                <div class="stage-features-grid">
+                    ${featuresHtml}
+                </div>
+
+                <div class="stage-sync-bar">
+                    <span class="stage-sync-label"><i class="fa-solid fa-link"></i> Sincroniza en tiempo real con:</span>
+                    ${syncHtml}
+                </div>
+
+                <div class="stage-footer-bar">
+                    <div class="stage-cta-group">
+                        <button type="button" class="stage-primary-btn" onclick="openDemoModal('${safeTitleArg}')">
+                            Solicitar demo de este módulo <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                        <a href="${mod.secondaryLink.href}"${secTarget} class="stage-secondary-link">
+                            ${mod.secondaryLink.label} <i class="${mod.secondaryLink.icon}"></i>
+                        </a>
+                    </div>
+                    <div class="stage-step-controls">
+                        <button type="button" class="stage-step-btn" onclick="stepErpModule(-1)" aria-label="Módulo anterior" title="Módulo anterior">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+                        <span class="stage-step-counter">${mod.num} / 08</span>
+                        <button type="button" class="stage-step-btn" onclick="stepErpModule(1)" aria-label="Siguiente módulo" title="Siguiente módulo">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+            content.classList.add('animate-in');
+
+            if (shouldScroll) {
+                const section = document.getElementById('modulos');
+                if (section) {
+                    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+        }
+
+        function stepErpModule(delta, focusTab = false) {
+            const idx = erpModulesOrder.indexOf(activeErpModuleId);
+            const nextIdx = (idx + delta + erpModulesOrder.length) % erpModulesOrder.length;
+            const nextId = erpModulesOrder[nextIdx];
+            selectErpModule(nextId);
+            if (focusTab) {
+                const btn = document.querySelector(`.module-tab-btn[data-module="${nextId}"]`);
+                if (btn) btn.focus();
+            }
+        }
+
+        function openDemoModal(moduleName = '') {
+            selectedDemoModule = typeof moduleName === 'string' ? moduleName : '';
             document.getElementById('demo-modal').classList.add('active');
         }
 
@@ -4033,8 +4874,9 @@
             const name = document.getElementById('demo-name').value;
             const phone = document.getElementById('demo-phone').value;
             const email = document.getElementById('demo-email').value;
+            const moduleLine = selectedDemoModule ? `\n- Módulo de interés: ${selectedDemoModule}` : '';
 
-            const text = encodeURIComponent(`Hola Edatia, deseo solicitar una Demo Gratis del Software ERP. Mis datos:\n- Nombre/Empresa: ${name}\n- Celular: ${phone}\n- Email: ${email}`);
+            const text = encodeURIComponent(`Hola Edatia, deseo solicitar una Demo Gratis del Software ERP. Mis datos:\n- Nombre/Empresa: ${name}\n- Celular: ${phone}\n- Email: ${email}${moduleLine}`);
             window.open(`https://wa.me/573205704262?text=${text}`, '_blank');
             closeDemoModal();
         }
